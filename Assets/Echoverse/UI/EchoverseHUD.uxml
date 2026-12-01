@@ -1,0 +1,342 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:ev="Echoverse.UI" editor-extension-mode="False">
+    <ui:Style src="EchoverseHUD.uss" />
+
+    <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
+
+        <!-- ==================== TOP NAVIGATION BAR ==================== -->
+        <ui:VisualElement name="top-nav" class="top-bar">
+            <ui:VisualElement class="top-section">
+                <ui:VisualElement class="brand-group">
+                    <ui:VisualElement class="brand-dot" />
+                    <ui:Label text="ECHOVERSE" class="brand-title" />
+                    <ui:Label text="Watershed Simulation" class="brand-sub" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="segmented-group">
+                    <ui:Button name="btn-mode-sandbox" text="Sandbox" class="seg-btn is-active" />
+                    <ui:Button name="btn-mode-scenario" text="Scenario" class="seg-btn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="top-section">
+                <ui:VisualElement name="status-pill" class="status-pill">
+                    <ui:Label name="lbl-sim-status" text="RUNNING" class="status-pill-text" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="clock-readout">
+                    <ui:Label name="lbl-sim-clock" text="SIM 00:00" class="clock-val" />
+                    <ui:Label name="lbl-real-clock" text="REAL 00:00" class="clock-val" />
+                    <ui:Label name="lbl-speed-badge" text="1x" class="clock-val clock-val-last" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="segmented-group">
+                    <ui:Button name="btn-speed-025" text="0.25x" class="speed-btn" />
+                    <ui:Button name="btn-speed-1" text="1x" class="speed-btn is-active" />
+                    <ui:Button name="btn-speed-5" text="5x" class="speed-btn" />
+                    <ui:Button name="btn-speed-15" text="15x" class="speed-btn" />
+                </ui:VisualElement>
+
+                <ui:Button name="btn-pause-resume" text="Pause" class="top-btn" />
+                <ui:Button name="btn-reset-top" text="Reset" class="top-btn" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="top-section">
+                <ui:Button name="btn-default-camera" text="Default View" class="top-btn" />
+                <ui:Button name="btn-presentation" text="Presentation" class="top-btn top-btn--accent" />
+                <ui:Button name="btn-settings" text="Settings" class="top-btn" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ==================== MIDDLE AREA: LEFT INTERACTION + 3D VIEWPORT + RIGHT INSPECTOR ==================== -->
+        <ui:VisualElement name="middle-row" class="middle-row" picking-mode="Ignore">
+
+            <!-- LEFT INTERACTION PANEL -->
+            <ui:VisualElement name="left-panel" class="side-panel">
+                <ui:VisualElement class="tab-header">
+                    <ui:Button name="tab-btn-voice" text="Voice" class="tab-btn" />
+                    <ui:Button name="tab-btn-sound" text="Soundscape" class="tab-btn" />
+                    <ui:Button name="tab-btn-manual" text="Manual" class="tab-btn tab-btn--active" />
+                </ui:VisualElement>
+
+                <ui:ScrollView name="left-scroll" class="panel-scroll">
+
+                    <!-- TAB 1: VOICE & NATURAL LANGUAGE -->
+                    <ui:VisualElement name="tab-voice" style="display: none;">
+                        <ui:VisualElement class="notice-banner">
+                            <ui:Label name="lbl-stt-status" text="STT: Not Connected · Local Test Interpreter" class="notice-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="MICROPHONE CAPTURE" class="section-title" />
+                            <ui:DropdownField name="dd-microphone" label="Mic" class="dark-dropdown" />
+                            <ui:VisualElement class="row-gap">
+                                <ui:Button name="btn-mic-record" text="Start Recording" class="action-btn action-btn--primary" style="flex-grow: 1; margin-right: 4px;" />
+                                <ui:Button name="btn-refresh-mics" text="Refresh" class="action-btn small-btn" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="row-between" style="margin-top: 6px;">
+                                <ui:Label text="Input Level" class="field-label" />
+                                <ui:Label name="lbl-mic-state" text="Idle" class="field-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="meter-track">
+                                <ui:VisualElement name="mic-level-fill" class="meter-fill meter-fill--green" />
+                            </ui:VisualElement>
+                            <ui:Label name="lbl-recognized-text" text="No transcript fabricated: speech provider is not connected." class="body-wrap" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="NATURAL LANGUAGE COMMAND" class="section-title" />
+                            <ui:TextField name="txt-command-input" placeholder-text="e.g. Start heavy rain 85%, Make it lighter, Why flooding?" class="dark-input" />
+                            <ui:Button name="btn-send-command" text="Run Command" class="action-btn action-btn--primary" style="margin-top: 6px;" />
+
+                            <ui:VisualElement class="chip-wrap">
+                                <ui:Button name="btn-preset-rain" text="Heavy rain 85%" class="chip-btn" />
+                                <ui:Button name="btn-preset-heavier" text="Make it lighter" class="chip-btn" />
+                                <ui:Button name="btn-preset-obstruct" text="Block channel" class="chip-btn" />
+                                <ui:Button name="btn-preset-why" text="Why flooding?" class="chip-btn" />
+                                <ui:Button name="btn-preset-stop" text="Stop rain" class="chip-btn" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:VisualElement class="row-between">
+                                <ui:Label text="INTERPRETATION" class="section-title" style="margin-bottom: 0;" />
+                                <ui:Label name="lbl-cmd-status" text="Ready" class="zone-badge" />
+                            </ui:VisualElement>
+                            <ui:Label name="lbl-cmd-result" text="Type or select a command to test intent resolution and context history." class="body-wrap" style="margin-top: 4px;" />
+                            <ui:VisualElement name="cmd-history-list" style="margin-top: 6px;" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- TAB 2: SOUNDSCAPE -->
+                    <ui:VisualElement name="tab-sound" style="display: none;">
+                        <ui:VisualElement class="notice-banner">
+                            <ui:Label name="lbl-sound-provider-status" text="Sound Understanding: Not Connected (1x Natural Audio)" class="notice-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="SOUNDSCAPE IMPORT &amp; PLAYBACK" class="section-title" />
+                            <ui:TextField name="txt-audio-path" label="Path" placeholder-text="Path to .wav / .ogg / .mp3 / .aiff" class="dark-input" />
+                            <ui:VisualElement class="row-gap">
+                                <ui:Button name="btn-browse-audio" text="Browse..." class="action-btn small-btn" style="flex-grow: 1; margin-right: 4px;" />
+                                <ui:Button name="btn-load-audio" text="Import" class="action-btn small-btn action-btn--primary" style="flex-grow: 1;" />
+                            </ui:VisualElement>
+                            <ui:Button name="btn-load-sample-audio" text="Load Neutral 12s Sample" class="action-btn small-btn" style="margin-top: 4px;" />
+
+                            <ui:Label name="lbl-clip-title" text="No audio loaded" class="field-value" style="margin-top: 8px; overflow: hidden;" />
+                            <ui:Label name="lbl-clip-time" text="00:00 / 00:00 (1.0x Natural Audio)" class="field-label" />
+
+                            <ev:WaveformVisualElement name="soundscape-waveform" class="waveform-box" />
+
+                            <ui:VisualElement class="meter-track">
+                                <ui:VisualElement name="audio-level-fill" class="meter-fill" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="row-gap">
+                                <ui:Button name="btn-audio-play-pause" text="Play" class="action-btn action-btn--primary" style="flex-grow: 1; margin-right: 4px;" />
+                                <ui:Button name="btn-audio-stop" text="Stop" class="action-btn" style="flex-grow: 1;" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="SOUNDSCAPE ANALYSIS" class="section-title" />
+                            <ui:Label name="lbl-sound-analysis" text="Audio plays at 1x speed independent of simulation acceleration. Unclassified sound never alters world state." class="body-wrap" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- TAB 3: MANUAL CONTROLS -->
+                    <ui:VisualElement name="tab-manual">
+                        <ui:VisualElement class="notice-banner notice-banner--info">
+                            <ui:Label name="lbl-scenario-step" text="Mode: Free Sandbox (all controls active)" class="notice-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="WEATHER &amp; ATMOSPHERE" class="section-title" />
+
+                            <ui:VisualElement class="row-between">
+                                <ui:Label text="Rain Intensity" class="field-label" />
+                                <ui:Label name="lbl-rain-val" text="0%" class="field-value" />
+                            </ui:VisualElement>
+                            <ui:Slider name="sld-rain" low-value="0" high-value="100" value="0" class="sim-slider" />
+
+                            <ui:VisualElement class="row-between">
+                                <ui:Label text="Wind Intensity" class="field-label" />
+                                <ui:Label name="lbl-wind-val" text="8%" class="field-value" />
+                            </ui:VisualElement>
+                            <ui:Slider name="sld-wind" low-value="0" high-value="100" value="8" class="sim-slider" />
+
+                            <ui:VisualElement class="row-between">
+                                <ui:Label text="Cloud Coverage" class="field-label" />
+                                <ui:Label name="lbl-clouds-val" text="12%" class="field-value" />
+                            </ui:VisualElement>
+                            <ui:Slider name="sld-clouds" low-value="0" high-value="100" value="12" class="sim-slider" />
+
+                            <ui:Button name="btn-thunder" text="Trigger Thunder" class="action-btn action-btn--amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="section-card">
+                            <ui:Label text="DRAINAGE &amp; CLOCK" class="section-title" />
+                            <ui:Button name="btn-obstruction" text="Obstruct Channel (Z04)" class="action-btn action-btn--danger" />
+
+                            <ui:VisualElement class="row-between" style="margin-top: 8px;">
+                                <ui:Label text="Simulation Speed" class="field-label" />
+                                <ui:Label name="lbl-speed-val" text="1x" class="field-value" />
+                            </ui:VisualElement>
+                            <ui:Slider name="sld-speed" low-value="0.25" high-value="15" value="1" class="sim-slider" />
+
+                            <ui:Button name="btn-reset-manual" text="Reset Environment" class="action-btn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                </ui:ScrollView>
+            </ui:VisualElement>
+
+            <!-- UNOBSTRUCTED CENTER 3D VIEWPORT SPACER -->
+            <ui:VisualElement name="viewport-spacer" class="viewport-spacer" picking-mode="Ignore" />
+
+            <!-- RIGHT ENVIRONMENT INSPECTOR -->
+            <ui:VisualElement name="right-panel" class="side-panel right-panel">
+                <ui:VisualElement class="row-between" style="margin-bottom: 6px;">
+                    <ui:Label text="WATERSHED ZONES" class="section-title" style="margin-bottom: 0;" />
+                    <ui:Button name="btn-focus-zone" text="Focus Camera" class="action-btn small-btn" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="zone-list" class="zone-list">
+                    <ui:Button name="btn-zone-1" class="zone-item zone-row-btn">
+                        <ui:Label text="Z01 · Upstream Hill" class="zone-name" />
+                        <ui:Label name="badge-zone-1" text="Dry Soil" class="zone-badge" />
+                    </ui:Button>
+
+                    <ui:Button name="btn-zone-2" class="zone-item zone-row-btn">
+                        <ui:Label text="Z02 · Forest Slope" class="zone-name" />
+                        <ui:Label name="badge-zone-2" text="Dry Soil" class="zone-badge" />
+                    </ui:Button>
+
+                    <ui:Button name="btn-zone-3" class="zone-item zone-row-btn is-active">
+                        <ui:Label text="Z03 · Low Road" class="zone-name" />
+                        <ui:Label name="badge-zone-3" text="Dry Soil" class="zone-badge" />
+                    </ui:Button>
+
+                    <ui:Button name="btn-zone-4" class="zone-item zone-row-btn">
+                        <ui:Label text="Z04 · Drainage Channel" class="zone-name" />
+                        <ui:Label name="badge-zone-4" text="Clear" class="zone-badge" />
+                    </ui:Button>
+
+                    <ui:Button name="btn-zone-5" class="zone-item zone-row-btn">
+                        <ui:Label text="Z05 · River" class="zone-name" />
+                        <ui:Label name="badge-zone-5" text="Normal Flow" class="zone-badge zone-badge--wet" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <ui:ScrollView class="panel-scroll">
+                    <ui:VisualElement class="section-card" style="margin-bottom: 0;">
+                        <ui:VisualElement class="row-between">
+                            <ui:Label name="lbl-zone-title" text="Z03 — Low Road" class="field-value" />
+                            <ui:Label name="lbl-zone-elev" text="Elev 1.25m" class="zone-badge" />
+                        </ui:VisualElement>
+                        <ui:Label name="lbl-zone-purpose" text="Low-elevation dirt road, susceptible to mud and flooding" class="body-wrap" style="margin-bottom: 4px;" />
+                        <ui:Label name="lbl-zone-condition" text="Dry Soil" class="zone-badge zone-badge--wet" style="align-self: flex-start; margin-bottom: 8px;" />
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Soil Moisture" class="field-label" />
+                            <ui:Label name="val-moisture" text="8%" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-moisture" class="meter-fill meter-fill--green" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Soil Saturation" class="field-label" />
+                            <ui:Label name="val-saturation" text="19%" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-saturation" class="meter-fill" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Water Level" class="field-label" />
+                            <ui:Label name="val-waterlevel" text="0.00 m" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-waterlevel" class="meter-fill" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Surface Runoff" class="field-label" />
+                            <ui:Label name="val-runoff" text="0.000 /s" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-runoff" class="meter-fill" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Surface Wetness" class="field-label" />
+                            <ui:Label name="val-wetness" text="3%" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-wetness" class="meter-fill" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="row-between">
+                            <ui:Label text="Mud Intensity" class="field-label" />
+                            <ui:Label name="val-mud" text="0%" class="field-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="meter-track">
+                            <ui:VisualElement name="bar-mud" class="meter-fill meter-fill--amber" />
+                        </ui:VisualElement>
+
+                        <ui:Label name="lbl-drainage-state" text="Drainage: Clear" class="body-wrap" style="margin-top: 4px;" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ==================== BOTTOM CAUSAL EXPLANATION & EVENT TIMELINE ==================== -->
+        <ui:VisualElement name="bottom-timeline" class="bottom-dock">
+            <ui:VisualElement class="causal-bar">
+                <ui:Label text="CAUSAL EXPLANATION" class="causal-tag" />
+                <ui:Label name="lbl-causal-explanation" text="All five environmental zones are dry and in baseline equilibrium." class="causal-text" />
+            </ui:VisualElement>
+            <ui:ScrollView name="timeline-scroll" mode="Horizontal" class="timeline-scroll" />
+        </ui:VisualElement>
+
+        <!-- ==================== SETTINGS POPOVER ==================== -->
+        <ui:VisualElement name="settings-popover" class="settings-modal" style="display: none;">
+            <ui:VisualElement class="row-between" style="margin-bottom: 8px;">
+                <ui:Label text="SETTINGS &amp; INTEGRATIONS" class="section-title" style="margin-bottom: 0;" />
+                <ui:Button name="btn-close-settings" text="Close" class="action-btn small-btn" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="section-card">
+                <ui:Label text="PROVIDER BOUNDARIES" class="section-title" />
+                <ui:Label name="lbl-provider-summary" text="Loading provider status..." class="body-wrap" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="section-card">
+                <ui:Label text="VIEWPORT &amp; NAVIGATION" class="section-title" />
+                <ui:Toggle name="tgl-zone-highlight" label="3D Zone Highlight Ring" value="true" />
+                <ui:Label text="Right-Drag: Orbit  |  Middle-Drag: Pan  |  Scroll: Zoom  |  Click Terrain: Select Zone  |  F9: Presentation Mode" class="body-wrap" style="margin-top: 6px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+
+    <!-- ==================== PRESENTATION MODE OVERLAY ==================== -->
+    <ui:VisualElement name="presentation-overlay" class="presentation-overlay" style="display: none;" picking-mode="Ignore">
+        <ui:VisualElement class="pres-top" picking-mode="Ignore">
+            <ui:VisualElement class="pres-pill">
+                <ui:VisualElement class="brand-dot" />
+                <ui:Label text="ECHOVERSE  ·  PRESENTATION" class="field-value" style="font-size: 11px; letter-spacing: 1px;" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="pres-pill">
+                <ui:Label name="lbl-pres-clock" text="SIM 00:00  ·  1x" class="field-value" style="font-size: 11px; margin-right: 10px;" />
+                <ui:Button name="btn-exit-presentation" text="Exit Presentation" class="action-btn small-btn action-btn--primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="pres-caption-card" class="pres-caption-card">
+            <ui:Label name="lbl-pres-toast-title" text="Dry Landscape Baseline" class="pres-event-title" />
+            <ui:Label name="lbl-pres-toast-causal" text="All five environmental zones are dry and in baseline equilibrium." class="pres-event-body" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

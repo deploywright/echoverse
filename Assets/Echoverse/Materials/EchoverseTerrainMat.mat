@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: EchoverseTerrainMat
+  m_Shader: {fileID: 4800000, guid: 1eeaac873c7e4604291526326a6461e6, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ControlTex:
+        m_Texture: {fileID: 2800000, guid: 72eaf31e7d7f36b4d8e9f821c1aa26d5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadAlbedoTex:
+        m_Texture: {fileID: 2800000, guid: 76f1b313090bdb649b39186b8fda06ef, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadNormalTex:
+        m_Texture: {fileID: 2800000, guid: 1947472f09f53c441ba8f9dd73110d63, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockNormalTex:
+        m_Texture: {fileID: 2800000, guid: b2d5a4ef0ec5ea649b9450c11b91f52a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilAlbedoTex:
+        m_Texture: {fileID: 2800000, guid: 3930cb6818beae34687cd0483d9a33ec, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilNormalTex:
+        m_Texture: {fileID: 2800000, guid: 5138beb00a5e044408e2c61ff912af01, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ZoneTex:
+        m_Texture: {fileID: 2800000, guid: 64e2b4b117e057e468d41502854d1612, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _DetailScale: 0.28
+    - _HighlightPulse: 0
+    - _NormalStrength: 1.1
+    - _SelectedZone: -1
+    m_Colors:
+    - _ChannelBedColor: {r: 0.32999998, g: 0.30999997, b: 0.27999997, a: 1}
+    - _DryGrassColor: {r: 0.43, g: 0.56, b: 0.23, a: 1}
+    - _DryRoadColor: {r: 0.78, g: 0.63, b: 0.43, a: 1}
+    - _ForestSoilColor: {r: 0.27999997, g: 0.22999996, b: 0.16999996, a: 1}
+    - _GravelColor: {r: 0.58, g: 0.54, b: 0.46, a: 1}
+    - _MudColor: {r: 0.18999997, g: 0.13999996, b: 0.09999997, a: 1}
+    - _RockColor: {r: 0.42999998, g: 0.41999996, b: 0.39999998, a: 1}
+    - _WarmGrassColor: {r: 0.55, g: 0.6, b: 0.27, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

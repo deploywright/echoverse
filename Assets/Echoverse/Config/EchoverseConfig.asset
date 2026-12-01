@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5fdf0fac3247184fab4a5b965248061, type: 3}
+  m_Name: EchoverseConfig
+  m_EditorClassIdentifier: Echoverse::Echoverse.Core.EchoverseSimulationConfig
+  fixedSimStepSeconds: 0.05
+  obstructedChannelFactor: 0.16
+  channelSpillThreshold: 0.24
+  channelSpillBackflowRate: 0.45
+  roadOverlandSpillThreshold: 0.36
+  roadOverlandSpillRate: 0.28
+  riverBaseSurfaceWater: 0.14
+  riverBaseLevelMeters: 0.18
+  riverBaseSpringInflow: 0.02
+  riverOutflowCoeff: 0.32
+  roadFloodThresholdMeters: 0.06
+  debrisWindThreshold: 0.72
+  debrisSaturationThreshold: 0.75
+  debrisRunoffThreshold: 0.018
+  debrisSustainedSeconds: 3.5
+  zones:
+  - Id: 0
+    ElevationMeters: 10.5
+    RainCatchmentRate: 0.046
+    InfiltrationRate: 0.018
+    SaturationThreshold: 0.62
+    DryingRate: 0.005
+    DepressionStorage: 0.018
+    RunoffRateFactor: 0.34
+    BaseDrainageCapacity: 0.2
+    MudSusceptibility: 0.45
+    FullCoverageWater: 0.26
+    WaterLevelScale: 0.45
+  - Id: 1
+    ElevationMeters: 5.4
+    RainCatchmentRate: 0.042
+    InfiltrationRate: 0.025
+    SaturationThreshold: 0.74
+    DryingRate: 0.0034
+    DepressionStorage: 0.024
+    RunoffRateFactor: 0.28
+    BaseDrainageCapacity: 0.22
+    MudSusceptibility: 0.85
+    FullCoverageWater: 0.28
+    WaterLevelScale: 0.5
+  - Id: 2
+    ElevationMeters: 1.25
+    RainCatchmentRate: 0.044
+    InfiltrationRate: 0.007
+    SaturationThreshold: 0.42
+    DryingRate: 0.0055
+    DepressionStorage: 0.014
+    RunoffRateFactor: 0.14
+    BaseDrainageCapacity: 0.125
+    MudSusceptibility: 1
+    FullCoverageWater: 0.22
+    WaterLevelScale: 0.78
+  - Id: 3
+    ElevationMeters: 0.75
+    RainCatchmentRate: 0.04
+    InfiltrationRate: 0.004
+    SaturationThreshold: 0.36
+    DryingRate: 0.0045
+    DepressionStorage: 0.008
+    RunoffRateFactor: 0.24
+    BaseDrainageCapacity: 0.165
+    MudSusceptibility: 0.8
+    FullCoverageWater: 0.22
+    WaterLevelScale: 1.1
+  - Id: 4
+    ElevationMeters: 0.25
+    RainCatchmentRate: 0.044
+    InfiltrationRate: 0.002
+    SaturationThreshold: 0.3
+    DryingRate: 0.003
+    DepressionStorage: 0.02
+    RunoffRateFactor: 0.2
+    BaseDrainageCapacity: 0.4
+    MudSusceptibility: 0.55
+    FullCoverageWater: 0.2
+    WaterLevelScale: 0.85
