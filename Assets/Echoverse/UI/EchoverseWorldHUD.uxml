@@ -1,0 +1,242 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <Style src="project://database/Assets/Echoverse/UI/EchoverseWorldHUD.uss" />
+
+  <ui:VisualElement name="root-overlay" class="root-overlay passthrough-layer">
+
+    <!-- TOP NAVIGATION BAR -->
+    <ui:VisualElement name="top-bar" class="top-bar panel-glass">
+      <ui:VisualElement class="top-left">
+        <ui:Label text="ECHOVERSE" class="brand-title" />
+        <ui:Label name="pill-env-summary" text="10:30 • Spring • 14.5 C • Clear" class="summary-pill" />
+      </ui:VisualElement>
+
+      <ui:VisualElement class="top-center">
+        <ui:Button name="btn-mode-sandbox" text="Sandbox" class="nav-pill nav-pill-active" />
+        <ui:Button name="btn-mode-scenarios" text="Scenarios (11)" class="nav-pill" />
+        <ui:Button name="btn-mode-developer" text="Developer" class="nav-pill" />
+        <ui:Button name="btn-presentation" text="Presentation (H)" class="nav-pill" />
+      </ui:VisualElement>
+
+      <ui:VisualElement class="top-right">
+        <ui:Button name="btn-speed-025" text="0.25x" class="speed-btn" />
+        <ui:Button name="btn-speed-1" text="1x" class="speed-btn speed-btn-active" />
+        <ui:Button name="btn-speed-3" text="3x" class="speed-btn" />
+        <ui:Button name="btn-speed-8" text="8x" class="speed-btn" />
+        <ui:Button name="btn-speed-15" text="15x" class="speed-btn" />
+        <ui:Button name="btn-pause" text="Pause" class="action-btn" />
+        <ui:Button name="btn-reset" text="Reset" class="danger-btn" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- MAIN WORKSPACE ROW -->
+    <ui:VisualElement name="main-row" class="main-row passthrough-layer">
+
+      <!-- LEFT TABBED WORLD ENGINE DRAWER -->
+      <ui:VisualElement name="left-panel" class="left-panel panel-glass">
+        <ui:VisualElement class="tab-bar">
+          <ui:Button name="tab-weather" text="Sky" class="tab-btn tab-btn-active" />
+          <ui:Button name="tab-hydro" text="Hydro" class="tab-btn" />
+          <ui:Button name="tab-fire" text="Physics" class="tab-btn" />
+          <ui:Button name="tab-living" text="Living" class="tab-btn" />
+          <ui:Button name="tab-music" text="Events" class="tab-btn" />
+          <ui:Button name="tab-world" text="World" class="tab-btn" />
+        </ui:VisualElement>
+
+        <ui:ScrollView name="left-scroll" class="panel-scroll">
+
+          <!-- TAB 1: WEATHER & SKY -->
+          <ui:VisualElement name="page-weather" class="tab-page">
+            <ui:Label text="WEATHER PRESETS" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="w-Clear" text="Clear" class="grid-btn" />
+              <ui:Button name="w-Overcast" text="Overcast" class="grid-btn" />
+              <ui:Button name="w-LightRain" text="Light Rain" class="grid-btn" />
+              <ui:Button name="w-HeavyRain" text="Heavy Rain" class="grid-btn" />
+              <ui:Button name="w-Thunderstorm" text="Thunder" class="grid-btn" />
+              <ui:Button name="w-Snowfall" text="Snowfall" class="grid-btn" />
+              <ui:Button name="w-Hailstorm" text="Hailstorm" class="grid-btn" />
+              <ui:Button name="w-DenseFog" text="Dense Fog" class="grid-btn" />
+              <ui:Button name="w-Windy" text="High Wind" class="grid-btn" />
+            </ui:VisualElement>
+
+            <ui:Button name="btn-lightning" text="Trigger Lightning &amp; Thunder" class="accent-btn" />
+
+            <ui:Label text="ATMOSPHERE CHANNELS" class="section-header" />
+            <ui:Slider name="sld-rain" label="Rain" low-value="0" high-value="1" value="0" />
+            <ui:Slider name="sld-snow" label="Snow" low-value="0" high-value="1" value="0" />
+            <ui:Slider name="sld-hail" label="Hail" low-value="0" high-value="1" value="0" />
+            <ui:Slider name="sld-wind" label="Wind" low-value="0" high-value="1" value="0.22" />
+            <ui:Slider name="sld-wind-dir" label="Wind Dir" low-value="0" high-value="360" value="35" />
+            <ui:Slider name="sld-fog" label="Fog" low-value="0" high-value="1" value="0.08" />
+
+            <ui:Label text="DAY &amp; NIGHT CYCLE" class="section-header" />
+            <ui:Slider name="sld-time-hour" label="Hour" low-value="0" high-value="24" value="10.5" />
+            <ui:Toggle name="tgl-auto-time" label="Auto Time Progression" value="true" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="t-Dawn" text="Dawn" class="grid-btn" />
+              <ui:Button name="t-Sunrise" text="Sunrise" class="grid-btn" />
+              <ui:Button name="t-Midday" text="Midday" class="grid-btn" />
+              <ui:Button name="t-Sunset" text="Sunset" class="grid-btn" />
+              <ui:Button name="t-Twilight" text="Twilight" class="grid-btn" />
+              <ui:Button name="t-Midnight" text="Midnight" class="grid-btn" />
+            </ui:VisualElement>
+          </ui:VisualElement>
+
+          <!-- TAB 2: HYDROLOGY & SEASONS -->
+          <ui:VisualElement name="page-hydro" class="tab-page hidden">
+            <ui:Label text="SEASONS &amp; TEMPERATURE" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="s-Spring" text="Spring" class="grid-btn" />
+              <ui:Button name="s-Summer" text="Summer" class="grid-btn" />
+              <ui:Button name="s-Autumn" text="Autumn" class="grid-btn" />
+              <ui:Button name="s-Winter" text="Winter" class="grid-btn" />
+            </ui:VisualElement>
+            <ui:Toggle name="tgl-auto-season" label="Auto Season Progression" value="false" />
+            <ui:Slider name="sld-temp-offset" label="Temp Offset (C)" low-value="-25" high-value="25" value="0" />
+
+            <ui:Label text="WATER CONTROL &amp; HYDROLOGY" class="section-header" />
+            <ui:Slider name="sld-water-gate" label="Sluice Gate" low-value="0" high-value="1" value="0.55" />
+            <ui:Toggle name="tgl-drain-block" label="Drainage Culvert Obstructed" value="false" />
+            <ui:Label name="lbl-hydro-readout" text="Lake: 88% | River: 0.45 | Flood: 0.00m | Ice: 0%" class="info-box" />
+            <ui:Label name="lbl-terrain-readout" text="Wet: 6% | Mud: 0% | Snow: 0% | Burn Spots: 0" class="info-box" />
+          </ui:VisualElement>
+
+          <!-- TAB 3: FIRE & PHYSICAL EVENTS -->
+          <ui:VisualElement name="page-fire" class="tab-page hidden">
+            <ui:Label text="FIRE &amp; SMOKE SOURCES" class="section-header" />
+            <ui:Toggle name="tgl-fire-exposed" label="Campsite Fire Pit (Exposed)" value="true" />
+            <ui:Slider name="sld-fire-fuel" label="Campfire Fuel" low-value="0" high-value="1" value="1" />
+            <ui:Toggle name="tgl-fire-sheltered" label="Gazebo Hearth (Sheltered)" value="true" />
+            <ui:Toggle name="tgl-fire-brush" label="Adjacent Brush Fire" value="false" />
+
+            <ui:Label text="PHYSICAL VALLEY EVENTS" class="section-header" />
+            <ui:Button name="btn-rockfall-cliff" text="Trigger Cliff Rockfall" class="accent-btn" />
+            <ui:Button name="btn-rockfall-drain" text="Rockfall Toward Drainage" class="accent-btn" />
+            <ui:Button name="btn-topple-tree" text="Topple Fallable Pine" class="action-btn" />
+            <ui:Button name="btn-snap-branch" text="Snap Tree Branch" class="action-btn" />
+            <ui:Button name="btn-clear-debris" text="Clear Debris &amp; Unblock" class="danger-btn" />
+          </ui:VisualElement>
+
+          <!-- TAB 4: LIVING, STRUCTURES & MECHANICAL -->
+          <ui:VisualElement name="page-living" class="tab-page hidden">
+            <ui:Label text="MECHANICAL &amp; STRUCTURES" class="section-header" />
+            <ui:Toggle name="tgl-jam-windmill" label="Obstruct Windmill Blades" value="false" />
+            <ui:Toggle name="tgl-jam-waterwheel" label="Obstruct Waterwheel" value="false" />
+            <ui:Toggle name="tgl-village-doors" label="Open Settlement Doors" value="false" />
+            <ui:Label name="lbl-mech-readout" text="Windmill: 11 RPM | Waterwheel: 14 RPM | Lights: Off" class="info-box" />
+
+            <ui:Label text="WILDLIFE BEHAVIOR" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="wl-roam" text="Roam" class="grid-btn" />
+              <ui:Button name="wl-flee" text="Startle / Flee" class="grid-btn" />
+              <ui:Button name="wl-shelter" text="Seek Shelter" class="grid-btn" />
+              <ui:Button name="wl-return" text="Return Calm" class="grid-btn" />
+            </ui:VisualElement>
+            <ui:Label name="lbl-wildlife-readout" text="Animals: 0 | Fleeing: 0 | Sheltered: 0" class="info-box" />
+          </ui:VisualElement>
+
+          <!-- TAB 5: MUSIC REACTIVE & SPECIAL EVENTS -->
+          <ui:VisualElement name="page-music" class="tab-page hidden">
+            <ui:Label text="MUSIC-REACTIVE WORLD (ISOLATED)" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="trk-calm" text="Adding Sun (Calm)" class="grid-btn" />
+              <ui:Button name="trk-epic" text="Action Strike (Epic)" class="grid-btn" />
+              <ui:Button name="trk-myst" text="Aquarium (Myst)" class="grid-btn" />
+              <ui:Button name="trk-celeb" text="Seascape (Fest)" class="grid-btn" />
+            </ui:VisualElement>
+            <ui:VisualElement class="btn-row">
+              <ui:Button name="btn-music-play" text="Play" class="action-btn" />
+              <ui:Button name="btn-music-pause" text="Pause" class="grid-btn" />
+              <ui:Button name="btn-music-stop" text="Stop" class="grid-btn" />
+            </ui:VisualElement>
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="mp-Calm" text="Calm" class="grid-btn" />
+              <ui:Button name="mp-Epic" text="Epic" class="grid-btn" />
+              <ui:Button name="mp-Mysterious" text="Mysterious" class="grid-btn" />
+              <ui:Button name="mp-Celebration" text="Celebration" class="grid-btn" />
+              <ui:Button name="mp-Energetic" text="Energetic" class="grid-btn" />
+            </ui:VisualElement>
+            <ui:Slider name="sld-music-progress" label="Progress" low-value="0" high-value="1" value="0" />
+            <ui:Slider name="sld-music-intensity" label="Reaction" low-value="0" high-value="1.5" value="0.85" />
+            <ui:VisualElement class="fft-bars-box">
+              <ui:VisualElement class="fft-bar-row"><ui:Label text="BASS" class="fft-lbl" /><ui:VisualElement class="fft-track"><ui:VisualElement name="bar-bass" class="fft-fill fft-bass" /></ui:VisualElement></ui:VisualElement>
+              <ui:VisualElement class="fft-bar-row"><ui:Label text="MID" class="fft-lbl" /><ui:VisualElement class="fft-track"><ui:VisualElement name="bar-mid" class="fft-fill fft-mid" /></ui:VisualElement></ui:VisualElement>
+              <ui:VisualElement class="fft-bar-row"><ui:Label text="HIGH" class="fft-lbl" /><ui:VisualElement class="fft-track"><ui:VisualElement name="bar-high" class="fft-fill fft-high" /></ui:VisualElement></ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="lbl-fft-readout" text="FFT Idle (Bass 0.00 | Mid 0.00 | High 0.00)" class="info-box" />
+
+            <ui:Label text="SPECIAL WORLD EVENTS" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Toggle name="ev-Fireworks" label="Fireworks" />
+              <ui:Toggle name="ev-LanternRelease" label="Sky Lanterns" />
+              <ui:Toggle name="ev-CelebrationLighting" label="Festive Lights" />
+              <ui:Toggle name="ev-FestivalAtmosphere" label="Festival Mode" />
+              <ui:Toggle name="ev-MeteorShower" label="Meteor Shower" />
+              <ui:Toggle name="ev-AuroraSky" label="Aurora Sky" />
+              <ui:Toggle name="ev-Rainbow" label="Rainbow" />
+              <ui:Toggle name="ev-LightingOutage" label="Power Outage" />
+            </ui:VisualElement>
+            <ui:Button name="btn-bell-toll" text="Ring Village Bell Tower" class="accent-btn" />
+          </ui:VisualElement>
+
+          <!-- TAB 6: SCENARIOS (11), REGIONS (A-L) & CAMERA -->
+          <ui:VisualElement name="page-world" class="tab-page hidden">
+            <ui:Label text="CAMERA MODES" class="section-header" />
+            <ui:VisualElement class="btn-grid">
+              <ui:Button name="cam-WorldOverview" text="Overview" class="grid-btn" />
+              <ui:Button name="cam-FreeFly" text="Free Fly" class="grid-btn" />
+              <ui:Button name="cam-RegionInspection" text="Region" class="grid-btn" />
+              <ui:Button name="cam-GroundExploration" text="Ground Walk" class="grid-btn" />
+              <ui:Button name="cam-PresentationOrbit" text="Orbit" class="grid-btn" />
+            </ui:VisualElement>
+
+            <ui:Label text="12 VALLEY REGIONS (A - L)" class="section-header" />
+            <ui:VisualElement name="region-btn-container" class="btn-grid" />
+
+            <ui:Label text="11 VERIFIED SCENARIOS" class="section-header" />
+            <ui:VisualElement name="scenario-btn-container" class="col-list" />
+          </ui:VisualElement>
+
+        </ui:ScrollView>
+      </ui:VisualElement>
+
+      <!-- CENTER SPACER + OPTIONAL DEVELOPER TELEMETRY OVERLAY -->
+      <ui:VisualElement name="center-area" class="center-area passthrough-layer">
+        <ui:VisualElement name="dev-overlay" class="dev-overlay panel-glass hidden">
+          <ui:Label text="DEVELOPER TELEMETRY &amp; CAPABILITY INSPECTOR" class="section-header" />
+          <ui:Label name="lbl-dev-metrics" text="FPS: -- | Water Balance Err: 0.0000" class="info-box mono-text" />
+          <ui:Label name="lbl-dev-last-action" text="Last WorldAction: none" class="info-box mono-text" />
+          <ui:ScrollView name="dev-cap-scroll" class="dev-cap-scroll" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+
+      <!-- RIGHT CONTEXTUAL INSPECTOR -->
+      <ui:VisualElement name="right-panel" class="right-panel panel-glass">
+        <ui:Label name="lbl-inspect-title" text="Region F — River Basin" class="inspector-title" />
+        <ui:Label name="lbl-inspect-desc" text="Broad meandering valley river with docks, boats, and wildlife." class="inspector-desc" />
+        <ui:Label name="lbl-inspect-state" text="Click any 3D object or select a region to inspect live state." class="info-box" />
+      </ui:VisualElement>
+
+    </ui:VisualElement>
+
+    <!-- BOTTOM CAUSAL TIMELINE BAR -->
+    <ui:VisualElement name="bottom-bar" class="bottom-bar panel-glass">
+      <ui:Label name="lbl-causal-latest" text="Causal Engine: All 16 Echoverse valley systems online in baseline equilibrium." class="causal-latest" />
+      <ui:Label name="lbl-causal-history" text="" class="causal-history" />
+    </ui:VisualElement>
+
+    <!-- PRESENTATION MODE OPTIONAL CAPTION & CONTROLS -->
+    <ui:VisualElement name="pres-overlay-group" class="pres-overlay-group hidden">
+      <ui:VisualElement name="pres-caption-bar" class="pres-caption-bar panel-glass">
+        <ui:Label name="lbl-pres-scenario" text="ECHOVERSE • Free Sandbox" class="pres-scenario-lbl" />
+        <ui:Label name="lbl-pres-caption" text="All 16 valley systems online." class="pres-caption-lbl" />
+      </ui:VisualElement>
+      <ui:VisualElement class="pres-controls-row">
+        <ui:Button name="btn-pres-captions" text="Toggle Captions" class="exit-pres-pill" />
+        <ui:Button name="btn-pres-hide-all" text="Hide All UI" class="exit-pres-pill" />
+        <ui:Button name="btn-exit-presentation" text="Exit Presentation (H)" class="exit-pres-pill" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+  </ui:VisualElement>
+</ui:UXML>

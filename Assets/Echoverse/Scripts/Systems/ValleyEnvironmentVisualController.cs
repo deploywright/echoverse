@@ -1,0 +1,306 @@
+using Echoverse.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Echoverse.Systems
+{
+    /// <summary>
+    /// Synchronizes terrain dynamic shader uniforms, conservative water surface elevations/flow/ice,
+    /// road flood sheet, directional sun/moon lighting, sky shader, fog, weather particles, and ambient weather SFX.
+    /// </summary>
+    public sealed class ValleyEnvironmentVisualController : MonoBehaviour
+    {
+        [Header("Scene References (Serialized by Builder)")]
+        public Terrain valleyTerrain;
+        public Material skyMaterial;
+        public Light mainDirectionalLight;
+        public Light nightMoonFillLight;
+        public Transform highlandLakeWater;
+        public Transform plungePoolWater;
+        public Transform mainRiverWater;
+        public Transform tributaryWater;
+        public Transform waterfallSheet;
+        public Transform roadFloodWater;
+        public Renderer roadFloodRenderer;
+
+        [Header("Particle Systems")]
+        public ParticleSystem rainParticles;
+        public ParticleSystem rainSplashParticles;
+        public ParticleSystem snowParticles;
+        public ParticleSystem hailParticles;
+        public ParticleSystem mistParticles;
+        public ParticleSystem dustParticles;
+
+        [Header("Ambient Audio")]
+        public AudioSource rainAudioSource;
+        public AudioSource waterAudioSource;
+
+        [Header("Shader Textures")]
+        public Texture2D puddleNoiseFallback;
+
+        private float _baseLakeY = WorldTopology.HighlandLakeBaseSurfaceY;
+        private float _basePlungeY = WorldTopology.PlungePoolBaseSurfaceY;
+        private readonly Vector4[] _burnShaderSpots = new Vector4[4];
+        private Material _floodMatInstance;
+
+        private static readonly int PropWetness = Shader.PropertyToID("_ValleyWetness");
+        private static readonly int PropMud = Shader.PropertyToID("_ValleyMud");
+        private static readonly int PropPuddles = Shader.PropertyToID("_ValleyPuddles");
+        private static readonly int PropSnow = Shader.PropertyToID("_ValleySnow");
+        private static readonly int PropSnowLineY = Shader.PropertyToID("_ValleySnowLineY");
+        private static readonly int PropFrost = Shader.PropertyToID("_ValleyFrost");
+        private static readonly int PropDust = Shader.PropertyToID("_ValleyDust");
+        private static readonly int PropAutumnLeaves = Shader.PropertyToID("_ValleyAutumnLeaves");
+        private static readonly int PropRain = Shader.PropertyToID("_ValleyRain");
+        private static readonly int PropBurnSpots = Shader.PropertyToID("_ValleyBurnSpots");
+
+        private static readonly int PropWaterFlow = Shader.PropertyToID("_ValleyWaterFlow");
+        private static readonly int PropWindStrength = Shader.PropertyToID("_ValleyWindStrength");
+        private static readonly int PropIceCoverage = Shader.PropertyToID("_ValleyIceCoverage");
+
+        private static readonly int PropZenith = Shader.PropertyToID("_ZenithColor");
+        private static readonly int PropHorizon = Shader.PropertyToID("_HorizonColor");
+        private static readonly int PropSunColor = Shader.PropertyToID("_SunColor");
+        private static readonly int PropCloudColor = Shader.PropertyToID("_CloudColor");
+        private static readonly int PropSunDir = Shader.PropertyToID("_ValleySunDir");
+        private static readonly int PropMoonDir = Shader.PropertyToID("_ValleyMoonDir");
+        private static readonly int PropCloudCov = Shader.PropertyToID("_ValleyCloudCoverage");
+        private static readonly int PropStars = Shader.PropertyToID("_ValleyStarIntensity");
+        private static readonly int PropAurora = Shader.PropertyToID("_ValleyAuroraIntensity");
+        private static readonly int PropLightning = Shader.PropertyToID("_ValleyLightningFlash");
+
+        private void Awake()
+        {
+            if (roadFloodRenderer != null) _floodMatInstance = roadFloodRenderer.material;
+        }
+
+        private void Update()
+        {
+            var hub = WorldEngineHub.Instance;
+            if (hub == null || hub.Core == null) return;
+            var core = hub.Core;
+
+            UpdateTerrainAndWaterGlobals(core);
+            UpdateWaterMeshes(core);
+            UpdateDayNightAndSky(core);
+            UpdateWeatherParticlesAndAudio(core);
+        }
+
+        private void UpdateTerrainAndWaterGlobals(WorldSimulationCore core)
+        {
+            Shader.SetGlobalFloat(PropWetness, core.SurfaceWetness);
+            Shader.SetGlobalFloat(PropMud, core.SurfaceMud);
+            Shader.SetGlobalFloat(PropPuddles, core.PuddleCoverage);
+            Shader.SetGlobalFloat(PropSnow, core.SnowAccumulation);
+
+            float snowLine = core.Season == SeasonType.Winter ? 5f :
+                             core.Season == SeasonType.Autumn ? 48f :
+                             core.Season == SeasonType.Spring ? 62f : 82f;
+            if (core.AmbientTempC < 1f) snowLine = Mathf.Min(snowLine, 12f + Mathf.Max(0f, core.AmbientTempC) * 4f);
+            Shader.SetGlobalFloat(PropSnowLineY, snowLine);
+
+            float frost = Mathf.Clamp01((2.5f - core.AmbientTempC) / 6f) * (1f - core.SnowAccumulation * 0.5f);
+            Shader.SetGlobalFloat(PropFrost, frost);
+            Shader.SetGlobalFloat(PropDust, core.DustLevel);
+            Shader.SetGlobalFloat(PropAutumnLeaves, core.LeafScatter);
+            Shader.SetGlobalFloat(PropRain, core.RainIntensity);
+
+            Shader.SetGlobalFloat(PropWaterFlow, core.RiverFlow);
+            Shader.SetGlobalFloat(PropWindStrength, core.WindStrength);
+            Shader.SetGlobalFloat(PropIceCoverage, core.SurfaceIceCoverage);
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (i < core.BurnSpots.Count)
+                {
+                    var bs = core.BurnSpots[i];
+                    _burnShaderSpots[i] = new Vector4(bs.Position.x, bs.Position.z, bs.Radius, bs.Intensity);
+                }
+                else
+                {
+                    _burnShaderSpots[i] = Vector4.zero;
+                }
+            }
+            Shader.SetGlobalVectorArray(PropBurnSpots, _burnShaderSpots);
+        }
+
+        private void UpdateWaterMeshes(WorldSimulationCore core)
+        {
+            if (highlandLakeWater != null)
+            {
+                float lakeLift = (core.HighlandLakeLevel - 0.85f) * 1.45f;
+                var p = highlandLakeWater.position;
+                p.y = _baseLakeY + lakeLift;
+                highlandLakeWater.position = p;
+            }
+
+            if (plungePoolWater != null)
+            {
+                var p = plungePoolWater.position;
+                p.y = _basePlungeY + (core.RiverFlow - 0.5f) * 0.65f;
+                plungePoolWater.position = p;
+            }
+
+            if (mainRiverWater != null)
+            {
+                var p = mainRiverWater.position;
+                p.y = (core.RiverFlow - 0.55f) * 0.85f;
+                mainRiverWater.position = p;
+            }
+
+            if (waterfallSheet != null)
+            {
+                float wScaleX = Mathf.Lerp(0.32f, 1.35f, Mathf.Clamp01(core.WaterfallFlow));
+                waterfallSheet.localScale = new Vector3(wScaleX, 1f, 1f);
+                waterfallSheet.gameObject.SetActive(core.WaterfallFlow > 0.03f);
+            }
+
+            if (roadFloodWater != null)
+            {
+                bool visible = core.RoadFloodDepthMeters > 0.015f;
+                if (roadFloodWater.gameObject.activeSelf != visible)
+                    roadFloodWater.gameObject.SetActive(visible);
+                if (visible)
+                {
+                    var p = roadFloodWater.position;
+                    p.y = WorldTopology.LowRoadFloodBedY + core.RoadFloodDepthMeters;
+                    roadFloodWater.position = p;
+                }
+            }
+        }
+
+        private void UpdateDayNightAndSky(WorldSimulationCore core)
+        {
+            float h = core.TimeOfDayHours;
+            // Sun elevation: 0 at 06:00 and 18:00, +68deg peak at 12:30
+            float sunAngleRad = ((h - 6f) / 24f) * Mathf.PI * 2f;
+            float sunElev = Mathf.Sin(sunAngleRad);
+            float sunHoriz = Mathf.Cos(sunAngleRad);
+            Vector3 sunDir = new Vector3(sunHoriz * 0.72f, sunElev, sunHoriz * 0.48f - 0.35f).normalized;
+            Vector3 moonDir = (-sunDir + new Vector3(0.15f, 0.2f, 0.1f)).normalized;
+
+            float dayFactor = Mathf.Clamp01((sunElev + 0.08f) / 0.45f);
+            float golden = Mathf.Clamp01(1f - Mathf.Abs(sunElev - 0.10f) * 4.5f) * (1f - core.CloudCoverage * 0.5f);
+            float storm = Mathf.Clamp01(core.CloudCoverage * 0.8f + core.RainIntensity * 0.55f);
+
+            Color zenithDay = new Color(0.11f, 0.34f, 0.78f);
+            Color zenithSunset = new Color(0.26f, 0.26f, 0.52f);
+            Color zenithNight = new Color(0.025f, 0.045f, 0.11f);
+            Color zenithStorm = new Color(0.16f, 0.20f, 0.25f);
+
+            Color horizDay = new Color(0.56f, 0.76f, 0.94f);
+            Color horizSunset = new Color(0.95f, 0.55f, 0.32f);
+            Color horizNight = new Color(0.06f, 0.10f, 0.18f);
+            Color horizStorm = new Color(0.32f, 0.37f, 0.42f);
+
+            Color zCol = Color.Lerp(zenithNight, zenithDay, dayFactor);
+            zCol = Color.Lerp(zCol, zenithSunset, golden * 0.75f);
+            zCol = Color.Lerp(zCol, zenithStorm, storm * dayFactor * 0.82f);
+
+            Color hCol = Color.Lerp(horizNight, horizDay, dayFactor);
+            hCol = Color.Lerp(hCol, horizSunset, golden * 0.88f);
+            hCol = Color.Lerp(hCol, horizStorm, storm * dayFactor * 0.80f);
+
+            Color sunCol = Color.Lerp(new Color(0.45f, 0.58f, 0.82f), new Color(1.0f, 0.96f, 0.88f), dayFactor);
+            sunCol = Color.Lerp(sunCol, new Color(1.0f, 0.62f, 0.34f), golden * 0.8f);
+
+            if (skyMaterial != null)
+            {
+                if (RenderSettings.skybox != skyMaterial) RenderSettings.skybox = skyMaterial;
+                skyMaterial.SetColor(PropZenith, zCol);
+                skyMaterial.SetColor(PropHorizon, hCol);
+                skyMaterial.SetColor(PropSunColor, sunCol);
+                skyMaterial.SetColor(PropCloudColor, Color.Lerp(Color.Lerp(new Color(0.22f, 0.26f, 0.35f), Color.white, dayFactor), new Color(0.38f, 0.42f, 0.46f), storm * 0.85f));
+                Shader.SetGlobalVector(PropSunDir, sunDir);
+                Shader.SetGlobalVector(PropMoonDir, moonDir);
+                Shader.SetGlobalFloat(PropCloudCov, core.CloudCoverage);
+                Shader.SetGlobalFloat(PropStars, (1f - dayFactor) * (1f - core.CloudCoverage * 0.75f));
+                Shader.SetGlobalFloat(PropAurora, core.AuroraActive ? Mathf.Clamp01(0.45f + (1f - dayFactor) * 0.55f) : 0f);
+                Shader.SetGlobalFloat(PropLightning, core.LightningFlash);
+            }
+
+            if (mainDirectionalLight != null)
+            {
+                bool isDay = sunElev > -0.02f;
+                Vector3 activeDir = isDay ? -sunDir : -moonDir;
+                if (activeDir.y > -0.1f) activeDir.y = -0.18f;
+                mainDirectionalLight.transform.forward = activeDir.normalized;
+                float flashBoost = core.LightningFlash * 2.2f;
+                float dayInt = Mathf.Lerp(0.32f, 1.32f, dayFactor) * (1f - storm * 0.42f);
+                mainDirectionalLight.intensity = dayInt + flashBoost;
+                mainDirectionalLight.color = flashBoost > 0.2f ? new Color(0.84f, 0.90f, 1.0f) : sunCol;
+            }
+
+            if (nightMoonFillLight != null)
+            {
+                // Guarantees readable storm/night lighting without blowing out day brightness
+                nightMoonFillLight.intensity = Mathf.Lerp(0.48f, 0.08f, dayFactor) + storm * 0.16f;
+                nightMoonFillLight.color = new Color(0.46f, 0.58f, 0.82f);
+            }
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = zCol * (0.45f + dayFactor * 0.45f);
+            RenderSettings.ambientEquatorColor = hCol * (0.42f + dayFactor * 0.35f);
+            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.08f, 0.09f, 0.12f), new Color(0.24f, 0.23f, 0.20f), dayFactor);
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = Color.Lerp(hCol, new Color(0.55f, 0.62f, 0.68f), core.FogDensity * 0.65f);
+            RenderSettings.fogDensity = Mathf.Lerp(0.00022f, 0.0115f, Mathf.Pow(core.FogDensity, 1.35f)) + core.DustLevel * 0.0014f;
+        }
+
+        private void UpdateWeatherParticlesAndAudio(WorldSimulationCore core)
+        {
+            var cam = Camera.main;
+            Vector3 followPos = cam != null ? cam.transform.position : Vector3.zero;
+            Vector3 weatherOrigin = new Vector3(
+                Mathf.Clamp(followPos.x, -220f, 220f),
+                Mathf.Max(followPos.y + 18f, WorldTopology.SampleHeight(followPos.x, followPos.z) + 22f),
+                Mathf.Clamp(followPos.z, -220f, 220f));
+
+            float windRad = core.WindDirectionDeg * Mathf.Deg2Rad;
+            Vector3 windVec = new Vector3(Mathf.Sin(windRad), 0f, Mathf.Cos(windRad)) * (core.WindStrength * 14f);
+
+            UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f, windVec + Vector3.down * 24f);
+            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 0.4f, followPos.z), core.RainIntensity, 420f, Vector3.up * 1.4f);
+            UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f, windVec * 0.7f + Vector3.down * 3.8f);
+            UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f, windVec * 0.85f + Vector3.down * 30f);
+            UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 3.5f, followPos.z), core.DustLevel, 240f, windVec * 0.9f);
+
+            if (mistParticles != null)
+            {
+                var em = mistParticles.emission;
+                em.rateOverTime = 24f + core.WaterfallFlow * 140f;
+            }
+
+            if (rainAudioSource != null)
+            {
+                float targetVol = Mathf.Clamp01(core.RainIntensity * 0.75f + core.HailIntensity * 0.65f);
+                rainAudioSource.volume = Mathf.MoveTowards(rainAudioSource.volume, targetVol, Time.deltaTime * 1.5f);
+                if (targetVol > 0.02f && !rainAudioSource.isPlaying) rainAudioSource.Play();
+                else if (targetVol <= 0.01f && rainAudioSource.isPlaying && rainAudioSource.volume <= 0.015f) rainAudioSource.Pause();
+            }
+
+            if (waterAudioSource != null)
+            {
+                float waterVol = Mathf.Clamp01(0.16f + core.WaterfallFlow * 0.45f) * (1f - core.SurfaceIceCoverage * 0.7f);
+                waterAudioSource.volume = waterVol;
+                if (waterVol > 0.02f && !waterAudioSource.isPlaying) waterAudioSource.Play();
+            }
+        }
+
+        private static void UpdatePrecipSystem(ParticleSystem ps, Vector3 origin, float intensity, float maxRate, Vector3 vel)
+        {
+            if (ps == null) return;
+            ps.transform.position = origin;
+            var em = ps.emission;
+            em.rateOverTime = intensity > 0.02f ? intensity * maxRate : 0f;
+            var v = ps.velocityOverLifetime;
+            v.enabled = true;
+            v.x = vel.x;
+            v.y = vel.y;
+            v.z = vel.z;
+            if (intensity > 0.02f && !ps.isPlaying) ps.Play();
+        }
+    }
+}
