@@ -65,6 +65,8 @@ namespace Echoverse.Systems
 
         private void LateUpdate()
         {
+            if (Echoverse.Exploration.UnifiedCameraSystem.IsDirectFollowActive) return;
+
             var hub = WorldEngineHub.Instance;
             if (hub == null || hub.Core == null || _cam == null) return;
             var core = hub.Core;

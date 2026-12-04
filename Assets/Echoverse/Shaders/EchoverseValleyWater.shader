@@ -90,15 +90,21 @@ Shader "Echoverse/ValleyWaterDynamic"
             {
                 Varyings OUT;
                 VertexPositionInputs vpi = GetVertexPositionInputs(IN.positionOS.xyz);
-                float waveAmp = (_IsWaterfall > 0.5 ? 0.08 : 0.025) * (1.0 - _ValleyIceCoverage * 0.9) * (0.4 + _ValleyWindStrength * 0.8 + _ValleyWaterFlow * 0.4);
-                float wave = sin(vpi.positionWS.x * 0.85 + _Time.y * 2.3) * cos(vpi.positionWS.z * 0.68 - _Time.y * 1.9);
+                float iceDamp = 1.0 - _ValleyIceCoverage * 0.92;
+                float ampScale = (_IsWaterfall > 0.5 ? 0.095 : 0.042) * iceDamp * (0.45 + _ValleyWindStrength * 0.85 + _ValleyWaterFlow * 0.45);
                 if (_IsWaterfall > 0.5)
                 {
-                    vpi.positionWS.z += wave * waveAmp;
+                    float wfWave = sin(vpi.positionWS.x * 1.15 + _Time.y * 3.1) * cos(vpi.positionWS.y * 0.92 + _Time.y * 4.2);
+                    vpi.positionWS.z += wfWave * ampScale;
                 }
                 else
                 {
-                    vpi.positionWS.y += wave * waveAmp;
+                    // Layered dual Gerstner-like directional micro-waves across open water
+                    float phaseA = dot(vpi.positionWS.xz, float2(0.72, 0.48)) - _Time.y * (1.85 + _ValleyWindStrength * 1.1);
+                    float phaseB = dot(vpi.positionWS.xz, float2(-0.54, 0.86)) - _Time.y * (2.35 + _ValleyWaterFlow * 0.9);
+                    float wy = (sin(phaseA) * 0.62 + cos(phaseB) * 0.38) * ampScale;
+                    vpi.positionWS.xz += float2(cos(phaseA), sin(phaseB)) * (ampScale * 0.28);
+                    vpi.positionWS.y += wy;
                 }
                 OUT.positionHCS = TransformWorldToHClip(vpi.positionWS);
                 OUT.posWS = vpi.positionWS;
@@ -201,11 +207,12 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float rPhase = frac(_Time.y * 2.0 + rSeed);
                 float rRing = smoothstep(0.055, 0.0, abs(length(rainFrac) - rPhase * 0.45)) * (1.0 - rPhase) * _ValleyRain * (1.0 - _ValleyIceCoverage);
 
-                // Shoreline / Obstacle depth foam & midstream current froth
-                float shoreFoamNoise = vnoise(IN.posWS.xz * 1.85 + float2(_Time.y * 0.35, -_Time.y * 0.45));
-                float shoreFoam = saturate(1.0 - waterDepth / 0.65) * smoothstep(0.26, 0.65, shoreFoamNoise);
-                float currentFoam = saturate((abs(nA.x + nB.y) * 1.5 - 0.72) * (0.35 + _ValleyWaterFlow * 0.75) + rRing * 0.8);
-                float totalFoam = saturate(max(shoreFoam * 0.82, currentFoam * 0.42)) * (1.0 - _ValleyIceCoverage * 0.85);
+                // Shoreline / Obstacle depth foam (stronger crisp contact line) & midstream current froth
+                float shoreFoamNoise = vnoise(IN.posWS.xz * 2.05 + float2(_Time.y * 0.38, -_Time.y * 0.48));
+                float contactRing = saturate(1.0 - waterDepth / 0.24) * 0.58;
+                float shoreFoam = max(contactRing, saturate(1.0 - waterDepth / 0.72) * smoothstep(0.24, 0.64, shoreFoamNoise));
+                float currentFoam = saturate((abs(nA.x + nB.y) * 1.55 - 0.68) * (0.38 + _ValleyWaterFlow * 0.78) + rRing * 0.85);
+                float totalFoam = saturate(max(shoreFoam * 0.88, currentFoam * 0.44)) * (1.0 - _ValleyIceCoverage * 0.85);
 
                 half3 foamTint = (_FoamColor.rgb + _MusicAccentColor.rgb * (_MusicEnergy * 0.20h)) * (mainLight.color * 0.72h + envAmb * 0.45h + 0.06h);
                 waterCol = lerp(waterCol, foamTint, totalFoam);

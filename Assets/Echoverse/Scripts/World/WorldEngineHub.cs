@@ -543,6 +543,7 @@ namespace Echoverse.World
                 if (!Enum.TryParse<CameraModeType>(req.Option, true, out var mode))
                     return WorldCapabilityRegistry.Reject("INVALID_CAMERA_MODE", $"Unknown camera mode '{req.Option}'.");
                 Core.CameraMode = mode;
+                Echoverse.Exploration.ExperienceModeManager.Instance?.SyncFromLegacyCameraMode(mode);
                 OnCameraModeRequested?.Invoke(mode);
                 return WorldCapabilityRegistry.Ok($"Camera mode -> {mode}.", $"Camera switched to {mode}.", "Camera");
             });
@@ -557,6 +558,7 @@ namespace Echoverse.World
             {
                 if (!Enum.TryParse<WorldRegionId>(req.Option, true, out var reg))
                     return WorldCapabilityRegistry.Reject("INVALID_REGION", $"Unknown region '{req.Option}'.");
+                Echoverse.Exploration.ExperienceModeManager.Instance?.SyncFromLegacyCameraMode(CameraModeType.RegionInspection);
                 SelectRegion(reg);
                 return WorldCapabilityRegistry.Ok($"Focused {WorldRegionCatalog.Get(reg).Name}.", $"Camera moved to inspect {WorldRegionCatalog.Get(reg).Code}.", "Camera");
             });
@@ -599,8 +601,245 @@ namespace Echoverse.World
             {
                 Core.ResetWorld(emitEvent: true);
                 OnResetVisualsRequested?.Invoke(true);
+                ResetExplorationActors();
                 return WorldCapabilityRegistry.Ok("World reset.", "All 16 systems restored to baseline equilibrium.", "All");
             });
+
+            RegisterExplorationCapabilities();
+        }
+
+        private void RegisterExplorationCapabilities()
+        {
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "player.set_mode",
+                DisplayName = "Switch Experience Mode",
+                SystemCategory = "Exploration",
+                Description = "Switches between ImmersiveExploration, CreativeMode, WorldDirectorMode, and CinematicMode while preserving persistent world state.",
+                Parameters = new[] { EnumParam("Option", Enum.GetNames(typeof(Echoverse.Exploration.ExperienceMode))) }
+            }, req =>
+            {
+                if (!Enum.TryParse<Echoverse.Exploration.ExperienceMode>(req.Option, true, out var mode))
+                    return WorldCapabilityRegistry.Reject("INVALID_MODE", $"Unknown experience mode '{req.Option}'.");
+                Echoverse.Exploration.ExperienceModeManager.Instance?.SetMode(mode);
+                return WorldCapabilityRegistry.Ok($"Experience mode -> {mode}.", $"Switched experience mode cleanly to {mode}.", "Exploration", "Camera");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "player.toggle_view",
+                DisplayName = "Toggle 1P / 3P Perspective",
+                SystemCategory = "Exploration",
+                Description = "Switches explorer view between FirstPerson and ThirdPerson.",
+                Parameters = new[] { EnumParam("Option", Enum.GetNames(typeof(Echoverse.Exploration.ExplorationViewPerspective))) }
+            }, req =>
+            {
+                var mgr = Echoverse.Exploration.ExperienceModeManager.Instance;
+                if (!string.IsNullOrEmpty(req.Option) &&
+                    Enum.TryParse<Echoverse.Exploration.ExplorationViewPerspective>(req.Option, true, out var p))
+                {
+                    mgr?.SetPerspective(p);
+                }
+                else
+                {
+                    mgr?.TogglePerspective();
+                }
+                var active = mgr != null ? mgr.Perspective : Echoverse.Exploration.ExplorationViewPerspective.ThirdPerson;
+                return WorldCapabilityRegistry.Ok($"View perspective -> {active}.", $"Explorer camera perspective set to {active}.", "Exploration", "Camera");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "player.move_to_landmark",
+                DisplayName = "Guide Explorer Toward Landmark",
+                SystemCategory = "Exploration",
+                Description = "Sets physical walking direction toward a named valley landmark (HighlandLakeDock, Settlement, Watermill, Campsite, Windmill, Celebration, WaterGate).",
+                Parameters = new[] { TargetParam("TargetId") }
+            }, req =>
+            {
+                if (!TryResolveLandmarkXZ(req.TargetId, out Vector2 xz))
+                    return WorldCapabilityRegistry.Reject("INVALID_LANDMARK", $"Unknown landmark '{req.TargetId}'.");
+                var player = FindFirstObjectByType<Echoverse.Exploration.PlayerCharacterController>();
+                if (player != null)
+                {
+                    Vector3 dir = new Vector3(xz.x - player.transform.position.x, 0f, xz.y - player.transform.position.z);
+                    player.SetAutoWorldMove(dir, sprint: true);
+                }
+                return WorldCapabilityRegistry.Ok($"Explorer heading toward {req.TargetId}.", $"Navigating ground route toward {req.TargetId} ({xz.x:F0}, {xz.y:F0}).", "Exploration");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "horse.mount",
+                DisplayName = "Mount Horse",
+                SystemCategory = "Exploration",
+                Description = "Mounts the playable explorer onto the saddled horse."
+            }, req =>
+            {
+                var sys = FindFirstObjectByType<Echoverse.Exploration.HorseMountSystem>();
+                if (sys == null || !sys.Mount())
+                    return WorldCapabilityRegistry.Reject("CANNOT_MOUNT", "No rideable horse available or player cannot mount right now.");
+                return WorldCapabilityRegistry.Ok("Mounted horse.", "Explorer mounted onto saddled valley horse.", "Exploration");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "horse.dismount",
+                DisplayName = "Dismount Horse",
+                SystemCategory = "Exploration",
+                Description = "Dismounts onto verified clear ground alongside the horse."
+            }, req =>
+            {
+                var sys = FindFirstObjectByType<Echoverse.Exploration.HorseMountSystem>();
+                if (sys == null || !sys.Dismount())
+                    return WorldCapabilityRegistry.Reject("NOT_MOUNTED", "Player is not currently mounted.");
+                return WorldCapabilityRegistry.Ok("Dismounted horse.", sys.LastDismountNote, "Exploration");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "horse.recall",
+                DisplayName = "Whistle Recall Horse",
+                SystemCategory = "Exploration",
+                Description = "Whistles for the horse to trot/canter to the player and recover if distant."
+            }, req =>
+            {
+                var sys = FindFirstObjectByType<Echoverse.Exploration.HorseMountSystem>();
+                if (sys == null || !sys.WhistleRecall())
+                    return WorldCapabilityRegistry.Reject("RECALL_UNAVAILABLE", "Horse recall is unavailable while mounted or boating.");
+                return WorldCapabilityRegistry.Ok("Horse recalled.", "Horse trotting toward explorer position.", "Exploration");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "horse.set_gait",
+                DisplayName = "Set Horse Gait",
+                SystemCategory = "Exploration",
+                Description = "Sets target equestrian gait (Idle, Walk, Trot, Canter, Gallop).",
+                Parameters = new[] { EnumParam("Option", Enum.GetNames(typeof(Echoverse.Exploration.HorseGait))) }
+            }, req =>
+            {
+                if (!Enum.TryParse<Echoverse.Exploration.HorseGait>(req.Option, true, out var gait))
+                    return WorldCapabilityRegistry.Reject("INVALID_GAIT", $"Unknown gait '{req.Option}'.");
+                var horse = FindFirstObjectByType<Echoverse.Exploration.HorseController>();
+                if (horse == null)
+                    return WorldCapabilityRegistry.Reject("NO_HORSE", "No rideable horse present in scene.");
+                horse.SetGait(gait);
+                return WorldCapabilityRegistry.Ok($"Horse gait -> {gait}.", $"Equestrian gait set to {gait}.", "Exploration");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "boat.board",
+                DisplayName = "Board Rowboat",
+                SystemCategory = "Exploration",
+                Description = "Boards the specified or nearest playable rowboat (Boat_PlayableLake or Boat_PlayableRiver).",
+                Parameters = new[] { TargetParam("TargetId") }
+            }, req =>
+            {
+                var player = FindFirstObjectByType<Echoverse.Exploration.PlayerCharacterController>();
+                var boats = FindObjectsByType<Echoverse.Exploration.BoatController>(FindObjectsSortMode.None);
+                Echoverse.Exploration.BoatController chosen = null;
+                foreach (var b in boats)
+                {
+                    if (string.IsNullOrEmpty(req.TargetId) || string.Equals(b.boatId, req.TargetId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        chosen = b;
+                        break;
+                    }
+                }
+                if (chosen == null || !chosen.Board(player))
+                    return WorldCapabilityRegistry.Reject("CANNOT_BOARD", "Unable to board specified boat.");
+                return WorldCapabilityRegistry.Ok($"Boarded {chosen.boatId}.", $"Seated at helm of {chosen.boatId}.", "Exploration", "Hydrology");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "boat.exit",
+                DisplayName = "Exit Rowboat",
+                SystemCategory = "Exploration",
+                Description = "Steps out of the active rowboat onto dock or nearest dry shore."
+            }, req =>
+            {
+                var boats = FindObjectsByType<Echoverse.Exploration.BoatController>(FindObjectsSortMode.None);
+                foreach (var b in boats)
+                {
+                    if (b != null && b.IsOccupied && b.ExitBoat())
+                        return WorldCapabilityRegistry.Ok($"Exited {b.boatId}.", "Returned safely onto dock/shore.", "Exploration");
+                }
+                return WorldCapabilityRegistry.Reject("NOT_BOATING", "Player is not currently inside a boat.");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "navigation.get_routes",
+                DisplayName = "Query Connected Route Graph",
+                SystemCategory = "Navigation",
+                Description = "Returns length and maximum slope degrees for all 7 connected valley routes."
+            }, req =>
+            {
+                var summary = new System.Text.StringBuilder();
+                foreach (var r in WorldRouteGraph.Routes)
+                {
+                    float len = WorldRouteGraph.ComputeRouteLengthMeters(r);
+                    float maxS = WorldRouteGraph.ComputeRouteMaxSlopeDegrees(r, 2f);
+                    summary.Append($"{r.RouteId}({len:F0}m,{maxS:F1}deg); ");
+                }
+                return WorldCapabilityRegistry.Ok($"{WorldRouteGraph.Routes.Length} routes verified.", summary.ToString(), "Navigation");
+            });
+        }
+
+        private static void ResetExplorationActors()
+        {
+            var mountSys = FindFirstObjectByType<Echoverse.Exploration.HorseMountSystem>();
+            mountSys?.Dismount();
+
+            var boats = FindObjectsByType<Echoverse.Exploration.BoatController>(FindObjectsSortMode.None);
+            for (int i = 0; i < boats.Length; i++)
+            {
+                var b = boats[i];
+                if (b == null) continue;
+                if (b.IsOccupied) b.ExitBoat();
+                b.ClearAutoControl();
+            }
+
+            var player = FindFirstObjectByType<Echoverse.Exploration.PlayerCharacterController>();
+            if (player != null)
+            {
+                player.ClearAutoMove();
+                var pcc = player.GetComponent<CharacterController>();
+                if (pcc != null) pcc.enabled = false;
+                float py = WorldTopology.SampleHeight(WorldTopology.PlayerStartXZ.x, WorldTopology.PlayerStartXZ.y) + 0.08f;
+                player.transform.SetPositionAndRotation(new Vector3(WorldTopology.PlayerStartXZ.x, py, WorldTopology.PlayerStartXZ.y), Quaternion.Euler(0f, -28f, 0f));
+                if (pcc != null) pcc.enabled = true;
+            }
+
+            var horse = FindFirstObjectByType<Echoverse.Exploration.HorseController>();
+            if (horse != null)
+            {
+                horse.ClearAutoRide();
+                horse.ClearStartle();
+                var hcc = horse.GetComponent<CharacterController>();
+                if (hcc != null) hcc.enabled = false;
+                float hy = WorldTopology.SampleHeight(WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y) + 0.08f;
+                horse.transform.SetPositionAndRotation(new Vector3(WorldTopology.HorseStartXZ.x, hy, WorldTopology.HorseStartXZ.y), Quaternion.Euler(0f, -18f, 0f));
+                if (hcc != null) hcc.enabled = true;
+            }
+        }
+
+        private static bool TryResolveLandmarkXZ(string name, out Vector2 xz)
+        {
+            string k = (name ?? string.Empty).Trim().ToLowerInvariant();
+            if (k.Contains("dock") || k.Contains("lake")) { xz = WorldTopology.HighlandLakeDockEntryXZ; return true; }
+            if (k.Contains("settlement")) { xz = WorldTopology.SettlementCenter; return true; }
+            if (k.Contains("celebration")) { xz = WorldTopology.CelebrationCenter; return true; }
+            if (k.Contains("watermill")) { xz = WorldTopology.WatermillCenter; return true; }
+            if (k.Contains("gate")) { xz = WorldTopology.WaterGateOverlookXZ; return true; }
+            if (k.Contains("campsite")) { xz = WorldTopology.CampsiteCenter; return true; }
+            if (k.Contains("windmill")) { xz = WorldTopology.WindmillHillCenter; return true; }
+            if (k.Contains("river")) { xz = WorldTopology.RiverDockEntryXZ; return true; }
+            xz = Vector2.zero;
+            return false;
         }
 
         private static CapabilityParameterSpec FloatParam(string name, float min, float max, string def) =>

@@ -4,17 +4,18 @@ using UnityEngine;
 namespace Echoverse.World
 {
     /// <summary>
-    /// Shared analytical 600m x 600m Mountain Valley topology used consistently by
+    /// Shared analytical 900m x 900m Mountain Valley topology used consistently by
     /// Editor Terrain sculpting, hydrology calculations, object grounding, water surfaces,
-    /// road flood planes, wildlife navigation, and camera collision clamping.
-    /// Terrain World Bounds: X in [-300, +300], Z in [-300, +300], Y in [0, 120].
+    /// road flood planes, playable trail & route carving, wildlife navigation, and camera clamping.
+    /// Terrain World Bounds: X in [-450, +450], Z in [-450, +450], Y in [0, 145].
     /// </summary>
     public static class WorldTopology
     {
-        public const float TerrainSize = 600f;
-        public const float HalfSize = 300f;
-        public const float MaxHeight = 120f;
+        public const float TerrainSize = 900f;
+        public const float HalfSize = 450f;
+        public const float MaxHeight = 145f;
 
+        // Core landmark coordinates anchored consistently for simulation & automated tests
         public static readonly Vector2 HighlandLakeCenter = new Vector2(-15f, 128f);
         public const float HighlandLakeRx = 58f;
         public const float HighlandLakeRz = 36f;
@@ -34,6 +35,104 @@ namespace Echoverse.World
         public static readonly Vector2 CampsiteCenter = new Vector2(-75f, 35f);
         public static readonly Vector2 CelebrationCenter = new Vector2(88f, 102f);
 
+        // New exploration landmarks anchored onto walkable carved shores
+        public static readonly Vector2 HighlandLakeTrailheadXZ = new Vector2(44f, 122f);
+        public static readonly Vector2 HighlandLakeDockEntryXZ = new Vector2(38f, 122f);
+        public static readonly Vector2 HighlandLakeBoatSpawnXZ = new Vector2(29f, 121.5f);
+        public static readonly Vector2 WaterGateOverlookXZ = new Vector2(14f, 94f);
+        public static readonly Vector2 RiverDockEntryXZ = new Vector2(21f, -38f);
+        public static readonly Vector2 RiverBoatSpawnXZ = new Vector2(12f, -39f);
+        public static readonly Vector2 PlayerStartXZ = new Vector2(90f, -62f);
+        public static readonly Vector2 HorseStartXZ = new Vector2(83f, -64f);
+        public static readonly Vector2 SouthBypassBridgeCenterXZ = new Vector2(GetRiverCenterX(-122f), -122f);
+
+        private static readonly Vector3[] EastValleyTrailWaypoints =
+        {
+            new Vector3(96f, 13.0f, -76f),
+            new Vector3(118f, 14.6f, -46f),
+            new Vector3(105f, 16.0f,  15f),
+            new Vector3(92f,  18.5f,  65f),
+            new Vector3(88f,  20.5f, 102f)
+        };
+
+        private static readonly Vector3[] RiverDockSpurWaypoints =
+        {
+            new Vector3(72f, 13.0f, -64f),
+            new Vector3(45f, 12.2f, -52f),
+            new Vector3(21f, 11.4f, -38f)
+        };
+
+        private static readonly Vector3[] WindmillAndBypassWestWaypoints =
+        {
+            new Vector3(-78f,  10.8f,  -58f),
+            new Vector3(-106f, 17.5f, -102f),
+            new Vector3(-117f, 24.8f, -127f)
+        };
+
+        private static readonly Vector3[] SouthBypassEastWaypoints =
+        {
+            new Vector3(GetRiverCenterX(-122f) + 17f, GetRiverBaseSurfaceY(-122f) + 0.95f, -122f),
+            new Vector3(52f, 11.2f, -112f),
+            new Vector3(84f, 12.8f,  -92f),
+            new Vector3(96f, 13.0f,  -76f)
+        };
+
+        private static readonly Vector3[] SouthBypassWestWaypoints =
+        {
+            new Vector3(-111f, 23.6f, -131f),
+            new Vector3(-68f,  16.0f, -127f),
+            new Vector3(GetRiverCenterX(-122f) - 17f, GetRiverBaseSurfaceY(-122f) + 0.95f, -122f)
+        };
+
+        private static readonly Vector3[] UpperCrossEastWaypoints =
+        {
+            new Vector3(72f, 13.0f, -64f),
+            new Vector3(44f, 13.0f,  12f),
+            new Vector3(28f, 13.0f,  30f),
+            new Vector3(GetRiverCenterX(22f) + 16f, GetRiverBaseSurfaceY(22f) + 1.05f, 22f)
+        };
+
+        private static readonly Vector3[] UpperCrossWestWaypoints =
+        {
+            new Vector3(GetRiverCenterX(22f) - 16f, GetRiverBaseSurfaceY(22f) + 1.05f, 22f),
+            new Vector3(-38f, 14.8f, 26f),
+            new Vector3(-75f, 16.5f, 35f)
+        };
+
+        private static readonly Vector3[] LowRoadEastBridgeWaypoints =
+        {
+            new Vector3(96f, 13.0f, -76f),
+            new Vector3(46f, 10.6f, -75f),
+            new Vector3(GetRiverCenterX(-72f) + 14.5f, GetRiverBaseSurfaceY(-72f) + 0.70f, -72f)
+        };
+
+        private static readonly Vector3[] LowRoadWestBridgeWaypoints =
+        {
+            new Vector3(GetRiverCenterX(-72f) - 14.5f, GetRiverBaseSurfaceY(-72f) + 0.70f, -72f),
+            new Vector3(-50f, LowRoadFloodBedY, -72f),
+            new Vector3(-78f, 10.8f, -58f)
+        };
+
+        // Pre-defined Mountain Lake Switchback waypoints + target trail altitudes (open alpine ridge, <= 12.5 deg, > 180m)
+        public static readonly Vector3[] MountainLakeSwitchbackWaypoints =
+        {
+            new Vector3(88f,  20.5f, 102f), // Celebration Plaza exit
+            new Vector3(136f, 24.8f, 116f), // East Switchback 1
+            new Vector3(148f, 29.8f, 146f), // East Switchback 2 (wide turn above tributary)
+            new Vector3(112f, 34.8f, 160f), // Upper Pine Ridge Switchback
+            new Vector3(74f,  38.4f, 150f), // Highland Lake North-East Ridge Approach
+            new Vector3(52f,  39.6f, 136f), // Highland Lake East Shore Rim
+            new Vector3(44f,  39.6f, 122f), // Highland Lake East Shore Trailhead
+            new Vector3(38f,  39.3f, 122f)  // Timber Dock Shore Step-on
+        };
+
+        public static readonly Vector3[] WaterGateSpurWaypoints =
+        {
+            new Vector3(44f, 39.6f, 122f), // Trailhead fork
+            new Vector3(32f, 40.3f, 103f), // Lake Overlook bend
+            new Vector3(14f, 40.4f,  94f)  // Water Gate Overlook & Mechanism
+        };
+
         public static float GetRiverCenterX(float z)
         {
             float dz = z - 56f;
@@ -42,16 +141,21 @@ namespace Echoverse.World
 
         public static float GetRiverHalfWidth(float z)
         {
-            // Slightly wider downstream and at plunge pool
             float poolWiden = Mathf.Exp(-Mathf.Pow((z - 56f) / 14f, 2f)) * 7f;
-            float downWiden = Mathf.Clamp01((56f - z) / 280f) * 5.5f;
+            float downWiden = Mathf.Clamp01((56f - z) / 380f) * 7.0f;
             return 10.5f + poolWiden + downWiden;
         }
 
         public static float GetRiverBedY(float z)
         {
             float tDown = Mathf.Clamp01((56f - z) / 316f);
-            return Mathf.Lerp(10.6f, 4.0f, tDown);
+            float baseBed = Mathf.Lerp(10.6f, 4.0f, tDown);
+            if (z < -260f)
+            {
+                float ext = Mathf.Clamp01((-260f - z) / 190f);
+                baseBed -= ext * 1.85f;
+            }
+            return baseBed;
         }
 
         public static float GetRiverBaseSurfaceY(float z)
@@ -61,7 +165,6 @@ namespace Echoverse.World
 
         public static float GetTributaryCenterX(float z)
         {
-            // Meanders cleanly west of Celebration Plaza from (+118, +155) down into river confluence (+18, +42)
             float t = Mathf.Clamp01((155f - z) / (155f - 42f));
             return Mathf.Lerp(118f, 18f, t) - Mathf.Sin(t * Mathf.PI) * 14f + Mathf.Sin(t * Mathf.PI * 3f) * 3.5f;
         }
@@ -78,60 +181,63 @@ namespace Echoverse.World
 
         /// <summary>
         /// Evaluates the exact terrain surface height (meters) at world coordinate (x, z).
+        /// Combines eroded multi-octave alpine valleys, 900m flanking ridges, carved waterways,
+        /// landmark plateaus, and continuous <= 15 deg walkable/rideable trail corridors.
         /// </summary>
         public static float SampleHeight(float x, float z)
         {
-            // 1. Base valley slope from north (+Z) down to south (-Z)
-            float tNorth = Mathf.InverseLerp(-300f, 300f, z);
-            float h = Mathf.Lerp(7.8f, 19.5f, tNorth);
+            // 1. Broad valley north-to-south gradient
+            float tNorth = Mathf.InverseLerp(-450f, 450f, z);
+            float h = Mathf.Lerp(5.8f, 24.0f, tNorth);
 
-            // Broad valley bowl rising toward east & west edges
+            // Broad glacial valley bowl rising gently into forested foothills & distant flanking ridges
             float absX = Mathf.Abs(x);
-            h += Mathf.Pow(Mathf.Clamp01((absX - 65f) / 230f), 1.85f) * 32f;
+            h += Mathf.Pow(Mathf.Clamp01((absX - 75f) / 365f), 1.9f) * 52f;
 
-            // Gentle deterministic multi-octave rolling valley relief & eroded foothills
-            h += (Mathf.PerlinNoise(x * 0.0085f + 13.7f, z * 0.0085f + 29.3f) - 0.45f) * 8.2f;
-            h += (Mathf.PerlinNoise(x * 0.026f + 71.1f, z * 0.026f + 5.9f) - 0.5f) * 2.9f;
-            h += (Mathf.PerlinNoise(x * 0.068f + 112.4f, z * 0.068f + 43.2f) - 0.5f) * 0.95f;
+            // Eroded rolling terrain fBM + drainage gullies (replaces smooth plastic bumps)
+            float nLow = Mathf.PerlinNoise(x * 0.0072f + 13.7f, z * 0.0072f + 29.3f);
+            float nMid = Mathf.PerlinNoise(x * 0.024f + 71.1f, z * 0.024f + 5.9f);
+            float nFine = Mathf.PerlinNoise(x * 0.068f + 112.4f, z * 0.068f + 43.2f);
+            float ridgeErode = 1f - Mathf.Abs(nMid * 2f - 1f);
+            h += (nLow - 0.45f) * 9.5f + ridgeErode * 2.8f + (nFine - 0.5f) * 1.05f;
 
-            // 2. Northern Mountain Range & Highland Shelf (Z > +88) using ridged alpine fBM
-            float mountainRamp = SmoothStep(86f, 178f, z);
-            float benchShelf = SmoothStep(84f, 108f, z) * 22.5f;
+            // 2. Northern Alpine Mountain Range & Highland Bench (Z > +84)
+            float mountainRamp = SmoothStep(86f, 225f, z);
+            float benchShelf = SmoothStep(84f, 108f, z) * 22.0f;
             h += benchShelf;
 
             if (mountainRamp > 0.001f)
             {
-                float r1 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.011f + 4.2f, z * 0.011f + 9.1f) * 2f - 1f);
-                float r2 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.025f + 19.4f, z * 0.025f + 3.7f) * 2f - 1f);
-                float r3 = Mathf.PerlinNoise(x * 0.055f + 41.2f, z * 0.055f + 17.8f);
-                float ridgeComplex = (r1 * r1 * 28f + r2 * r2 * 13f + r3 * 6f);
+                float r1 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.010f + 4.2f, z * 0.010f + 9.1f) * 2f - 1f);
+                float r2 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.023f + 19.4f, z * 0.023f + 3.7f) * 2f - 1f);
+                float r3 = Mathf.PerlinNoise(x * 0.052f + 41.2f, z * 0.052f + 17.8f);
+                float ridgeComplex = (r1 * r1 * 34f + r2 * r2 * 15f + r3 * 6.5f);
 
-                float peakA = Gaussian2D(x, z, -175f, 238f, 82f, 58f) * 58f * (0.72f + 0.42f * r1);
-                float peakB = Gaussian2D(x, z, -5f, 265f, 94f, 62f) * 66f * (0.74f + 0.42f * r2);
-                float peakC = Gaussian2D(x, z, 182f, 240f, 84f, 60f) * 60f * (0.72f + 0.42f * r1);
-                float sideWest = Gaussian2D(x, z, -268f, 122f, 60f, 128f) * 40f * (0.78f + 0.35f * r2);
-                float sideEast = Gaussian2D(x, z, 268f, 122f, 60f, 128f) * 38f * (0.78f + 0.35f * r1);
-                float mountainHeight = (20f + ridgeComplex) * mountainRamp
-                                       + peakA + peakB + peakC + sideWest + sideEast;
-                h += mountainHeight;
+                // Dramatic alpine cirques & outer 450m mountain backdrop
+                float peakWest = Gaussian2D(x, z, -245f, 305f, 118f, 92f) * 74f * (0.74f + 0.44f * r1);
+                float peakCenter = Gaussian2D(x, z, -12f, 325f, 130f, 96f) * 84f * (0.76f + 0.44f * r2);
+                float peakEast = Gaussian2D(x, z, 238f, 302f, 118f, 92f) * 72f * (0.74f + 0.44f * r1);
+                float midPeakNW = Gaussian2D(x, z, -165f, 220f, 75f, 52f) * 34f * (0.75f + 0.35f * r2);
+                float sideWest = Gaussian2D(x, z, -365f, 135f, 88f, 175f) * 56f * (0.78f + 0.36f * r2);
+                float sideEast = Gaussian2D(x, z, 365f, 135f, 88f, 175f) * 54f * (0.78f + 0.36f * r1);
+
+                h += (24f + ridgeComplex) * mountainRamp + peakWest + peakCenter + peakEast + midPeakNW + sideWest + sideEast;
             }
 
-            // Side alpine rims even along southern bounds (broad gentle foothills)
-            float farWestRim = SmoothStep(195f, 298f, -x) * 28f * SmoothStep(-295f, -120f, z);
-            float farEastRim = SmoothStep(195f, 298f, x) * 26f * SmoothStep(-295f, -120f, z);
+            // Outer flanking valley foothills along [-450, +450] X borders
+            float farWestRim = SmoothStep(270f, 448f, -x) * 38f * (0.65f + 0.35f * SmoothStep(-440f, -80f, z));
+            float farEastRim = SmoothStep(270f, 448f, x) * 36f * (0.65f + 0.35f * SmoothStep(-440f, -80f, z));
             h += farWestRim + farEastRim;
 
-            // 3. Flatten Hero Settlement, Windmill Hill, Watermill, Campsite, Meadow & Celebration Plateaus BEFORE Carving Water Channels
-            h = FlattenPlateau(h, x, z, SettlementCenter.x, SettlementCenter.y, 38f, 56f, 13.0f);
-            h = FlattenPlateau(h, x, z, WindmillHillCenter.x, WindmillHillCenter.y, 18f, 36f, 25.0f);
-            h = FlattenPlateau(h, x, z, WatermillCenter.x, WatermillCenter.y, 12f, 22f, 13.0f);
-            h = FlattenPlateau(h, x, z, CampsiteCenter.x, CampsiteCenter.y, 16f, 28f, 16.5f);
-            h = FlattenPlateau(h, x, z, CelebrationCenter.x, CelebrationCenter.y, 16f, 26f, 20.5f);
+            // 3. Landmark Plateaus flattened cleanly before waterways & switchback trails
+            h = FlattenPlateau(h, x, z, SettlementCenter.x, SettlementCenter.y, 40f, 60f, 13.0f);
+            h = FlattenPlateau(h, x, z, WindmillHillCenter.x, WindmillHillCenter.y, 18f, 38f, 25.0f);
+            h = FlattenPlateau(h, x, z, WatermillCenter.x, WatermillCenter.y, 12f, 24f, 13.0f);
+            h = FlattenPlateau(h, x, z, CampsiteCenter.x, CampsiteCenter.y, 16f, 30f, 16.5f);
+            h = FlattenPlateau(h, x, z, CelebrationCenter.x, CelebrationCenter.y, 16f, 28f, 20.5f);
+            h = FlattenPlateau(h, x, z, 115f, 25f, 26f, 58f, 15.8f, 0.55f);
 
-            // Meadow gentle roll flattening near E center
-            h = FlattenPlateau(h, x, z, 115f, 25f, 24f, 55f, 15.8f, 0.50f);
-
-            // 4. Carve Organic Glacial Highland Lake Tarn & Spillway Gorge (Region B & C)
+            // 4. Carve Organic Highland Lake Tarn & Spillway Gorge (Region B & C)
             float lakeEllipse = SampleLakeOrganicFactor(x, z);
             if (lakeEllipse < 1.38f)
             {
@@ -139,7 +245,15 @@ namespace Echoverse.World
                 h = Mathf.Lerp(h, 32.8f, lakeMask);
             }
 
-            // Spillway notch at (0, 92) cutting cleanly across lake rim
+            // Natural South Earthen Retaining Berm framing Highland Lake outside the central WaterGate spillway notch
+            if (z >= 88f && z <= 105f && x >= -78f && x <= 36f && Mathf.Abs(x) > 5.0f)
+            {
+                float bermZ = 1f - SmoothStep(2.5f, 8.5f, Mathf.Abs(z - 96.5f));
+                float bermX = (1f - SmoothStep(48f, 64f, Mathf.Abs(x + 18f))) * SmoothStep(5.0f, 11.5f, Mathf.Abs(x));
+                float bermMask = bermZ * bermX;
+                h = Mathf.Max(h, Mathf.Lerp(h, 41.6f, bermMask));
+            }
+
             if (z >= 84f && z <= 104f && Mathf.Abs(x) < 12f)
             {
                 float notchMask = (1f - SmoothStep(3.5f, 11.5f, Mathf.Abs(x))) *
@@ -147,7 +261,6 @@ namespace Echoverse.World
                 h = Mathf.Lerp(h, 38.6f, notchMask * 0.92f);
             }
 
-            // Waterfall cliff drop & stepped gorge (Z in [56, 91], X near 0)
             if (z >= 52f && z <= 91f)
             {
                 float gorgeHalfW = Mathf.Lerp(14f, 6.5f, Mathf.InverseLerp(54f, 90f, z));
@@ -156,14 +269,13 @@ namespace Echoverse.World
                 {
                     float gMask = 1f - SmoothStep(gorgeHalfW * 0.55f, gorgeHalfW + 9f, dX);
                     float tDrop = Mathf.InverseLerp(56f, 90f, z);
-                    // Stepped rocky ledge contour + concave plunge amphitheater
                     float ledge = Mathf.Sin(tDrop * Mathf.PI * 3f) * 0.65f * tDrop;
                     float chuteY = Mathf.Lerp(10.6f, 38.5f, Mathf.Pow(tDrop, 1.60f)) + ledge;
                     h = Mathf.Lerp(h, chuteY, gMask);
                 }
             }
 
-            // 5. Carve Main River Channel (Z <= 62)
+            // 5. Carve Main River Channel (all the way down to southern exit Z = -448)
             if (z <= 64f)
             {
                 float rCenter = GetRiverCenterX(z);
@@ -180,8 +292,8 @@ namespace Echoverse.World
                 }
             }
 
-            // 6. Carve NE Tributary Ravine & Creek Bed cleanly below water surface (Z in [38, 160])
-            if (z >= 36f && z <= 162f)
+            // 6. Carve NE Tributary Ravine & Creek Bed (Z in [36, 158])
+            if (z >= 36f && z <= 158f)
             {
                 float tx = GetTributaryCenterX(z);
                 float dt = Mathf.Abs(x - tx);
@@ -192,13 +304,13 @@ namespace Echoverse.World
                     float bedFloor = tribWaterY - 1.35f;
                     float bedCore = 1f - SmoothStep(2.2f, 7.2f, dt);
                     float bankSlope = 1f - SmoothStep(6.0f, 24.0f, dt);
-                    float zFeather = SmoothStep(36f, 44f, z) * (1f - SmoothStep(150f, 162f, z));
+                    float zFeather = SmoothStep(36f, 44f, z) * (1f - SmoothStep(148f, 158f, z));
                     h = Mathf.Lerp(h, Mathf.Min(h, tribWaterY + 5.2f), bankSlope * 0.72f * zFeather);
                     h = Mathf.Lerp(h, bedFloor, bedCore * 0.96f * zFeather);
                 }
             }
 
-            // 7. Carve Low Flood-Prone Road Depression & Drainage Channel (Region G)
+            // 7. Carve Low Flood-Prone Road Depression & Drainage Channel
             float lowRoadDist = Vector2.Distance(new Vector2(x, z), LowRoadFloodCenter);
             if (lowRoadDist < 36f)
             {
@@ -206,7 +318,6 @@ namespace Echoverse.World
                 h = Mathf.Lerp(h, LowRoadFloodBedY, lrMask);
             }
 
-            // Carve subtle drainage ditch from (-66, -54) -> (-48, -72) -> river at (-14, -78)
             float drainDist = DistanceToSegment(
                 new Vector2(x, z),
                 new Vector2(-68f, -52f),
@@ -217,7 +328,34 @@ namespace Echoverse.World
                 h = Mathf.Lerp(h, Mathf.Min(h, 7.1f), dMask * 0.72f);
             }
 
-            // 8. Main Valley Road flattening where not in river
+            // 8. Carve Walkable & Rideable <= 14 deg Trails, Bridges & Switchbacks
+            float hPreSwitch = h;
+            h = CarvePolylineCorridor(h, x, z, MountainLakeSwitchbackWaypoints, innerWidth: 4.5f, outerWidth: 26.0f);
+            if (x < 37.5f && lakeEllipse < 0.95f)
+            {
+                float lakeShoreProtect = SmoothStep(33.8f, 37.4f, x) * SmoothStep(0.80f, 0.95f, lakeEllipse);
+                h = Mathf.Lerp(hPreSwitch, h, lakeShoreProtect);
+            }
+            h = CarvePolylineCorridor(h, x, z, WaterGateSpurWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+            h = CarvePolylineCorridor(h, x, z, EastValleyTrailWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, RiverDockSpurWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+            h = CarvePolylineCorridor(h, x, z, WindmillAndBypassWestWaypoints, innerWidth: 3.0f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, SouthBypassEastWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, SouthBypassWestWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, UpperCrossEastWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+            h = CarvePolylineCorridor(h, x, z, UpperCrossWestWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+            h = CarvePolylineCorridor(h, x, z, LowRoadEastBridgeWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+            h = CarvePolylineCorridor(h, x, z, LowRoadWestBridgeWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
+
+            // Smooth Lower River Dock approach on East bank around RiverDockEntryXZ
+            float dDock = Vector2.Distance(new Vector2(x, z), RiverDockEntryXZ);
+            if (dDock < 9f)
+            {
+                float dockTargetY = GetRiverBaseSurfaceY(RiverDockEntryXZ.y) + 0.35f;
+                h = Mathf.Lerp(h, dockTargetY, (1f - SmoothStep(3.0f, 9f, dDock)) * 0.85f);
+            }
+
+            // 9. Standard valley road smoothing outside riverbeds
             float rDist = GetRoadDistance(x, z);
             if (rDist < 7.5f)
             {
@@ -225,8 +363,7 @@ namespace Echoverse.World
                 if (Mathf.Abs(x - riverX) > GetRiverHalfWidth(z) + 2f)
                 {
                     float roadBlend = (1f - SmoothStep(2.6f, 7.5f, rDist)) * 0.45f;
-                    // Smooth out micro-bumps on road surface
-                    float smoothRef = (SampleRawRoadNeighbor(x, z, h));
+                    float smoothRef = SampleRawRoadNeighbor(x, z, h);
                     h = Mathf.Lerp(h, smoothRef, roadBlend);
                 }
             }
@@ -234,22 +371,49 @@ namespace Echoverse.World
             return Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
         }
 
+        private static float CarvePolylineCorridor(float currentH, float x, float z, Vector3[] pts, float innerWidth, float outerWidth)
+        {
+            if (pts == null || pts.Length < 2) return currentH;
+
+            float bestDist = float.MaxValue;
+            float bestTargetY = currentH;
+
+            var p = new Vector2(x, z);
+            for (int i = 0; i < pts.Length - 1; i++)
+            {
+                var a2 = new Vector2(pts[i].x, pts[i].z);
+                var b2 = new Vector2(pts[i + 1].x, pts[i + 1].z);
+                Vector2 ab = b2 - a2;
+                float lenSq = ab.sqrMagnitude;
+                float t = lenSq > 0.0001f ? Mathf.Clamp01(Vector2.Dot(p - a2, ab) / lenSq) : 0f;
+                float d = Vector2.Distance(p, a2 + ab * t);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestTargetY = Mathf.Lerp(pts[i].y, pts[i + 1].y, t);
+                }
+            }
+
+            if (bestDist >= outerWidth) return currentH;
+            float blend = 1f - SmoothStep(innerWidth, outerWidth, bestDist);
+            return Mathf.Lerp(currentH, bestTargetY, blend);
+        }
+
         private static float SampleRawRoadNeighbor(float x, float z, float centerH)
         {
-            // Mild smoothing around roadbed while preserving the Low Road depression
             float dLow = Vector2.Distance(new Vector2(x, z), LowRoadFloodCenter);
-            if (dLow < 22f) return Mathf.Min(centerH, LowRoadFloodBedY + 0.15f);
+            if (dLow < 10.5f) return Mathf.Min(centerH, LowRoadFloodBedY + 0.15f);
             return centerH;
         }
 
         /// <summary>
-        /// Distance in XZ meters to the nearest valley road polyline. Used for gravel splat painting and traffic/debris rules.
+        /// Distance in XZ meters to the nearest valley road or mountain trail polyline.
+        /// Used for gravel/dirt splat painting, clearing tree placement, and navigation checks.
         /// </summary>
         public static float GetRoadDistance(float x, float z)
         {
-            // Organic winding cart-track warp so dirt paths look hand-worn rather than ruler-straight
-            float rx = x + (Mathf.PerlinNoise(x * 0.032f + 3.1f, z * 0.032f + 7.4f) - 0.5f) * 3.4f;
-            float rz = z + (Mathf.PerlinNoise(x * 0.032f + 19.2f, z * 0.032f + 1.8f) - 0.5f) * 3.4f;
+            float rx = x + (Mathf.PerlinNoise(x * 0.032f + 3.1f, z * 0.032f + 7.4f) - 0.5f) * 2.4f;
+            float rz = z + (Mathf.PerlinNoise(x * 0.032f + 19.2f, z * 0.032f + 1.8f) - 0.5f) * 2.4f;
             var p = new Vector2(rx, rz);
             float dMin = float.MaxValue;
 
@@ -271,7 +435,7 @@ namespace Echoverse.World
             for (int i = 0; i < mainRoad.Length - 1; i++)
                 dMin = Mathf.Min(dMin, DistanceToSegment(p, mainRoad[i], mainRoad[i + 1]));
 
-            // Upper Cross-Valley Road (Watermill & Stone Bridge -> Campsite -> Windmill spur)
+            // Upper Cross-Valley Road (Watermill & Stone Bridge -> Campsite)
             Vector2[] upperRoad =
             {
                 new Vector2(72f, -64f),
@@ -284,9 +448,29 @@ namespace Echoverse.World
             for (int i = 0; i < upperRoad.Length - 1; i++)
                 dMin = Mathf.Min(dMin, DistanceToSegment(p, upperRoad[i], upperRoad[i + 1]));
 
-            // Windmill spur from (-78, -58) up to Windmill Hill
+            // Windmill spur + South Flood Bypass bridge spur
             dMin = Mathf.Min(dMin, DistanceToSegment(p, new Vector2(-78f, -58f), new Vector2(-106f, -102f)));
             dMin = Mathf.Min(dMin, DistanceToSegment(p, new Vector2(-106f, -102f), WindmillHillCenter + new Vector2(8f, 8f)));
+            dMin = Mathf.Min(dMin, DistanceToSegment(p, WindmillHillCenter + new Vector2(14f, 4f), new Vector2(GetRiverCenterX(-122f) - 18f, -122f)));
+            dMin = Mathf.Min(dMin, DistanceToSegment(p, new Vector2(GetRiverCenterX(-122f) + 18f, -122f), SettlementCenter + new Vector2(-12f, -16f)));
+
+            // River Dock spur
+            dMin = Mathf.Min(dMin, DistanceToSegment(p, new Vector2(72f, -64f), RiverDockEntryXZ));
+
+            // Exact Switchback Trail & Water Gate Spur (un-warped to match carved corridor precisely)
+            var rawP = new Vector2(x, z);
+            for (int i = 0; i < MountainLakeSwitchbackWaypoints.Length - 1; i++)
+            {
+                dMin = Mathf.Min(dMin, DistanceToSegment(rawP,
+                    new Vector2(MountainLakeSwitchbackWaypoints[i].x, MountainLakeSwitchbackWaypoints[i].z),
+                    new Vector2(MountainLakeSwitchbackWaypoints[i + 1].x, MountainLakeSwitchbackWaypoints[i + 1].z)));
+            }
+            for (int i = 0; i < WaterGateSpurWaypoints.Length - 1; i++)
+            {
+                dMin = Mathf.Min(dMin, DistanceToSegment(rawP,
+                    new Vector2(WaterGateSpurWaypoints[i].x, WaterGateSpurWaypoints[i].z),
+                    new Vector2(WaterGateSpurWaypoints[i + 1].x, WaterGateSpurWaypoints[i + 1].z)));
+            }
 
             return dMin;
         }

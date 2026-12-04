@@ -225,7 +225,7 @@ namespace Echoverse.Systems
                         var mat = mats[m];
                         if (mat == null) continue;
                         string mn = mat.name.ToLowerInvariant();
-                        bool isFoliage = mn.Contains("green") || mn.Contains("orange") || mn.Contains("leaf") || mn.Contains("treeleaf");
+                        bool isFoliage = mn.Contains("green") || mn.Contains("orange") || mn.Contains("leaf") || mn.Contains("treeleaf") || mn.Contains("twig") || mn.Contains("leaves");
                         if (!isFoliage) continue;
 
                         Color c = origCols[m] * mult;

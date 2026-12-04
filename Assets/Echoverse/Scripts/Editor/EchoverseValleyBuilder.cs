@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Echoverse.Exploration;
 using Echoverse.Systems;
 using Echoverse.UI;
 using Echoverse.World;
@@ -23,7 +24,7 @@ namespace Echoverse.EditorTools
         private const string MatDir = "Assets/Echoverse/Materials/Valley";
         private const string TexDir = "Assets/Echoverse/Textures";
 
-        [MenuItem("Echoverse/Build Full 600m Mountain Valley World")]
+        [MenuItem("Echoverse/Build Full 900m Immersive World")]
         public static string BuildValleyScene()
         {
             EnsureDirs();
@@ -51,6 +52,7 @@ namespace Echoverse.EditorTools
             // Root container hierarchy
             var engineRoot = new GameObject("EchoverseWorldEngine");
             var hub = engineRoot.AddComponent<WorldEngineHub>();
+            engineRoot.AddComponent<ExperienceModeManager>();
             engineRoot.AddComponent<ValleyInteractableRegistrar>();
             var qualityMgr = engineRoot.AddComponent<QualityPresetManager>();
             var scenDir = engineRoot.AddComponent<WorldScenarioDirector>();
@@ -96,15 +98,16 @@ namespace Echoverse.EditorTools
             BuildWeatherVfxAndAudio(envVisual, vfxRainMat, vfxSplashMat, vfxSnowMat, vfxMistMat);
             ConfigureMusicTracksAndAudio(musicCtrl);
 
-            // Camera + UI Toolkit HUD
+            // Camera + UI Toolkit HUD + Playable Explorer, Horse & Boats
             var camDirector = BuildCameraAndUI(scenDir, musicCtrl);
             ConfigureRainbowVisual(eventCtrl);
+            BuildExplorationActorsAndModes(camDirector);
 
-            // Bake Runtime NavMesh cleanly onto Terrain MeshCollider
+            // Bake Runtime NavMesh cleanly onto 900m Terrain MeshCollider
             var navSurface = terrainGo.AddComponent<NavMeshSurface>();
             navSurface.collectObjects = CollectObjects.Volume;
-            navSurface.size = new Vector3(520f, 120f, 520f);
-            navSurface.center = new Vector3(0f, 55f, 0f);
+            navSurface.size = new Vector3(860f, 150f, 860f);
+            navSurface.center = new Vector3(0f, 65f, 0f);
             navSurface.BuildNavMesh();
 
             // Apply LODGroup culling on small details & GPU instancing on materials
@@ -113,7 +116,7 @@ namespace Echoverse.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-            return "Full 600m Mountain Valley built and saved cleanly to Assets/Echoverse/Scenes/Echoverse.unity.";
+            return "Full 900m Immersive Mountain Valley built and saved cleanly to Assets/Echoverse/Scenes/Echoverse.unity.";
         }
 
         private static void EnsureDirs()
@@ -128,7 +131,7 @@ namespace Echoverse.EditorTools
         private static GameObject BuildValleyTerrainMeshObject(Material terrainMat)
         {
             const int res = 513;
-            const int aRes = 2048;
+            const int aRes = 1024;
 
             var mesh = new Mesh { name = "ValleyTerrainMesh", indexFormat = IndexFormat.UInt32 };
             var verts = new Vector3[res * res];
@@ -318,8 +321,8 @@ namespace Echoverse.EditorTools
         {
             var waterRoot = new GameObject("WaterBodies").transform;
 
-            // 1. Organic Contoured Glacial Highland Tarn
-            var lakeMesh = BuildOrganicLakeMesh("HighlandLakeWater.asset", WorldTopology.HighlandLakeRx * 1.14f, WorldTopology.HighlandLakeRz * 1.14f, 64);
+            // 1. Organic Contoured Glacial Highland Tarn (clamped inside shoreline berm — never pokes through southern hill)
+            var lakeMesh = BuildOrganicLakeMesh("HighlandLakeWater.asset", WorldTopology.HighlandLakeRx * 0.99f, WorldTopology.HighlandLakeRz * 0.96f, 64);
             var lakeGo = MakeMeshObj("HighlandLakeWater", lakeMesh, waterMat, waterRoot);
             lakeGo.transform.position = new Vector3(WorldTopology.HighlandLakeCenter.x, WorldTopology.HighlandLakeBaseSurfaceY, WorldTopology.HighlandLakeCenter.y);
             env.highlandLakeWater = lakeGo.transform;
@@ -330,8 +333,8 @@ namespace Echoverse.EditorTools
             poolGo.transform.position = new Vector3(WorldTopology.PlungePoolCenter.x, WorldTopology.PlungePoolBaseSurfaceY, WorldTopology.PlungePoolCenter.y);
             env.plungePoolWater = poolGo.transform;
 
-            // 3. Main Meandering River Ribbon
-            var riverMesh = BuildRiverRibbonMesh("MainRiverRibbon.asset", 56f, -278f, 96, z => WorldTopology.GetRiverCenterX(z), z => WorldTopology.GetRiverHalfWidth(z) * 1.15f, z => WorldTopology.GetRiverBaseSurfaceY(z));
+            // 3. Main Meandering River Ribbon (900m valley reach)
+            var riverMesh = BuildRiverRibbonMesh("MainRiverRibbon.asset", 56f, -438f, 144, z => WorldTopology.GetRiverCenterX(z), z => WorldTopology.GetRiverHalfWidth(z) * 1.15f, z => WorldTopology.GetRiverBaseSurfaceY(z));
             var riverGo = MakeMeshObj("MainRiverWater", riverMesh, waterMat, waterRoot);
             env.mainRiverWater = riverGo.transform;
 
@@ -378,17 +381,17 @@ namespace Echoverse.EditorTools
                 float a = (i / (float)segs) * Mathf.PI * 2f;
                 float dirX = Mathf.Cos(a);
                 float dirZ = Mathf.Sin(a);
-                // Solve radius factor where SampleLakeOrganicFactor ~= 1.06 along angle a
-                float rScale = 1.02f;
+                // Solve radius factor where SampleLakeOrganicFactor ~= 0.98 along angle a
+                float rScale = 0.98f;
                 for (int step = 0; step < 3; step++)
                 {
                     float wx = WorldTopology.HighlandLakeCenter.x + dirX * baseRx * rScale;
                     float wz = WorldTopology.HighlandLakeCenter.y + dirZ * baseRz * rScale;
                     float f = WorldTopology.SampleLakeOrganicFactor(wx, wz);
-                    if (f > 0.2f) rScale *= Mathf.Clamp(1.06f / f, 0.78f, 1.24f);
+                    if (f > 0.2f) rScale *= Mathf.Clamp(0.98f / f, 0.74f, 1.16f);
                 }
                 float vx = dirX * baseRx * rScale;
-                float vz = dirZ * baseRz * rScale;
+                float vz = Mathf.Max(dirZ * baseRz * rScale, 94.0f - WorldTopology.HighlandLakeCenter.y);
                 verts[i + 1] = new Vector3(vx, 0f, vz);
                 uvs[i + 1] = new Vector2(0.5f + dirX * 0.5f, 0.5f + dirZ * 0.5f);
                 int next = (i + 1) % segs;
@@ -503,13 +506,13 @@ namespace Echoverse.EditorTools
             var p = new GameObject("RegionA_MountainRange").transform;
             Vector2[] cliffPos = {
                 new Vector2(-142, 198), new Vector2(-84, 170), new Vector2(88, 164), new Vector2(142, 188),
-                new Vector2(-28, 190), new Vector2(38, 180),
+                new Vector2(-36, 174), new Vector2(46, 172),
                 new Vector2(136, 152), new Vector2(-185, 165), new Vector2(190, 165)
             };
             for (int i = 0; i < cliffPos.Length; i++)
             {
-                string pref = i % 3 == 0 ? "Rocks/Cliff_MountainSide.prefab" : (i % 3 == 1 ? "Rocks/Cliff_01.prefab" : "Rocks/Cliff_02.prefab");
-                SpawnGrounded(pref, p, cliffPos[i].x, cliffPos[i].y, i * 47f, 0.95f + (i % 2) * 0.25f, -3.0f);
+                string pref = i % 4 == 0 ? "Rocks/Rock_AlpineCliff_A.prefab" : (i % 4 == 1 ? "Rocks/Cliff_MountainSide.prefab" : (i % 4 == 2 ? "Rocks/Cliff_01.prefab" : "Rocks/Cliff_02.prefab"));
+                SpawnGrounded(pref, p, cliffPos[i].x, cliffPos[i].y, i * 47f, 0.92f + (i % 2) * 0.22f, -4.5f);
             }
 
             // Grounded scree boulders along northern foothills (zero floating!)
@@ -518,7 +521,7 @@ namespace Echoverse.EditorTools
                 float rx = -170f + r * 26f;
                 float rz = 128f + (r % 3) * 14f;
                 if (WorldTopology.IsInRiverOrLakeWater(rx, rz, out _)) continue;
-                SpawnGrounded(r % 2 == 0 ? "Rocks/Boulder_01.prefab" : "Rocks/Rock_MossB.prefab", p, rx, rz, r * 62f, 1.3f, -0.85f);
+                SpawnGrounded(r % 2 == 0 ? "Rocks/Boulder_01.prefab" : "Rocks/Rock_MossB.prefab", p, rx, rz, r * 62f, 1.3f, -1.25f);
             }
 
             phys.rockfallBoulderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Rocks/RockfallBoulder.prefab");
@@ -548,26 +551,37 @@ namespace Echoverse.EditorTools
             var p = new GameObject("RegionB_HighlandLake").transform;
             float lakeY = WorldTopology.HighlandLakeBaseSurfaceY;
 
-            // Lakeside wooden pier at East shore (+31, +116) cleanly seated into water & shore
-            var pier = SpawnGrounded("Structures/Dock_Pier.prefab", p, 31f, 116f, -35f, 1.0f, -0.35f);
-            var dockPos = pier.transform.position;
-            dockPos.y = lakeY - 0.85f;
-            pier.transform.position = dockPos;
+            // Connected Walkable East Shore Timber Dock meeting the <= 12.5 deg Switchback Trailhead
+            var dockExitAnchor = new GameObject("HighlandDockExitAnchor");
+            dockExitAnchor.transform.SetParent(p, false);
+            dockExitAnchor.transform.position = new Vector3(39.2f, lakeY + 0.42f, 122f);
 
-            // Moored Ship Pinnace in open Highland Lake water clear of pier
-            var boatA = SpawnPrefab("Props/Prop_Boat.prefab", p, new Vector3(18f, lakeY - 0.18f, 128f), Quaternion.Euler(0f, 118f, 0f), 1.15f);
-            TagInteractable(boatA, "lake_boat", "Highland Lake Skiff", WorldObjectCategory.WatercraftOrProp, WorldRegionId.B_HighlandLake, "Moored wooden boat floating with local lake elevation and wave roll.");
-            mech.buoyantObjects.Add(new BuoyantObjectEntry { ObjectId = "lake_boat", Transform = boatA.transform, IsLakeBody = true, AnchorPos = boatA.transform.position, Phase = 0.4f });
+            SpawnPrefab("Structures/Dock_Pier.prefab", p, new Vector3(34.5f, lakeY + 0.28f, 122f), Quaternion.identity, 1.0f);
 
-            var canoe = SpawnPrefab("Props/Prop_Canoe.prefab", p, new Vector3(18f, lakeY, 111f), Quaternion.Euler(0f, 45f, 0f), 1.05f);
+            // Playable Highland Lake Rowboat moored cleanly right beside the East Shore Dock
+            var boatA = SpawnPrefab("Props/Boat_PlayableLake.prefab", p, new Vector3(WorldTopology.HighlandLakeBoatSpawnXZ.x, lakeY - 0.08f, WorldTopology.HighlandLakeBoatSpawnXZ.y), Quaternion.Euler(0f, -68f, 0f), 1.0f);
+            TagInteractable(boatA, "lake_boat", "Highland Lake Playable Rowboat", WorldObjectCategory.WatercraftOrProp, WorldRegionId.B_HighlandLake, "Controllable wooden boat moored at the East Shore Highland Dock. Press [E] to board and steer.");
+            var lakeBoatCtrl = boatA.GetComponent<BoatController>();
+            if (lakeBoatCtrl != null) lakeBoatCtrl.preferredDockExitAnchor = dockExitAnchor.transform;
+
+            var canoe = SpawnPrefab("Props/Prop_Canoe.prefab", p, new Vector3(-28f, lakeY, 134f), Quaternion.Euler(0f, 45f, 0f), 1.05f);
             mech.buoyantObjects.Add(new BuoyantObjectEntry { ObjectId = "lake_canoe", Transform = canoe.transform, IsLakeBody = true, AnchorPos = canoe.transform.position, Phase = 1.9f });
 
-            // Deeply grounded lakeside mossy boulders & shore shrubs (zero floating!)
-            Vector2[] rocks = { new Vector2(-58, 122), new Vector2(-42, 152), new Vector2(28, 148), new Vector2(-65, 102), new Vector2(-18, 97), new Vector2(18, 97) };
+            // Trail marker signposts along the Mountain Lake Switchback Trail for clear visual guidance
+            for (int w = 0; w < WorldTopology.MountainLakeSwitchbackWaypoints.Length - 1; w++)
+            {
+                Vector3 wp = WorldTopology.MountainLakeSwitchbackWaypoints[w];
+                Vector3 nxt = WorldTopology.MountainLakeSwitchbackWaypoints[w + 1];
+                Vector3 side = Vector3.Cross(Vector3.up, (nxt - wp).normalized) * 3.6f;
+                SpawnGrounded("Props/Prop_WoodenLantern.prefab", p, wp.x + side.x, wp.z + side.z, w * 40f, 0.9f, -0.05f);
+            }
+
+            // Deeply grounded lakeside mossy boulders & shore shrubs clear of East Dock
+            Vector2[] rocks = { new Vector2(-58, 122), new Vector2(-42, 152), new Vector2(22, 150), new Vector2(-65, 102), new Vector2(-18, 97) };
             for (int i = 0; i < rocks.Length; i++)
             {
                 SpawnGrounded(i % 2 == 0 ? "Rocks/Boulder_01.prefab" : "Rocks/Rock_MossB.prefab", p, rocks[i].x, rocks[i].y, i * 73f, 1.25f, -0.95f);
-                SpawnGrounded("Nature/Shrub_Bank.prefab", p, rocks[i].x + 1.8f, rocks[i].y - 1.4f, i * 41f, 1.0f, -0.15f);
+                SpawnGrounded("Nature/Shrub_Valley_A.prefab", p, rocks[i].x + 1.8f, rocks[i].y - 1.4f, i * 41f, 1.0f, -0.10f);
             }
         }
 
@@ -601,33 +615,53 @@ namespace Echoverse.EditorTools
         {
             var p = new GameObject("RegionD_Forest").transform;
             var rand = new System.Random(2026);
-            // 100% REALISTIC MULTI-ORDER TREES (AlpineSpruce, ScotsPine, ValleyOak, SilverBirch, ForestAlder)
-            string[] treeVars = { "Nature/Tree_AlpineSpruce.prefab", "Nature/Tree_ScotsPine.prefab", "Nature/Tree_ValleyOak.prefab", "Nature/Tree_SilverBirch.prefab", "Nature/Tree_ForestAlder.prefab" };
-            string[] understory = { "Nature/Fern.prefab", "Nature/Shrub_Searsia.prefab", "Nature/Flower_Celandine.prefab", "Nature/Grass_Bermuda.prefab", "Nature/Shrub_Sorrel.prefab", "Nature/MossPatch.prefab" };
+            // 100% REAL ARTIST-MODELED CC0 POLY HAVEN 3D LOD TREES (NO PROCEDURAL CYLINDER TREES!)
+            string[] treeVars =
+            {
+                "Nature/Tree_ConiferTall_A.prefab",
+                "Nature/Tree_ConiferTall_B.prefab",
+                "Nature/Tree_ConiferTall_C.prefab",
+                "Nature/Tree_FirMid_A.prefab",
+                "Nature/Tree_FirMid_B.prefab",
+                "Nature/Tree_PineYoung_A.prefab",
+                "Nature/Tree_PineYoung_B.prefab",
+                "Nature/Tree_Broadleaf_A.prefab",
+                "Nature/Tree_Broadleaf_B.prefab"
+            };
+            string[] understory =
+            {
+                "Nature/Shrub_Valley_A.prefab",
+                "Nature/Shrub_Valley_B.prefab",
+                "Nature/Fern.prefab",
+                "Nature/Shrub_Searsia.prefab",
+                "Nature/Flower_Celandine.prefab",
+                "Nature/MossPatch.prefab"
+            };
 
             int placed = 0;
-            for (int i = 0; i < 980 && placed < 320; i++)
+            for (int i = 0; i < 1600 && placed < 460; i++)
             {
-                float x = Mathf.Lerp(-215f, 200f, (float)rand.NextDouble());
-                float z = Mathf.Lerp(-195f, 155f, (float)rand.NextDouble());
+                float x = Mathf.Lerp(-365f, 365f, (float)rand.NextDouble());
+                float z = Mathf.Lerp(-340f, 235f, (float)rand.NextDouble());
 
-                // Keep Settlement plateau, central Meadow, River, and Plaza open while foresting flanks densely
-                if (x > -28f && x < 145f && z < 112f && z > -132f) continue;
-                if (WorldTopology.GetRoadDistance(x, z) < 9.5f) continue;
+                // Keep Settlement plateau, central Meadow, Docks, River, and Celebration Plaza clear
+                if (x > -24f && x < 145f && z < 112f && z > -134f) continue;
+                if (WorldTopology.GetRoadDistance(x, z) < 7.5f) continue;
                 if (WorldTopology.IsInRiverOrLakeWater(x, z, out _)) continue;
                 if (Vector2.Distance(new Vector2(x, z), WorldTopology.WindmillHillCenter) < 28f) continue;
-                if (Vector2.Distance(new Vector2(x, z), WorldTopology.CampsiteCenter) < 15f) continue;
+                if (Vector2.Distance(new Vector2(x, z), WorldTopology.CampsiteCenter) < 16f) continue;
+                if (Vector2.Distance(new Vector2(x, z), WorldTopology.HighlandLakeTrailheadXZ) < 12f) continue;
 
-                // Ecological treeline & slope check: zero lone trees perched on rocky alpine wall!
+                // Ecological treeline & slope check
                 float y = WorldTopology.SampleHeight(x, z);
-                if (y > 41f) continue;
+                if (y > 46f) continue;
                 float ny = SampleSlopeY(x, z);
-                if (ny < 0.885f) continue;
+                if (ny < 0.875f) continue;
 
                 int speciesIdx = i % treeVars.Length;
-                bool isDecid = speciesIdx == 2 || speciesIdx == 3; // HolmOak & Plane
-                float scale = 0.85f + (float)rand.NextDouble() * 0.45f;
-                var go = SpawnGrounded(treeVars[speciesIdx], p, x, z, (float)rand.NextDouble() * 360f, scale, -0.18f);
+                bool isDecid = speciesIdx >= 7; // Tree_Broadleaf_A & B
+                float scale = 0.88f + (float)rand.NextDouble() * 0.38f;
+                var go = SpawnGrounded(treeVars[speciesIdx], p, x, z, (float)rand.NextDouble() * 360f, scale, -0.14f);
 
                 veg.trees.Add(new ManagedTreeEntry
                 {
@@ -639,19 +673,19 @@ namespace Echoverse.EditorTools
                     WindPhase = placed * 0.67f
                 });
 
-                // Rich multi-layered forest floor dressing around every tree
+                // Forest floor shrubs & natural detritus outside trails
                 for (int u = 0; u < 2; u++)
                 {
                     float ux = x + (float)(rand.NextDouble() * 6.5 - 3.25);
                     float uz = z + (float)(rand.NextDouble() * 6.5 - 3.25);
-                    if (WorldTopology.GetRoadDistance(ux, uz) > 6.0f && !WorldTopology.IsInRiverOrLakeWater(ux, uz, out _))
-                        SpawnGrounded(understory[(placed + u) % understory.Length], p, ux, uz, (placed + u) * 41f, 1.35f + (float)rand.NextDouble() * 0.45f, -0.08f);
+                    if (WorldTopology.GetRoadDistance(ux, uz) > 6.5f && !WorldTopology.IsInRiverOrLakeWater(ux, uz, out _))
+                        SpawnGrounded(understory[(placed + u) % understory.Length], p, ux, uz, (placed + u) * 41f, 1.15f + (float)rand.NextDouble() * 0.4f, -0.08f);
                 }
-                if (placed % 7 == 0)
+                if (placed % 8 == 0)
                     SpawnGrounded("Nature/TreeStump_B.prefab", p, x - 2.4f, z + 1.9f, placed * 29f, 1.1f, -0.12f);
-                if (placed % 11 == 0)
+                if (placed % 12 == 0)
                     SpawnGrounded("Nature/DeadTrunk_A.prefab", p, x + 3.0f, z - 2.4f, placed * 53f, 0.95f, -0.22f);
-                if (placed % 9 == 0)
+                if (placed % 10 == 0)
                     SpawnGrounded("Rocks/Rock_MossB.prefab", p, x - 2.8f, z - 2.0f, placed * 37f, 1.1f, -0.35f);
                 placed++;
             }
@@ -719,7 +753,7 @@ namespace Echoverse.EditorTools
             AddWildlifeAgent(wl, "Wildlife/Wildlife_Deer.prefab", "deer_meadow_1", "Meadow Doe #1", WildlifeKind.Deer, p, new Vector3(110f, 0f, 24f), new Vector3(-68f, 0f, 38f), 22f, 0.8f, 0.2f, WorldRegionId.E_Meadow);
             AddWildlifeAgent(wl, "Wildlife/Wildlife_Deer.prefab", "deer_meadow_2", "Meadow Doe #2", WildlifeKind.Deer, p, new Vector3(124f, 0f, 34f), new Vector3(-70f, 0f, 40f), 20f, 0.8f, 2.1f, WorldRegionId.E_Meadow);
             AddWildlifeAgent(wl, "Wildlife/Wildlife_Stag.prefab", "stag_meadow_1", "Valley Stag", WildlifeKind.Stag, p, new Vector3(116f, 0f, 12f), new Vector3(-72f, 0f, 36f), 24f, 0.85f, 4.0f, WorldRegionId.E_Meadow);
-            AddWildlifeAgent(wl, "Wildlife/Wildlife_Fox.prefab", "fox_forest_1", "Woodland Fox", WildlifeKind.Fox, p, new Vector3(-86f, 0f, 6f), new Vector3(-75f, 0f, 32f), 18f, 1.0f, 1.1f, WorldRegionId.D_Forest);
+            AddWildlifeAgent(wl, "Wildlife/Wildlife_FoxReal.prefab", "fox_forest_1", "Woodland Fox", WildlifeKind.Fox, p, new Vector3(-86f, 0f, 6f), new Vector3(-75f, 0f, 32f), 18f, 1.0f, 1.1f, WorldRegionId.D_Forest);
             AddWildlifeAgent(wl, "Wildlife/Wildlife_Wolf.prefab", "wolf_ridge_1", "Timber Wolf", WildlifeKind.Wolf, p, new Vector3(-118f, 0f, 75f), new Vector3(-135f, 0f, 92f), 26f, 0.95f, 3.3f, WorldRegionId.D_Forest);
 
             // Meadow Golden Pollen Shimmer (replaces toy-like oversized bee meshes cleanly!)
@@ -746,15 +780,18 @@ namespace Echoverse.EditorTools
                     SpawnGrounded("Nature/Grass_Tall.prefab", p, rx + side * 0.9f, rz - 1.0f, ri * 31f, 1.25f, -0.08f);
             }
 
-            // River pier dock cleanly seated into east riverbank
-            float dockZ = -18f;
-            float dockX = WorldTopology.GetRiverCenterX(dockZ) + WorldTopology.GetRiverHalfWidth(dockZ) + 0.5f;
-            SpawnPrefab("Structures/Dock_Small.prefab", p, new Vector3(dockX - 0.6f, WorldTopology.GetRiverBaseSurfaceY(dockZ) - 0.52f, dockZ), Quaternion.Euler(0f, -90f, 0f), 1.0f);
+            // Playable River Dock Pier & Rowboat anchored cleanly at RiverDockEntryXZ (21, -38)
+            float dockZ = WorldTopology.RiverDockEntryXZ.y;
+            float dockY = WorldTopology.GetRiverBaseSurfaceY(dockZ);
+            var riverDockExit = new GameObject("RiverDockExitAnchor");
+            riverDockExit.transform.SetParent(p, false);
+            riverDockExit.transform.position = new Vector3(WorldTopology.RiverDockEntryXZ.x, WorldTopology.SampleHeight(WorldTopology.RiverDockEntryXZ.x, dockZ) + 0.15f, dockZ);
 
-            // Tethered wooden canoe/rowboat floating clear off dock end
-            var rowboat = SpawnPrefab("Props/Prop_Rowboat.prefab", p, new Vector3(dockX - 5.4f, WorldTopology.GetRiverBaseSurfaceY(dockZ) - 0.08f, dockZ - 2.2f), Quaternion.Euler(0f, 22f, 0f), 1.0f);
-            TagInteractable(rowboat, "river_rowboat", "River Dock Rowboat", WorldObjectCategory.WatercraftOrProp, WorldRegionId.F_RiverBasin, "Tethered wooden rowboat rising and swaying with river flow.");
-            mech.buoyantObjects.Add(new BuoyantObjectEntry { ObjectId = "river_rowboat", Transform = rowboat.transform, IsLakeBody = false, AnchorPos = rowboat.transform.position, Phase = 0.7f });
+            SpawnPrefab("Structures/Dock_Small.prefab", p, new Vector3(17.5f, dockY + 0.28f, dockZ), Quaternion.identity, 1.0f);
+            var rowboat = SpawnPrefab("Props/Boat_PlayableRiver.prefab", p, new Vector3(WorldTopology.RiverBoatSpawnXZ.x, dockY - 0.08f, WorldTopology.RiverBoatSpawnXZ.y), Quaternion.Euler(0f, 18f, 0f), 1.0f);
+            TagInteractable(rowboat, "river_rowboat", "Lower River Playable Rowboat", WorldObjectCategory.WatercraftOrProp, WorldRegionId.F_RiverBasin, "Controllable wooden river rowboat moored at the East River Pier.");
+            var rBoatCtrl = rowboat.GetComponent<BoatController>();
+            if (rBoatCtrl != null) rBoatCtrl.preferredDockExitAnchor = riverDockExit.transform;
 
             var raft = SpawnPrefab("Props/Prop_Raft.prefab", p, new Vector3(WorldTopology.GetRiverCenterX(-40f), WorldTopology.GetRiverBaseSurfaceY(-40f), -40f), Quaternion.identity, 1.0f);
             TagInteractable(raft, "drifting_raft", "Timber River Raft", WorldObjectCategory.WatercraftOrProp, WorldRegionId.F_RiverBasin, "Buoyant timber raft drifting gently along the valley river current.");
@@ -799,6 +836,13 @@ namespace Echoverse.EditorTools
             var brStone = SpawnPrefab("Structures/Bridge_Stone.prefab", p, new Vector3(bx2, by2, 22f), Quaternion.identity, 1.0f);
             brStone.transform.localScale = new Vector3(1.65f, 1.20f, 1.12f);
             TagInteractable(brStone, "bridge_upper_stone", "Upper Stone Bridge", WorldObjectCategory.Structure, WorldRegionId.G_RoadsAndBridges, "Stone masonry bridge linking campsite forest trail to the watermill.");
+
+            // South Flood-Bypass Timber Bridge at Z = -122 (remains dry when Low Road floods!)
+            float bx3 = WorldTopology.GetRiverCenterX(-122f);
+            float by3 = WorldTopology.GetRiverBaseSurfaceY(-122f) + 0.95f;
+            var brBypass = SpawnPrefab("Structures/Bridge_Wood.prefab", p, new Vector3(bx3, by3, -122f), Quaternion.identity, 1.0f);
+            brBypass.transform.localScale = new Vector3(2.05f, 1.25f, 1.18f);
+            TagInteractable(brBypass, "bridge_south_bypass", "South Flood Bypass Bridge", WorldObjectCategory.Structure, WorldRegionId.G_RoadsAndBridges, "All-weather southern timber bridge linking Settlement to Windmill Hill bypassing the flooded Low Road.");
 
             // Low-road drainage boulders & road verge stones
             SpawnGrounded("Rocks/Rock_07.prefab", p, -62f, -62f, 25f, 1.3f, -0.55f);
@@ -906,10 +950,10 @@ namespace Echoverse.EditorTools
             SpawnGrounded("Nature/Flower_Celandine.prefab", p, c.x + 10f, c.y + 10f, 65f, 1.05f, -0.05f);
             SpawnGrounded("Nature/Shrub_Sorrel.prefab", p, c.x - 11f, c.y + 8f, -25f, 1.05f, -0.05f);
             SpawnGrounded("Nature/Shrub_Bank.prefab", p, c.x + 12f, c.y - 12f, -35f, 1.1f, -0.08f);
-            SpawnGrounded("Nature/Tree_ValleyOak.prefab", p, c.x - 28f, c.y + 18f, 40f, 0.95f, -0.18f);
-            SpawnGrounded("Nature/Tree_SilverBirch.prefab", p, c.x + 32f, c.y + 16f, -55f, 0.95f, -0.18f);
-            SpawnGrounded("Nature/Tree_ScotsPine.prefab", p, c.x + 28f, c.y - 24f, 110f, 1.0f, -0.18f);
-            SpawnGrounded("Nature/Tree_AlpineSpruce.prefab", p, c.x - 26f, c.y - 24f, -30f, 0.95f, -0.18f);
+            SpawnGrounded("Nature/Tree_Broadleaf_A.prefab", p, c.x - 28f, c.y + 18f, 40f, 0.95f, -0.14f);
+            SpawnGrounded("Nature/Tree_Broadleaf_B.prefab", p, c.x + 32f, c.y + 16f, -55f, 0.95f, -0.14f);
+            SpawnGrounded("Nature/Tree_FirMid_A.prefab", p, c.x + 28f, c.y - 24f, 110f, 1.05f, -0.12f);
+            SpawnGrounded("Nature/Tree_ConiferTall_A.prefab", p, c.x - 26f, c.y - 24f, -30f, 0.90f, -0.14f);
 
             // Roof rainwater drip emitters on Inn and Cottages (using fine VFX_SplashDroplet)
             foreach (var bldg in new[] { inn, cA, cB })
@@ -1228,9 +1272,11 @@ namespace Echoverse.EditorTools
         {
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
-            cam.nearClipPlane = 0.4f;
-            cam.farClipPlane = 1100f;
-            cam.fieldOfView = 50f;
+            cam.nearClipPlane = 0.25f;
+            cam.farClipPlane = 1350f;
+            cam.fieldOfView = 55f;
+            camGo.transform.position = new Vector3(42f, 48f, -155f);
+            camGo.transform.LookAt(new Vector3(0f, 18f, 30f));
             camGo.AddComponent<AudioListener>();
             camGo.AddComponent<UniversalAdditionalCameraData>();
             var camDir = camGo.AddComponent<ValleyCameraDirector>();
@@ -1245,6 +1291,34 @@ namespace Echoverse.EditorTools
             hudCtrl.musicController = musicCtrl;
             camDir.hudDocument = uiDoc;
             return camDir;
+        }
+
+        private static void BuildExplorationActorsAndModes(ValleyCameraDirector camDirector)
+        {
+            var actorsRoot = new GameObject("ExplorationActors").transform;
+
+            // Playable Outdoor Explorer at Settlement Trailhead facing North-West valley panorama
+            var playerGo = SpawnGrounded("Characters/Player_Explorer.prefab", actorsRoot,
+                WorldTopology.PlayerStartXZ.x, WorldTopology.PlayerStartXZ.y, -28f, 1.0f, 0.05f);
+            playerGo.name = "Player_Explorer";
+            var playerCtrl = playerGo.GetComponent<PlayerCharacterController>();
+
+            // Rideable Saddled Horse hitched nearby beside Settlement Trailhead
+            var horseGo = SpawnGrounded("Characters/Horse_Rideable.prefab", actorsRoot,
+                WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y, -18f, 1.0f, 0.05f);
+            horseGo.name = "Horse_Rideable";
+            var horseCtrl = horseGo.GetComponent<HorseController>();
+            var horseMount = horseGo.GetComponent<HorseMountSystem>();
+            if (horseMount != null) horseMount.player = playerCtrl;
+
+            SpawnGrounded("Structures/Fence_Wood.prefab", actorsRoot, WorldTopology.HorseStartXZ.x - 1.4f, WorldTopology.HorseStartXZ.y + 1.4f, 25f, 0.85f, -0.05f);
+
+            var uniCam = camDirector.gameObject.AddComponent<UnifiedCameraSystem>();
+            uniCam.player = playerCtrl;
+            uniCam.horse = horseCtrl;
+            uniCam.boats = UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None);
+            uniCam.directorCamera = camDirector;
+            uniCam.SetCameraAngles(-28f, 12f);
         }
 
         // ==================== UTILITIES ====================

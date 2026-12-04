@@ -1,6 +1,10 @@
 using System;
+using System.Linq;
+using Echoverse.Exploration;
+using Echoverse.Systems;
 using Echoverse.World;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Echoverse.Tests.EditMode
@@ -412,6 +416,87 @@ namespace Echoverse.Tests.EditMode
             Assert.IsFalse(float.IsNaN(core.RainIntensity) || float.IsNaN(core.SnowIntensity));
             Assert.IsFalse(float.IsNaN(core.AmbientTempC) || float.IsNaN(core.WindmillRpm));
             Assert.Less(Mathf.Abs(core.WaterBalance.ResidualError), 0.05f);
+        }
+
+        [Test]
+        public void Navigation_All7Routes_HaveValidWalkableSlopesAndHighlandAccess()
+        {
+            Assert.AreEqual(7, WorldRouteGraph.Routes.Length);
+
+            var switchback = WorldRouteGraph.GetRoute("Mountain_Lake_Switchback_Trail");
+            Assert.IsNotNull(switchback);
+            Assert.Greater(WorldRouteGraph.ComputeRouteLengthMeters(switchback), 180f);
+            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(switchback, 2f), 16.0f,
+                "Mountain Lake Switchback Trail must remain cleanly walkable & horse-rideable <= 16 deg.");
+
+            var waterGateSpur = WorldRouteGraph.GetRoute("Highland_Lake_Shore_To_WaterGate");
+            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(waterGateSpur, 2f), 16.0f);
+
+            var bypass = WorldRouteGraph.GetRoute("Alternate_Flood_Bypass_South");
+            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(bypass, 2f), 16.0f);
+
+            Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeTrailheadXZ.x, WorldTopology.HighlandLakeTrailheadXZ.y, out _));
+            Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeDockEntryXZ.x, WorldTopology.HighlandLakeDockEntryXZ.y, out _));
+            Assert.IsTrue(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeBoatSpawnXZ.x, WorldTopology.HighlandLakeBoatSpawnXZ.y, out float surfY));
+            Assert.Greater(surfY, WorldTopology.SampleHeight(WorldTopology.HighlandLakeBoatSpawnXZ.x, WorldTopology.HighlandLakeBoatSpawnXZ.y) + 2f);
+        }
+
+        [Test]
+        public void Exploration_WorldActions_ValidateInputsAndStates()
+        {
+            Assert.AreEqual(21, WorldScenarioDirector.Scenarios.Length, "Must include Scenarios 1-11 + Scenarios A-J.");
+            var hubGo = new GameObject("TempExploreHub");
+            try
+            {
+                var hub = hubGo.AddComponent<WorldEngineHub>();
+                hub.InitializeIfNeeded();
+
+                Assert.IsFalse(hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "InvalidMode99" }).Success);
+                Assert.IsFalse(hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.move_to_landmark", TargetId = "NonExistentLandmark" }).Success);
+                Assert.IsFalse(hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.set_gait", Option = "Supersonic" }).Success);
+                Assert.IsTrue(hub.ExecuteAction(new WorldActionRequest { CapabilityId = "navigation.get_routes" }).Success);
+                Assert.IsTrue(hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.move_to_landmark", TargetId = "HighlandLakeDock" }).Success);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(hubGo);
+            }
+        }
+
+        [Test]
+        public void Art_RealPolyHavenPrefabsHaveLodGroupsAndNoUntexturedRanger()
+        {
+            string[] realLods =
+            {
+                "Assets/Echoverse/Prefabs/Nature/Tree_ConiferTall_A.prefab",
+                "Assets/Echoverse/Prefabs/Nature/Tree_Broadleaf_A.prefab",
+                "Assets/Echoverse/Prefabs/Rocks/Rock_AlpineCliff_A.prefab"
+            };
+            foreach (var p in realLods)
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                Assert.IsNotNull(pf, $"Missing LOD prefab: {p}");
+                var lg = pf.GetComponentInChildren<LODGroup>(true);
+                Assert.IsNotNull(lg, $"{p} must have a real 3-level LODGroup.");
+                Assert.GreaterOrEqual(lg.GetLODs().Length, 3, $"{p} must preserve LOD0/LOD1/LOD2.");
+            }
+
+            var playerPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Echoverse/Prefabs/Characters/Player_Explorer.prefab");
+            Assert.IsNotNull(playerPf, "Player_Explorer.prefab must exist.");
+            foreach (var r in playerPf.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (var m in r.sharedMaterials)
+                {
+                    Assert.IsNotNull(m, $"Null material on {r.name}");
+                    Assert.IsNotNull(m.GetTexture("_BaseMap"), $"Untextured material slot {m.name} on {r.name}");
+                }
+            }
+
+            var horsePf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Echoverse/Prefabs/Characters/Horse_Rideable.prefab");
+            Assert.IsNotNull(horsePf, "Horse_Rideable.prefab must exist.");
+            var hCtrl = horsePf.GetComponent<HorseController>();
+            Assert.IsNotNull(hCtrl);
+            Assert.IsNotNull(hCtrl.riderSeatAnchor, "Horse must expose RiderSeat anchor.");
         }
     }
 }

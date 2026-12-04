@@ -1,0 +1,320 @@
+using Echoverse.World;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Echoverse.Exploration
+{
+    /// <summary>
+    /// Playable rowboat controller for Highland Lake & Lower River Basin.
+    /// Supports [E] boarding/exiting onto dry shore/dock, W/S rowing throttle, A/D steering,
+    /// live hydrology surface elevation, wave bobbing, winter ice-freeze lock,
+    /// hard waterfall safety crest limit, and programmatic QA navigation hooks.
+    /// </summary>
+    public sealed class BoatController : MonoBehaviour, IContextInteractable
+    {
+        [Header("Boat Identity & Bounds")]
+        public string boatId = "Boat_PlayableLake";
+        public bool isHighlandLakeBoat = true;
+        public Transform helmSeatAnchor;
+        public Transform preferredDockExitAnchor;
+
+        [Header("Hydrodynamics")]
+        public float maxForwardSpeed = 5.4f;
+        public float maxReverseSpeed = 2.4f;
+        public float turnRateDeg = 58f;
+        public float acceleration = 4.8f;
+        public float waterDrag = 2.2f;
+
+        [Header("Audio")]
+        public AudioSource waterLapAudioSource;
+        public AudioClip clipWaterLap;
+
+        private PlayerCharacterController _occupant;
+        private float _forwardSpeed;
+        private float _yawDeg;
+        private float _bobPhase;
+        private bool _autoControl;
+        private float _autoThrottle;
+        private float _autoSteer;
+
+        public bool IsOccupied => _occupant != null;
+        public bool IsFrozenInIce { get; private set; }
+        public float CurrentSpeed => _forwardSpeed;
+        public string StatusWarning { get; private set; } = string.Empty;
+
+        public string InteractionId => boatId;
+        public Vector3 InteractionOrigin => transform.position + Vector3.up * 0.5f;
+        public float MaxInteractDistance => 6.0f;
+
+        private void Awake()
+        {
+            _yawDeg = transform.eulerAngles.y;
+            if (helmSeatAnchor == null)
+            {
+                var anchorGo = new GameObject("HelmSeatAnchor");
+                anchorGo.transform.SetParent(transform, false);
+                anchorGo.transform.localPosition = new Vector3(0f, 0.42f, -0.15f);
+                helmSeatAnchor = anchorGo.transform;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (PlayerInteractionSystem.Instance != null)
+                PlayerInteractionSystem.Instance.Register(this);
+        }
+
+        private void OnDisable()
+        {
+            if (PlayerInteractionSystem.Instance != null)
+                PlayerInteractionSystem.Instance.Unregister(this);
+        }
+
+        private void Start()
+        {
+            if (PlayerInteractionSystem.Instance != null)
+                PlayerInteractionSystem.Instance.Register(this);
+        }
+
+        public bool CanInteract(PlayerCharacterController player)
+        {
+            if (player == null || player.IsMounted) return false;
+            if (player.IsBoating && _occupant != player) return false;
+            return true;
+        }
+
+        public string GetPromptText(PlayerCharacterController player)
+        {
+            if (_occupant == player)
+                return isHighlandLakeBoat ? "Press [E] to Step Onto Shore / Dock" : "Press [E] to Leave River Boat";
+            return isHighlandLakeBoat ? "Press [E] to Board Highland Lake Boat" : "Press [E] to Board River Boat";
+        }
+
+        public void Interact(PlayerCharacterController player)
+        {
+            if (player == null) return;
+            if (_occupant == player) ExitBoat();
+            else Board(player);
+        }
+
+        public bool Board(PlayerCharacterController player)
+        {
+            if (player == null || player.IsMounted || player.IsBoating || _occupant != null) return false;
+            _occupant = player;
+            player.SetBoatingState(true);
+            player.transform.SetParent(helmSeatAnchor, false);
+            player.transform.localPosition = Vector3.zero;
+            player.transform.localRotation = Quaternion.identity;
+
+            if (ExperienceModeManager.Instance != null)
+                ExperienceModeManager.Instance.IsBoating = true;
+            return true;
+        }
+
+        public bool ExitBoat()
+        {
+            if (_occupant == null) return false;
+            var p = _occupant;
+            _occupant = null;
+            _autoControl = false;
+
+            Vector3 exitPos = ResolveSafeExitSpot();
+            p.transform.SetParent(null, true);
+            p.transform.position = exitPos;
+            p.transform.rotation = Quaternion.Euler(0f, _yawDeg, 0f);
+            p.SetBoatingState(false);
+            p.SnapToGroundSafely();
+
+            if (ExperienceModeManager.Instance != null)
+                ExperienceModeManager.Instance.IsBoating = false;
+            return true;
+        }
+
+        public void SetAutoControl(float throttle, float steer)
+        {
+            _autoControl = true;
+            _autoThrottle = Mathf.Clamp(throttle, -1f, 1f);
+            _autoSteer = Mathf.Clamp(steer, -1f, 1f);
+        }
+
+        public void ClearAutoControl()
+        {
+            _autoControl = false;
+            _autoThrottle = 0f;
+            _autoSteer = 0f;
+        }
+
+        private void Update()
+        {
+            float dt = Mathf.Min(0.05f, Time.deltaTime);
+            var hub = WorldEngineHub.Instance;
+            var core = hub != null ? hub.Core : null;
+            var mgr = ExperienceModeManager.Instance;
+
+            float iceCov = core != null ? core.SurfaceIceCoverage : 0f;
+            bool creative = mgr != null && mgr.AllowsFreeCameraOrCreativeBypass;
+            IsFrozenInIce = !creative && iceCov > 0.65f;
+
+            float throttle = 0f;
+            float steer = 0f;
+            if (IsOccupied)
+            {
+                var kb = Keyboard.current;
+                if (_autoControl)
+                {
+                    throttle = _autoThrottle;
+                    steer = _autoSteer;
+                }
+                else if (kb != null && (mgr == null || !mgr.IsUiBlockingGameplayInput))
+                {
+                    if (kb.wKey.isPressed || kb.upArrowKey.isPressed) throttle += 1f;
+                    if (kb.sKey.isPressed || kb.downArrowKey.isPressed) throttle -= 1f;
+                    if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steer += 1f;
+                    if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
+
+                    if (kb.eKey.wasPressedThisFrame)
+                    {
+                        ExitBoat();
+                        return;
+                    }
+                }
+            }
+
+            if (IsFrozenInIce)
+            {
+                _forwardSpeed = Mathf.MoveTowards(_forwardSpeed, 0f, acceleration * 2f * dt);
+                StatusWarning = IsOccupied ? "Water Frozen — Rowing Locked by Surface Ice" : string.Empty;
+            }
+            else
+            {
+                StatusWarning = string.Empty;
+                float targetSpd = throttle >= 0f ? throttle * maxForwardSpeed : throttle * maxReverseSpeed;
+                float rate = Mathf.Abs(throttle) > 0.05f ? acceleration : waterDrag;
+                _forwardSpeed = Mathf.MoveTowards(_forwardSpeed, targetSpd, rate * dt);
+
+                if (Mathf.Abs(steer) > 0.01f && IsOccupied)
+                {
+                    float speedFactor = 0.45f + 0.55f * Mathf.Clamp01(Mathf.Abs(_forwardSpeed) / maxForwardSpeed);
+                    _yawDeg = Mathf.Repeat(_yawDeg + steer * turnRateDeg * speedFactor * dt, 360f);
+                }
+            }
+
+            // Integrate planar motion & enforce natural waterway containment + waterfall crest clamp
+            Vector3 fwd = Quaternion.Euler(0f, _yawDeg, 0f) * Vector3.forward;
+            Vector3 nextPos = transform.position + fwd * (_forwardSpeed * dt);
+
+            if (!isHighlandLakeBoat && core != null && !IsFrozenInIce)
+            {
+                // Gentle downstream river current drift along -Z when floating free
+                nextPos.z -= Mathf.Clamp(core.RiverFlow, 0f, 1.4f) * (IsOccupied ? 0.35f : 0.05f) * dt;
+            }
+
+            nextPos = ClampToWaterCorridor(nextPos);
+
+            // Sync buoyancy height & subtle pitch/roll to live lake/river height
+            float surfY = isHighlandLakeBoat
+                ? WorldTopology.HighlandLakeBaseSurfaceY + (core != null ? (core.HighlandLakeLevel - 0.58f) * 0.9f : 0f)
+                : WorldTopology.GetRiverBaseSurfaceY(nextPos.z) + (core != null ? core.RiverFlow * 0.14f : 0f);
+
+            float waveAmp = (1f - iceCov * 0.9f) * (0.04f + (core != null ? core.WindStrength * 0.05f : 0f));
+            _bobPhase += dt * (2.1f + (core != null ? core.WindStrength * 1.4f : 0f));
+            nextPos.y = surfY - 0.06f + Mathf.Sin(_bobPhase) * waveAmp;
+
+            transform.position = nextPos;
+            float roll = Mathf.Cos(_bobPhase * 0.8f) * (2.2f + Mathf.Abs(steer) * 3.5f) * (1f - iceCov);
+            float pitch = -Mathf.Clamp(_forwardSpeed / maxForwardSpeed, -1f, 1f) * 2.5f + Mathf.Sin(_bobPhase * 1.1f) * 1.4f * (1f - iceCov);
+            transform.rotation = Quaternion.Euler(pitch, _yawDeg, roll);
+
+            if (waterLapAudioSource != null && clipWaterLap != null)
+            {
+                bool moving = IsOccupied && Mathf.Abs(_forwardSpeed) > 0.6f && !IsFrozenInIce;
+                if (moving && !waterLapAudioSource.isPlaying)
+                {
+                    waterLapAudioSource.clip = clipWaterLap;
+                    waterLapAudioSource.loop = true;
+                    waterLapAudioSource.Play();
+                }
+                else if (!moving && waterLapAudioSource.isPlaying)
+                {
+                    waterLapAudioSource.Stop();
+                }
+            }
+        }
+
+        private Vector3 ClampToWaterCorridor(Vector3 pos)
+        {
+            if (isHighlandLakeBoat)
+            {
+                // Hard Waterfall & Sluice safety limit: never cross south of Z = 98.5m into waterfall drop
+                pos.z = Mathf.Max(pos.z, 98.5f);
+
+                // Keep comfortably floating within lake shoreline ellipse
+                Vector2 rel = new Vector2(
+                    (pos.x - WorldTopology.HighlandLakeCenter.x) / (WorldTopology.HighlandLakeRx * 0.82f),
+                    (pos.z - WorldTopology.HighlandLakeCenter.y) / (WorldTopology.HighlandLakeRz * 0.78f));
+                float mag = rel.magnitude;
+                if (mag > 1.0f)
+                {
+                    rel /= mag;
+                    pos.x = WorldTopology.HighlandLakeCenter.x + rel.x * (WorldTopology.HighlandLakeRx * 0.82f);
+                    pos.z = Mathf.Max(98.5f, WorldTopology.HighlandLakeCenter.y + rel.y * (WorldTopology.HighlandLakeRz * 0.78f));
+                    _forwardSpeed *= 0.4f;
+                }
+            }
+            else
+            {
+                // Keep River Boat safely between Plunge Pool tail (Z = 42) and South Bypass Bridge (Z = -114)
+                pos.z = Mathf.Clamp(pos.z, -112f, 44f);
+                float rCenter = WorldTopology.GetRiverCenterX(pos.z);
+                float maxLat = Mathf.Max(4.5f, WorldTopology.GetRiverHalfWidth(pos.z) - 2.6f);
+                if (Mathf.Abs(pos.x - rCenter) > maxLat)
+                {
+                    pos.x = rCenter + Mathf.Sign(pos.x - rCenter) * maxLat;
+                    _forwardSpeed *= 0.4f;
+                }
+            }
+            return pos;
+        }
+
+        private Vector3 ResolveSafeExitSpot()
+        {
+            if (preferredDockExitAnchor != null &&
+                Vector3.Distance(transform.position, preferredDockExitAnchor.position) <= 15f)
+            {
+                return preferredDockExitAnchor.position + Vector3.up * 0.25f;
+            }
+
+            if (isHighlandLakeBoat)
+            {
+                float dDock = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), WorldTopology.HighlandLakeDockEntryXZ);
+                if (dDock <= 16f)
+                {
+                    return new Vector3(WorldTopology.HighlandLakeDockEntryXZ.x,
+                        WorldTopology.SampleHeight(WorldTopology.HighlandLakeDockEntryXZ.x, WorldTopology.HighlandLakeDockEntryXZ.y) + 0.15f,
+                        WorldTopology.HighlandLakeDockEntryXZ.y);
+                }
+
+                // Radial shore projection outward from Highland Lake center
+                Vector2 dir = (new Vector2(transform.position.x, transform.position.z) - WorldTopology.HighlandLakeCenter).normalized;
+                if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
+                for (float r = 4f; r <= 68f; r += 2f)
+                {
+                    Vector2 cand = new Vector2(transform.position.x, transform.position.z) + dir * r;
+                    if (!WorldTopology.IsInRiverOrLakeWater(cand.x, cand.y, out _))
+                        return new Vector3(cand.x, WorldTopology.SampleHeight(cand.x, cand.y) + 0.15f, cand.y);
+                }
+            }
+            else
+            {
+                float rCenter = WorldTopology.GetRiverCenterX(transform.position.z);
+                float half = WorldTopology.GetRiverHalfWidth(transform.position.z) + 3.2f;
+                float side = transform.position.x >= rCenter ? 1f : -1f;
+                float ex = rCenter + side * half;
+                return new Vector3(ex, WorldTopology.SampleHeight(ex, transform.position.z) + 0.15f, transform.position.z);
+            }
+
+            Vector2 fb = isHighlandLakeBoat ? WorldTopology.HighlandLakeDockEntryXZ : WorldTopology.RiverDockEntryXZ;
+            return new Vector3(fb.x, WorldTopology.SampleHeight(fb.x, fb.y) + 0.2f, fb.y);
+        }
+    }
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Echoverse.Exploration;
 using Echoverse.Systems;
 using Echoverse.World;
 using UnityEngine;
@@ -30,6 +31,9 @@ namespace Echoverse.UI
         private Label _lblDevMetrics, _lblDevLastAction;
         private Label _lblPresScenario, _lblPresCaption;
         private TextField _txtHudSearch;
+        private VisualElement _exploreHudLayer, _explorePromptBox, _settingsModal;
+        private Label _lblExploreMode, _lblExploreStatus, _lblExplorePrompt;
+        private Button _btnSettingsQuality;
 
         private Slider _sldRain, _sldSnow, _sldHail, _sldWind, _sldWindDir, _sldFog, _sldTimeHour, _sldTempOffset, _sldWaterGate, _sldMusicIntensity, _sldMusicProgress, _sldFireFuel;
         private Toggle _tglAutoTime, _tglAutoSeason, _tglAutoCamCue, _tglDrainBlock, _tglFireExposed, _tglFireSheltered, _tglFireBrush;
@@ -72,6 +76,37 @@ namespace Echoverse.UI
             _lblPresScenario = _root.Q<Label>("lbl-pres-scenario");
             _lblPresCaption = _root.Q<Label>("lbl-pres-caption");
             _btnExitPresentation = _root.Q<Button>("btn-exit-presentation");
+
+            _exploreHudLayer = _root.Q<VisualElement>("explore-hud-layer");
+            if (_exploreHudLayer != null) _exploreHudLayer.pickingMode = PickingMode.Ignore;
+            var expTop = _root.Q<VisualElement>("explore-top-row");
+            if (expTop != null) expTop.pickingMode = PickingMode.Ignore;
+            _explorePromptBox = _root.Q<VisualElement>("explore-prompt-box");
+            _settingsModal = _root.Q<VisualElement>("settings-modal");
+            _lblExploreMode = _root.Q<Label>("lbl-explore-mode");
+            _lblExploreStatus = _root.Q<Label>("lbl-explore-status");
+            _lblExplorePrompt = _root.Q<Label>("lbl-explore-prompt");
+
+            BindClick("btn-explore-controls", () => ExperienceModeManager.Instance?.ToggleWorldControl());
+            BindClick("btn-explore-mode", () => ExperienceModeManager.Instance?.CycleExperienceMode());
+            _btnSettingsQuality = _root.Q<Button>("btn-settings-quality");
+            if (_btnSettingsQuality != null)
+            {
+                _btnSettingsQuality.clicked += () =>
+                {
+                    if (WorldEngineHub.Instance == null) return;
+                    int next = ((int)WorldEngineHub.Instance.Core.QualityPreset + 1) % 4;
+                    Dispatch(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = ((QualityPresetType)next).ToString() });
+                };
+            }
+            BindSlider("sld-settings-fov", v => { if (Camera.main != null) Camera.main.fieldOfView = v; });
+            BindSlider("sld-settings-volume", v => AudioListener.volume = v);
+            BindClick("btn-settings-reset", () =>
+            {
+                Dispatch(new WorldActionRequest { CapabilityId = "world.reset" });
+                ExperienceModeManager.Instance?.CloseAllDrawers();
+            });
+            BindClick("btn-settings-close", () => ExperienceModeManager.Instance?.CloseAllDrawers());
 
             var btnPresCap = _root.Q<Button>("btn-pres-captions");
             if (btnPresCap != null) btnPresCap.clicked += () => { _presShowCaptions = !_presShowCaptions; _presCaptionBar?.EnableInClassList("hidden", !_presShowCaptions); };
@@ -392,6 +427,33 @@ namespace Echoverse.UI
 
             if (_btnQualityPreset != null)
                 _btnQualityPreset.text = $"Q: {s.QualityPreset}";
+            if (_btnSettingsQuality != null)
+                _btnSettingsQuality.text = $"Graphics Quality: {s.QualityPreset}";
+
+            // Exploration-first pill & contextual prompt
+            var mgr = ExperienceModeManager.Instance;
+            if (_lblExploreMode != null && mgr != null)
+            {
+                _lblExploreMode.text = mgr.CurrentMode switch
+                {
+                    ExperienceMode.ImmersiveExploration => mgr.Perspective == ExplorationViewPerspective.FirstPerson ? "EXPLORE 1P" : "EXPLORE 3P",
+                    ExperienceMode.CreativeMode => "CREATIVE",
+                    ExperienceMode.WorldDirectorMode => "DIRECTOR",
+                    _ => "CINEMATIC"
+                };
+            }
+            if (_lblExploreStatus != null)
+            {
+                var rInfo = WorldRegionCatalog.Get(s.FocusedRegion);
+                string travelState = mgr != null && mgr.IsBoating ? "Boating"
+                    : (mgr != null && mgr.IsMounted ? "Mounted" : "On Foot");
+                _lblExploreStatus.text = $"{rInfo.Code} • {hh:00}:{mm:00} • {s.Season} • {s.AmbientTempC:0.0} C • {s.ActiveWeatherPreset} • {travelState} • {_fpsSmoothed:0} FPS";
+            }
+            var interactSys = PlayerInteractionSystem.Instance;
+            string activePrompt = interactSys != null ? interactSys.ActivePrompt : string.Empty;
+            _explorePromptBox?.EnableInClassList("hidden", string.IsNullOrEmpty(activePrompt));
+            if (_lblExplorePrompt != null && !string.IsNullOrEmpty(activePrompt))
+                _lblExplorePrompt.text = activePrompt;
 
             if (_lblScenarioName != null)
                 _lblScenarioName.text = scenarioDirector != null ? scenarioDirector.ActiveScenarioTitle : "Free Sandbox";
@@ -530,9 +592,25 @@ namespace Echoverse.UI
         private void SyncPresentationVisibility(bool pres)
         {
             if (!pres) _presHideAllUi = false;
-            _topBar?.EnableInClassList("hidden", pres);
-            _mainRow?.EnableInClassList("hidden", pres);
-            _bottomBar?.EnableInClassList("hidden", pres);
+            var mgr = ExperienceModeManager.Instance;
+            bool isDirectorMode = mgr == null || mgr.CurrentMode == ExperienceMode.WorldDirectorMode;
+            bool anyDrawerOpen = mgr != null && (mgr.IsWorldControlOpen || mgr.IsDevInspectorOpen || mgr.IsScenarioDrawerOpen);
+            bool showFullWorkbench = !pres && (isDirectorMode || anyDrawerOpen);
+            bool showExploreMinimal = !pres && !showFullWorkbench && (mgr == null || !mgr.IsSettingsOpen);
+
+            _topBar?.EnableInClassList("hidden", !showFullWorkbench);
+            _mainRow?.EnableInClassList("hidden", !showFullWorkbench);
+            _bottomBar?.EnableInClassList("hidden", !showFullWorkbench);
+            _exploreHudLayer?.EnableInClassList("hidden", !showExploreMinimal);
+            _settingsModal?.EnableInClassList("hidden", pres || mgr == null || !mgr.IsSettingsOpen);
+
+            if (mgr != null && !pres)
+            {
+                if (mgr.IsDevInspectorOpen && !_devOpen) SetTopMode("developer");
+                else if (!mgr.IsDevInspectorOpen && _devOpen && mgr.CurrentMode != ExperienceMode.WorldDirectorMode) SetTopMode("sandbox");
+                if (mgr.IsScenarioDrawerOpen) SelectTab("world");
+            }
+
             _presOverlayGroup?.EnableInClassList("hidden", !pres || _presHideAllUi);
             _presCaptionBar?.EnableInClassList("hidden", !_presShowCaptions);
         }

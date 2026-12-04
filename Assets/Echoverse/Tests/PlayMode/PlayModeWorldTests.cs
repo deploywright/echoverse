@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using Echoverse.Exploration;
 using Echoverse.Systems;
 using Echoverse.World;
 using NUnit.Framework;
@@ -19,6 +21,9 @@ namespace Echoverse.Tests.PlayMode
                 while (!op.isDone) yield return null;
             }
             yield return null;
+            yield return null;
+            if (WorldEngineHub.Instance != null)
+                WorldEngineHub.Instance.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
             yield return null;
         }
 
@@ -110,6 +115,42 @@ namespace Echoverse.Tests.PlayMode
                         Assert.IsTrue(s.RainbowActive);
                         Assert.IsTrue(s.MusicPlaying);
                         Assert.Greater(s.RainIntensity, 0.2f);
+                        break;
+                    case WorldScenarioId.S12_A_ValleyExploration:
+                        Assert.AreEqual(ExperienceMode.ImmersiveExploration, ExperienceModeManager.Instance.CurrentMode);
+                        break;
+                    case WorldScenarioId.S13_B_MountainSwitchbackRide:
+                        Assert.IsTrue(ExperienceModeManager.Instance.IsMounted);
+                        break;
+                    case WorldScenarioId.S14_C_HighlandLakeBoating:
+                        Assert.IsTrue(ExperienceModeManager.Instance.IsBoating);
+                        break;
+                    case WorldScenarioId.S15_D_StormRideAndShelter:
+                        Assert.Greater(s.RainIntensity, 0.5f);
+                        Assert.IsTrue(hub.Core.ShelteredHearthLit);
+                        break;
+                    case WorldScenarioId.S16_E_WinterFreezeBoatLock:
+                        Assert.AreEqual(SeasonType.Winter, s.Season);
+                        Assert.Greater(s.SurfaceIceCoverage, 0.2f);
+                        break;
+                    case WorldScenarioId.S17_F_LowRoadFloodBypass:
+                        Assert.IsTrue(s.DrainageObstructed);
+                        Assert.Greater(s.RainIntensity, 0.5f);
+                        break;
+                    case WorldScenarioId.S18_G_WaterGateAndRiverBoat:
+                        Assert.Greater(s.WaterGateOpening, 0.9f);
+                        Assert.IsTrue(ExperienceModeManager.Instance.IsBoating);
+                        break;
+                    case WorldScenarioId.S19_H_NightLanternTrailRide:
+                        Assert.IsTrue(s.AuroraActive);
+                        Assert.IsTrue(s.CelebrationLightsActive);
+                        break;
+                    case WorldScenarioId.S20_I_WildlifeSafari:
+                        Assert.AreEqual(ExperienceMode.ImmersiveExploration, ExperienceModeManager.Instance.CurrentMode);
+                        break;
+                    case WorldScenarioId.S21_J_PersistentAdventure:
+                        Assert.AreEqual(ExperienceMode.WorldDirectorMode, ExperienceModeManager.Instance.CurrentMode);
+                        Assert.AreEqual(SeasonType.Autumn, s.Season);
                         break;
                 }
             }
@@ -260,6 +301,188 @@ namespace Echoverse.Tests.PlayMode
             hub.ExecuteAction(new WorldActionRequest { CapabilityId = "music.control", Option = "stop" });
             if (savedSrc != null) savedSrc.clip = savedClip;
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Traversal_PhysicalHorseAndFoot_ReachesHighlandLakeDockBoardsBoatAndReturns()
+        {
+            yield return LoadValleyScene();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var mountSys = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+            BoatController lakeBoat = null;
+            foreach (var b in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (b.isHighlandLakeBoat) lakeBoat = b;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(horse);
+            Assert.IsNotNull(mountSys);
+            Assert.IsNotNull(lakeBoat);
+
+            ExperienceModeManager.Instance?.SetMode(ExperienceMode.ImmersiveExploration);
+            Assert.IsTrue(mountSys.Mount(player), "Explorer must mount Horse cleanly.");
+            Assert.IsTrue(player.IsMounted);
+
+            List<Vector3> waypoints = WorldRouteGraph.GetSettlementToHighlandDockWaypoints();
+            Vector3 prevPos = horse.transform.position;
+            float maxSingleFrameJump = 0f;
+
+            for (int i = 0; i < waypoints.Count; i++)
+            {
+                Vector3 wp = waypoints[i];
+                float timeout = Time.realtimeSinceStartup + 35f;
+                while (Time.realtimeSinceStartup < timeout)
+                {
+                    Vector3 cur = horse.transform.position;
+                    float frameDist = Vector3.Distance(cur, prevPos);
+                    if (frameDist > maxSingleFrameJump) maxSingleFrameJump = frameDist;
+                    prevPos = cur;
+
+                    Vector3 delta = wp - cur;
+                    delta.y = 0f;
+                    if (delta.magnitude < 4.5f) break;
+                    horse.SetAutoRide(delta, HorseGait.Gallop);
+                    yield return null;
+                }
+            }
+            horse.ClearAutoRide();
+
+            float distToDock = Vector2.Distance(
+                new Vector2(horse.transform.position.x, horse.transform.position.z),
+                WorldTopology.HighlandLakeDockEntryXZ);
+            Assert.Less(distToDock, 6.5f, "Mounted rider must physically traverse Switchback Trail all the way to Highland Lake Dock.");
+            Assert.Less(maxSingleFrameJump, 2.5f, "Real locomotion must advance smoothly frame-by-frame without teleporting.");
+
+            Assert.IsTrue(mountSys.Dismount(), "Dismount at Highland Lake Dock must succeed cleanly.");
+            Assert.IsFalse(player.IsMounted);
+            Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(player.transform.position.x, player.transform.position.z, out _),
+                "Dismount safety check must place Explorer on dry shore/dock, never deep in lake.");
+
+            // Board Boat_PlayableLake, drive toward waterfall notch, and assert safety crest clamp
+            Assert.IsTrue(lakeBoat.Board(player), "Explorer at Highland Dock must board Playable Lake Boat.");
+            lakeBoat.SetAutoControl(1f, 0f);
+            float boatStartZ = lakeBoat.transform.position.z;
+            float endBoat = Time.realtimeSinceStartup + 3.5f;
+            while (Time.realtimeSinceStartup < endBoat)
+            {
+                Assert.GreaterOrEqual(lakeBoat.transform.position.z, 98.4f, "Boat must never fall over waterfall crest (Z < 98.5).");
+                yield return null;
+            }
+            lakeBoat.ClearAutoControl();
+            Assert.Greater(Mathf.Abs(lakeBoat.transform.position.z - boatStartZ) + Mathf.Abs(lakeBoat.transform.position.x - WorldTopology.HighlandLakeBoatSpawnXZ.x), 2.5f);
+
+            Assert.IsTrue(lakeBoat.ExitBoat(), "Explorer must exit Boat cleanly onto dock/shore.");
+            Assert.IsFalse(player.IsBoating);
+        }
+
+        [UnityTest]
+        public IEnumerator Horse_MountDismountSafety_StartleAndCreativeBypass_AndRecall()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var mgr = ExperienceModeManager.Instance;
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var mountSys = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+            mountSys.Mount(player);
+
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.trigger_lightning" });
+            yield return new WaitForSeconds(0.15f);
+            Assert.IsTrue(horse.IsStartled, "Lightning must startle horse during Exploration mode.");
+
+            // Wait out startle cooldown & verify Creative Mode bypass
+            yield return new WaitForSeconds(5.2f);
+            mgr.SetMode(ExperienceMode.CreativeMode);
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.trigger_lightning" });
+            yield return new WaitForSeconds(0.15f);
+            Assert.IsFalse(horse.IsStartled, "Creative Mode must cleanly bypass hazard startle interruption.");
+
+            mountSys.Dismount();
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+
+            // Walk player away 14m, then test [H] Whistle Recall
+            Vector3 awayDir = new Vector3(1f, 0f, 0.5f).normalized;
+            float walkEnd = Time.realtimeSinceStartup + 2.8f;
+            while (Time.realtimeSinceStartup < walkEnd)
+            {
+                player.SetAutoWorldMove(awayDir, sprint: true);
+                yield return null;
+            }
+            player.ClearAutoMove();
+            float distBeforeRecall = Vector3.Distance(horse.transform.position, player.transform.position);
+            Assert.IsTrue(mountSys.WhistleRecall(player));
+            yield return new WaitForSeconds(2.5f);
+            float distAfterRecall = Vector3.Distance(horse.transform.position, player.transform.position);
+            Assert.Less(distAfterRecall, distBeforeRecall - 1.5f, "Whistle recall must bring horse physically closer to player.");
+        }
+
+        [UnityTest]
+        public IEnumerator Boat_WinterIceLock_AndFloodBypassPassability()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            BoatController lakeBoat = null;
+            foreach (var b in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (b.isHighlandLakeBoat) lakeBoat = b;
+
+            ExperienceModeManager.Instance?.SetMode(ExperienceMode.ImmersiveExploration);
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Winter" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "temperature.set_offset", Value = -12f });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Snowfall" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "clock.set_speed", Value = 15f });
+
+            yield return new WaitForSeconds(2.5f);
+            Assert.Greater(hub.Core.SurfaceIceCoverage, 0.65f, "Winter freeze must ice over surface water.");
+
+            lakeBoat.Board(player);
+            lakeBoat.SetAutoControl(1f, 0f);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(lakeBoat.IsFrozenInIce, "Playable boat must lock safely when surface ice exceeds 65%.");
+            Assert.Less(Mathf.Abs(lakeBoat.CurrentSpeed), 0.1f);
+            lakeBoat.ExitBoat();
+
+            // Check Flood Bypass route sits safely dry above floodwater
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+            yield return null;
+            float southBridgeDeckY = WorldTopology.GetRiverBaseSurfaceY(-122f) + 0.95f;
+            Assert.Greater(southBridgeDeckY, WorldTopology.LowRoadFloodBedY + 0.25f);
+        }
+
+        [UnityTest]
+        public IEnumerator UI_InputIsolation_AndPersistentStateAcrossModeSwitches()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var mgr = ExperienceModeManager.Instance;
+
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+            Assert.IsFalse(mgr.IsUiBlockingGameplayInput);
+
+            mgr.ToggleWorldControl();
+            yield return null;
+            Assert.IsTrue(mgr.IsWorldControlOpen);
+            Assert.IsTrue(mgr.IsUiBlockingGameplayInput, "Opening Tab World Control Panel must isolate gameplay input.");
+            Assert.AreEqual(CursorLockMode.None, Cursor.lockState);
+
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "HeavyRain" });
+            yield return new WaitForSeconds(0.3f);
+            float persistentRain = hub.Core.RainIntensity;
+
+            mgr.CloseAllDrawers();
+            yield return null;
+            Assert.IsFalse(mgr.IsUiBlockingGameplayInput);
+
+            // Switch all 4 modes preserving live state
+            foreach (ExperienceMode mode in new[] { ExperienceMode.CreativeMode, ExperienceMode.WorldDirectorMode, ExperienceMode.CinematicMode, ExperienceMode.ImmersiveExploration })
+            {
+                mgr.SetMode(mode);
+                yield return null;
+                Assert.AreEqual(persistentRain, hub.Core.RainIntensity, 0.05f, $"Mode transition {mode} must share persistent WorldEngineHub state.");
+            }
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
         }
     }
 }

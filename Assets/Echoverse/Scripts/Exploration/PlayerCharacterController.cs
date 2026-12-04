@@ -1,0 +1,381 @@
+using Echoverse.World;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Echoverse.Exploration
+{
+    public enum PlayerSurfaceType
+    {
+        Grass = 0,
+        DirtTrail = 1,
+        WoodBridge = 2,
+        Snow = 3,
+        ShallowWater = 4
+    }
+
+    /// <summary>
+    /// Grounded CharacterController-based outdoor explorer supporting 1P & 3P perspectives,
+    /// slope/traction modifiers from live soil/snow/water states, Animator state driving,
+    /// contextual surface footstep SFX, and real physics-driven automation hooks (no teleporting).
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class PlayerCharacterController : MonoBehaviour
+    {
+        [Header("Locomotion Speeds (m/s)")]
+        public float walkSpeed = 3.2f;
+        public float sprintSpeed = 6.2f;
+        public float creativeFastSpeed = 11.5f;
+        public float crouchSpeed = 1.9f;
+        public float jumpSpeed = 5.4f;
+        public float gravity = -19.5f;
+        public float rotationSpeed = 12f;
+
+        [Header("References")]
+        public Transform visualRoot;
+        public Transform firstPersonEyeAnchor;
+        public Transform thirdPersonLookTarget;
+        public Animator animator;
+        public AudioSource footstepAudioSource;
+
+        [Header("Contextual Footstep Clips")]
+        public AudioClip clipStepGrass;
+        public AudioClip clipStepDirt;
+        public AudioClip clipStepWood;
+        public AudioClip clipStepSnow;
+        public AudioClip clipStepWater;
+
+        private CharacterController _cc;
+        private Renderer[] _visualRenderers;
+        private float _verticalVelocity;
+        private bool _isCrouching;
+        private float _footstepAccum;
+        private float _yawDeg;
+
+        // Programmatic physical locomotion driver for automated QA & soak tests
+        private bool _autoMoveActive;
+        private Vector3 _autoMoveWorldDir;
+        private bool _autoMoveSprint;
+
+        public bool IsMounted { get; private set; }
+        public bool IsBoating { get; private set; }
+        public float CurrentHorizontalSpeed { get; private set; }
+        public PlayerSurfaceType CurrentSurface { get; private set; }
+        public float CurrentSpeedModifier { get; private set; } = 1f;
+        public bool IsGrounded => _cc != null && _cc.isGrounded;
+        public float YawDegrees
+        {
+            get => _yawDeg;
+            set => _yawDeg = value;
+        }
+
+        private static readonly int AnimSpeed = Animator.StringToHash("Speed");
+        private static readonly int AnimMounted = Animator.StringToHash("Mounted");
+        private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
+
+        private void Awake()
+        {
+            _cc = GetComponent<CharacterController>();
+            if (visualRoot == null && transform.childCount > 0)
+                visualRoot = transform.Find("RangerVisual") ?? transform.GetChild(0);
+            if (animator == null && visualRoot != null)
+                animator = visualRoot.GetComponentInChildren<Animator>(true);
+
+            _visualRenderers = visualRoot != null
+                ? visualRoot.GetComponentsInChildren<Renderer>(true)
+                : GetComponentsInChildren<Renderer>(true);
+
+            _yawDeg = transform.eulerAngles.y;
+
+            if (ExperienceModeManager.Instance != null)
+                ExperienceModeManager.Instance.OnPerspectiveChanged += OnPerspectiveChanged;
+        }
+
+        private void OnDestroy()
+        {
+            if (ExperienceModeManager.Instance != null)
+                ExperienceModeManager.Instance.OnPerspectiveChanged -= OnPerspectiveChanged;
+        }
+
+        private void Start()
+        {
+            RefreshPerspectiveVisibility();
+            SnapToGroundSafely();
+        }
+
+        public void SnapToGroundSafely()
+        {
+            Vector3 p = transform.position;
+            if (Physics.Raycast(new Vector3(p.x, p.y + 40f, p.z), Vector3.down, out RaycastHit hit, 120f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider != null && !hit.collider.transform.IsChildOf(transform))
+                    p.y = hit.point.y + 0.05f;
+            }
+            else
+            {
+                p.y = WorldTopology.SampleHeight(p.x, p.z) + 0.05f;
+            }
+
+            if (_cc != null)
+            {
+                _cc.enabled = false;
+                transform.position = p;
+                _cc.enabled = true;
+            }
+            else
+            {
+                transform.position = p;
+            }
+        }
+
+        public void SetMountedState(bool mounted)
+        {
+            IsMounted = mounted;
+            if (_cc != null) _cc.enabled = !mounted && !IsBoating;
+            if (animator != null) animator.SetBool(AnimMounted, mounted || IsBoating);
+            if (mounted) CurrentHorizontalSpeed = 0f;
+            RefreshPerspectiveVisibility();
+        }
+
+        public void SetBoatingState(bool boating)
+        {
+            IsBoating = boating;
+            if (_cc != null) _cc.enabled = !boating && !IsMounted;
+            if (animator != null) animator.SetBool(AnimMounted, boating || IsMounted);
+            if (boating) CurrentHorizontalSpeed = 0f;
+            RefreshPerspectiveVisibility();
+        }
+
+        public void SetAutoWorldMove(Vector3 worldDirectionXZ, bool sprint)
+        {
+            _autoMoveActive = true;
+            worldDirectionXZ.y = 0f;
+            _autoMoveWorldDir = worldDirectionXZ.sqrMagnitude > 0.0001f ? worldDirectionXZ.normalized : Vector3.zero;
+            _autoMoveSprint = sprint;
+        }
+
+        public void ClearAutoMove()
+        {
+            _autoMoveActive = false;
+            _autoMoveWorldDir = Vector3.zero;
+            _autoMoveSprint = false;
+        }
+
+        private void OnPerspectiveChanged(ExplorationViewPerspective _)
+        {
+            RefreshPerspectiveVisibility();
+        }
+
+        public void RefreshPerspectiveVisibility()
+        {
+            if (_visualRenderers == null) return;
+            var mgr = ExperienceModeManager.Instance;
+            bool hideLocalMesh = mgr != null &&
+                                 mgr.Perspective == ExplorationViewPerspective.FirstPerson &&
+                                 !IsMounted && !IsBoating &&
+                                 mgr.CurrentMode != ExperienceMode.WorldDirectorMode;
+
+            for (int i = 0; i < _visualRenderers.Length; i++)
+            {
+                if (_visualRenderers[i] != null)
+                    _visualRenderers[i].enabled = !hideLocalMesh;
+            }
+        }
+
+        private void Update()
+        {
+            if (IsMounted || IsBoating || _cc == null || !_cc.enabled)
+                return;
+
+            var mgr = ExperienceModeManager.Instance;
+            if (mgr != null && mgr.CurrentMode == ExperienceMode.WorldDirectorMode && !_autoMoveActive)
+            {
+                UpdateAnimator(0f, true);
+                return;
+            }
+
+            float dt = Mathf.Min(0.05f, Time.deltaTime);
+            bool uiBlocked = mgr != null && mgr.IsUiBlockingGameplayInput;
+
+            Vector3 desiredMoveDir = Vector3.zero;
+            bool sprint = false;
+            bool wantJump = false;
+
+            if (_autoMoveActive)
+            {
+                desiredMoveDir = _autoMoveWorldDir;
+                sprint = _autoMoveSprint;
+            }
+            else if (!uiBlocked)
+            {
+                var kb = Keyboard.current;
+                if (kb != null)
+                {
+                    float h = 0f;
+                    float v = 0f;
+                    if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) h += 1f;
+                    if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) h -= 1f;
+                    if (kb.wKey.isPressed || kb.upArrowKey.isPressed) v += 1f;
+                    if (kb.sKey.isPressed || kb.downArrowKey.isPressed) v -= 1f;
+
+                    if (kb.cKey.wasPressedThisFrame)
+                        _isCrouching = !_isCrouching;
+
+                    sprint = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                    wantJump = kb.spaceKey.wasPressedThisFrame;
+
+                    if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
+                    {
+                        Quaternion camRot = Quaternion.Euler(0f, _yawDeg, 0f);
+                        Vector3 fwd = camRot * Vector3.forward;
+                        Vector3 right = camRot * Vector3.right;
+                        desiredMoveDir = (fwd * v + right * h).normalized;
+                    }
+                }
+            }
+
+            EvaluateSurfaceAndModifiers(out float speedMod);
+            CurrentSpeedModifier = speedMod;
+
+            bool creative = mgr != null && mgr.AllowsFreeCameraOrCreativeBypass;
+            float baseSpeed = _isCrouching ? crouchSpeed : (sprint ? (creative ? creativeFastSpeed : sprintSpeed) : walkSpeed);
+            float targetSpeed = desiredMoveDir.sqrMagnitude > 0.01f ? baseSpeed * speedMod : 0f;
+
+            // Gentle deep-water block outside Creative Mode so player stays grounded near shores/docks
+            Vector3 nextStepCheck = transform.position + desiredMoveDir * (targetSpeed * dt + 0.55f);
+            if (!creative && WorldTopology.IsInRiverOrLakeWater(nextStepCheck.x, nextStepCheck.z, out float waterSurfY))
+            {
+                float bedY = WorldTopology.SampleHeight(nextStepCheck.x, nextStepCheck.z);
+                bool onBridgeOrDock = Physics.Raycast(new Vector3(nextStepCheck.x, waterSurfY + 3f, nextStepCheck.z),
+                    Vector3.down, out RaycastHit surfHit, 3.6f, ~0, QueryTriggerInteraction.Ignore) &&
+                    surfHit.point.y >= waterSurfY - 0.1f;
+
+                if (!onBridgeOrDock && waterSurfY - bedY > 1.05f)
+                {
+                    targetSpeed = 0f;
+                    desiredMoveDir = Vector3.zero;
+                }
+            }
+
+            if (_cc.isGrounded)
+            {
+                if (_verticalVelocity < 0f) _verticalVelocity = -2.2f;
+                if (wantJump && !_isCrouching) _verticalVelocity = jumpSpeed;
+            }
+            else
+            {
+                _verticalVelocity += gravity * dt;
+            }
+
+            // Smooth facing rotation toward movement (3P) or camera yaw (1P)
+            if (mgr != null && mgr.Perspective == ExplorationViewPerspective.FirstPerson)
+            {
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _yawDeg, 0f), dt * rotationSpeed * 1.4f);
+            }
+            else if (desiredMoveDir.sqrMagnitude > 0.01f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(desiredMoveDir, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dt * rotationSpeed);
+            }
+
+            Vector3 velocity = desiredMoveDir * targetSpeed;
+            velocity.y = _verticalVelocity;
+            _cc.Move(velocity * dt);
+
+            // Clamp within expanded 900m terrain perimeter
+            Vector3 clamped = transform.position;
+            float lim = WorldTopology.HalfSize - 12f;
+            clamped.x = Mathf.Clamp(clamped.x, -lim, lim);
+            clamped.z = Mathf.Clamp(clamped.z, -lim, lim);
+            if (clamped.x != transform.position.x || clamped.z != transform.position.z)
+            {
+                _cc.enabled = false;
+                transform.position = clamped;
+                _cc.enabled = true;
+            }
+
+            CurrentHorizontalSpeed = targetSpeed;
+            UpdateAnimator(targetSpeed / Mathf.Max(1f, sprintSpeed), _cc.isGrounded);
+            StepFootstepAudio(targetSpeed, dt);
+        }
+
+        private void EvaluateSurfaceAndModifiers(out float speedMod)
+        {
+            speedMod = 1f;
+            var mgr = ExperienceModeManager.Instance;
+            bool creative = mgr != null && mgr.AllowsFreeCameraOrCreativeBypass;
+
+            Vector3 p = transform.position;
+            float roadDist = WorldTopology.GetRoadDistance(p.x, p.z);
+            bool inWater = WorldTopology.IsInRiverOrLakeWater(p.x, p.z, out float waterY);
+            float groundY = WorldTopology.SampleHeight(p.x, p.z);
+
+            var hub = WorldEngineHub.Instance;
+            var core = hub != null ? hub.Core : null;
+
+            if (p.y > groundY + 0.35f)
+            {
+                CurrentSurface = PlayerSurfaceType.WoodBridge;
+                return;
+            }
+
+            if (inWater && waterY - groundY > 0.08f)
+            {
+                CurrentSurface = PlayerSurfaceType.ShallowWater;
+                if (!creative) speedMod *= 0.62f;
+                return;
+            }
+
+            if (core != null && (core.SnowAccumulation > 0.22f || (p.y > 48f && core.AmbientTempC < 2f)))
+            {
+                CurrentSurface = PlayerSurfaceType.Snow;
+                if (!creative) speedMod *= 0.78f;
+                return;
+            }
+
+            if (roadDist < 4.0f)
+            {
+                CurrentSurface = PlayerSurfaceType.DirtTrail;
+                if (core != null && core.SurfaceMud > 0.45f && !creative) speedMod *= 0.90f;
+                return;
+            }
+
+            CurrentSurface = PlayerSurfaceType.Grass;
+            if (core != null && core.SurfaceMud > 0.30f && !creative) speedMod *= 0.84f;
+        }
+
+        private void UpdateAnimator(float normalizedSpeed, bool grounded)
+        {
+            if (animator == null || !animator.isActiveAndEnabled) return;
+            animator.SetFloat(AnimSpeed, Mathf.Clamp01(normalizedSpeed));
+            animator.SetBool(AnimGrounded, grounded);
+        }
+
+        private void StepFootstepAudio(float speed, float dt)
+        {
+            if (footstepAudioSource == null || !_cc.isGrounded || speed < 0.35f)
+            {
+                _footstepAccum = 0f;
+                return;
+            }
+
+            _footstepAccum += speed * dt;
+            if (_footstepAccum < 1.55f) return;
+            _footstepAccum = 0f;
+
+            AudioClip clip = CurrentSurface switch
+            {
+                PlayerSurfaceType.DirtTrail => clipStepDirt,
+                PlayerSurfaceType.WoodBridge => clipStepWood,
+                PlayerSurfaceType.Snow => clipStepSnow,
+                PlayerSurfaceType.ShallowWater => clipStepWater,
+                _ => clipStepGrass
+            };
+
+            if (clip != null)
+            {
+                footstepAudioSource.pitch = Random.Range(0.92f, 1.08f);
+                footstepAudioSource.PlayOneShot(clip, Mathf.Clamp01(speed / sprintSpeed) * 0.65f + 0.15f);
+            }
+        }
+    }
+}

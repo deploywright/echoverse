@@ -13,7 +13,7 @@
 
       <ui:VisualElement class="top-center">
         <ui:Button name="btn-mode-sandbox" text="Sandbox" class="nav-pill nav-pill-active" />
-        <ui:Button name="btn-mode-scenarios" text="Scenarios (11)" class="nav-pill" />
+        <ui:Button name="btn-mode-scenarios" text="Scenarios (21)" class="nav-pill" />
         <ui:Button name="btn-mode-developer" text="Dev" class="nav-pill" />
         <ui:Button name="btn-presentation" text="Present (H)" class="nav-pill" />
       </ui:VisualElement>
@@ -209,7 +209,7 @@
             <ui:Label text="12 VALLEY REGIONS (A - L)" class="section-header" />
             <ui:VisualElement name="region-btn-container" class="btn-grid" />
 
-            <ui:Label text="11 VERIFIED SCENARIOS" class="section-header" />
+            <ui:Label text="21 VERIFIED SCENARIOS (1-11 &amp; A-J)" class="section-header" />
             <ui:VisualElement name="scenario-btn-container" class="col-list" />
           </ui:VisualElement>
 
@@ -259,6 +259,39 @@
         <ui:Button name="btn-pres-captions" text="Toggle Captions" class="exit-pres-pill" />
         <ui:Button name="btn-pres-hide-all" text="Hide All UI" class="exit-pres-pill" />
         <ui:Button name="btn-exit-presentation" text="Exit Presentation (H)" class="exit-pres-pill" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- EXPLORATION-FIRST MINIMAL HUD OVERLAY -->
+    <ui:VisualElement name="explore-hud-layer" class="explore-hud-layer passthrough-layer">
+      <ui:VisualElement name="explore-top-row" class="explore-top-row passthrough-layer">
+        <ui:VisualElement class="explore-pill panel-glass">
+          <ui:Label name="lbl-explore-mode" text="EXPLORE" class="explore-mode-badge" />
+          <ui:Label name="lbl-explore-status" text="Region J • 10:30 • Spring • 14.5 C • Clear • On Foot • 60 FPS" class="explore-status-lbl" />
+        </ui:VisualElement>
+        <ui:VisualElement class="explore-quick-btns">
+          <ui:Button name="btn-explore-controls" text="Controls [Tab]" class="mini-ghost-btn" />
+          <ui:Button name="btn-explore-mode" text="Mode [F4]" class="mini-ghost-btn" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+
+      <ui:VisualElement class="explore-bottom-row passthrough-layer">
+        <ui:Label name="lbl-explore-hints" text="WASD Move • Shift Sprint/Gait • V 1P/3P • E Interact • H Whistle • Tab Controls • F3 Scenarios • F4 Mode • Esc Settings" class="explore-hint-bar" />
+        <ui:VisualElement name="explore-prompt-box" class="explore-prompt-pill panel-glass hidden">
+          <ui:Label name="lbl-explore-prompt" text="Press [E] to Mount Horse" class="explore-prompt-lbl" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- SETTINGS MODAL (ESC) -->
+    <ui:VisualElement name="settings-modal" class="settings-modal panel-glass hidden">
+      <ui:Label text="ECHOVERSE — SETTINGS" class="section-header" />
+      <ui:Button name="btn-settings-quality" text="Graphics Quality: High" class="grid-btn" />
+      <ui:Slider name="sld-settings-fov" label="Camera FOV" low-value="45" high-value="85" value="55" />
+      <ui:Slider name="sld-settings-volume" label="Audio Volume" low-value="0" high-value="1" value="0.85" />
+      <ui:VisualElement class="btn-grid">
+        <ui:Button name="btn-settings-reset" text="Reset Valley" class="danger-btn" />
+        <ui:Button name="btn-settings-close" text="Resume [Esc]" class="action-btn" />
       </ui:VisualElement>
     </ui:VisualElement>
 

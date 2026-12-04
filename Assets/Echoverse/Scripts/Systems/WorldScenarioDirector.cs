@@ -16,7 +16,17 @@ namespace Echoverse.Systems
         S08_MusicDirector = 7,
         S09_NightCelebration = 8,
         S10_PersistentWorld = 9,
-        S11_FreeSandbox = 10
+        S11_FreeSandbox = 10,
+        S12_A_ValleyExploration = 11,
+        S13_B_MountainSwitchbackRide = 12,
+        S14_C_HighlandLakeBoating = 13,
+        S15_D_StormRideAndShelter = 14,
+        S16_E_WinterFreezeBoatLock = 15,
+        S17_F_LowRoadFloodBypass = 16,
+        S18_G_WaterGateAndRiverBoat = 17,
+        S19_H_NightLanternTrailRide = 18,
+        S20_I_WildlifeSafari = 19,
+        S21_J_PersistentAdventure = 20
     }
 
     [Serializable]
@@ -46,7 +56,17 @@ namespace Echoverse.Systems
             new WorldScenarioMetadata { Id = WorldScenarioId.S08_MusicDirector, Code = "S08", Title = "08. Music Director", Description = "Contrasting CC0 tracks, real 256-bin FFT spectrum & beat response, and artistic profile switches." },
             new WorldScenarioMetadata { Id = WorldScenarioId.S09_NightCelebration, Code = "S09", Title = "09. Night Celebration", Description = "Sunset -> midnight village lanterns, festival lights, sky lanterns, fireworks, and aurora." },
             new WorldScenarioMetadata { Id = WorldScenarioId.S10_PersistentWorld, Code = "S10", Title = "10. Persistent World", Description = "Creates wet soil, fallen tree, rockfall debris, burned ground & flood -> changes weather/time and verifies persistence." },
-            new WorldScenarioMetadata { Id = WorldScenarioId.S11_FreeSandbox, Code = "S11", Title = "11. Free Sandbox", Description = "Composable sandbox combining wind + snow + twilight music + celebration lighting independently." }
+            new WorldScenarioMetadata { Id = WorldScenarioId.S11_FreeSandbox, Code = "S11", Title = "11. Free Sandbox", Description = "Composable sandbox combining wind + snow + twilight music + celebration lighting independently." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S12_A_ValleyExploration, Code = "A", Title = "A. On-Foot Valley Exploration", Description = "Starts grounded in 3P exploration at Settlement Trailhead overlooking Settlement & Highland peaks." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S13_B_MountainSwitchbackRide, Code = "B", Title = "B. Horseback Mountain Lake Trail", Description = "Mounts Ranger onto the saddled Bay Horse ready to ride the <= 12.5 deg Switchback Trail to Highland Lake." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S14_C_HighlandLakeBoating, Code = "C", Title = "C. Highland Lake Rowboat Voyage", Description = "Places explorer at East Shore Dock ready to board Boat_PlayableLake safely inside the glacier tarn." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S15_D_StormRideAndShelter, Code = "D", Title = "D. Thunderstorm Startle & Shelter", Description = "Mounts horse during Thunderstorm lightning startle vs sheltered valley gazebo hearth." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S16_E_WinterFreezeBoatLock, Code = "E", Title = "E. Winter Freeze & Ice-Locked Boat", Description = "Freezes Highland Lake surface (Snowfall + Winter -9C), visibly locking Boat_PlayableLake in ice." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S17_F_LowRoadFloodBypass, Code = "F", Title = "F. Low Road Flood & South Bypass", Description = "Floods Low Road basin while riding cleanly across the dry South Timber Bridge Bypass." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S18_G_WaterGateAndRiverBoat, Code = "G", Title = "G. Sluice Gate Surge & River Boat", Description = "Opens Highland Water Gate and boards Lower River Boat to ride downstream water surge." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S19_H_NightLanternTrailRide, Code = "H", Title = "H. Night Lantern Trail & Aurora", Description = "Midnight starlight ride through lantern-lit Settlement & Celebration Plaza beneath Aurora borealis." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S20_I_WildlifeSafari, Code = "I", Title = "I. Living Forest Fox & Stork Safari", Description = "Golden hour wildlife observation along the Pine forest edge with Khronos Fox, Deer & Storks." },
+            new WorldScenarioMetadata { Id = WorldScenarioId.S21_J_PersistentAdventure, Code = "J", Title = "J. Multi-Mode Persistent Adventure", Description = "Switches Exploration -> World Director -> Creative -> Exploration retaining live weather, rain & boat state." }
         };
 
         public WorldScenarioId? ActiveScenario { get; private set; }
@@ -203,6 +223,78 @@ namespace Echoverse.Systems
                     hub.ExecuteAction(new WorldActionRequest { CapabilityId = "events.trigger", Option = "Rainbow", Flag = true });
                     hub.ExecuteAction(new WorldActionRequest { CapabilityId = "music.set_track", TargetId = "Epic_Action_Strike", Option = "Epic" });
                     hub.ExecuteAction(new WorldActionRequest { CapabilityId = "camera.focus_region", Option = "L_CelebrationArea" });
+                    break;
+
+                case WorldScenarioId.S12_A_ValleyExploration:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Spring" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "time.set_hour", Value = 10.5f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.toggle_view", Option = "ThirdPerson" });
+                    break;
+
+                case WorldScenarioId.S13_B_MountainSwitchbackRide:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Spring" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.mount" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.set_gait", Option = "Canter" });
+                    break;
+
+                case WorldScenarioId.S14_C_HighlandLakeBoating:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "boat.board", TargetId = "Boat_PlayableLake" });
+                    break;
+
+                case WorldScenarioId.S15_D_StormRideAndShelter:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.mount" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Thunderstorm" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "fire.set_state", TargetId = "camp_sheltered", Flag = true });
+                    break;
+
+                case WorldScenarioId.S16_E_WinterFreezeBoatLock:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Winter" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "temperature.set_offset", Value = -9f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Snowfall" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "clock.set_speed", Value = 8f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "boat.board", TargetId = "Boat_PlayableLake" });
+                    break;
+
+                case WorldScenarioId.S17_F_LowRoadFloodBypass:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_drainage_obstructed", Flag = true, Option = "Debris blockage" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "HeavyRain" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "clock.set_speed", Value = 6f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.mount" });
+                    break;
+
+                case WorldScenarioId.S18_G_WaterGateAndRiverBoat:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_water_gate", Value = 1.0f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "boat.board", TargetId = "Boat_PlayableRiver" });
+                    break;
+
+                case WorldScenarioId.S19_H_NightLanternTrailRide:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "time.set_preset", Option = "Midnight" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "events.trigger", Option = "CelebrationLighting", Flag = true });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "events.trigger", Option = "AuroraSky", Flag = true });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "horse.mount" });
+                    break;
+
+                case WorldScenarioId.S20_I_WildlifeSafari:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "time.set_hour", Value = 17.5f });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "ImmersiveExploration" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.move_to_landmark", TargetId = "Campsite" });
+                    break;
+
+                case WorldScenarioId.S21_J_PersistentAdventure:
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Autumn" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "LightRain" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "player.set_mode", Option = "WorldDirectorMode" });
                     break;
             }
         }
