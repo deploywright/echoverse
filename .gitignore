@@ -112,3 +112,12 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# DevelopmentFootage binary media (keep .md and .csv indexes tracked in Git)
+/DevelopmentFootage/**/*.mp4
+/DevelopmentFootage/**/*.png
+/DevelopmentFootage/**/*.jpg
+/DevelopmentFootage/**/*.jpeg
+/DevelopmentFootage/**/*.zip
+/DevelopmentFootage/**/*.wav
+/Temp/DevFootageBuffer/

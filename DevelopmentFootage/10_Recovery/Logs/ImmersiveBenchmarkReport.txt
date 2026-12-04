@@ -1,0 +1,14 @@
+=== ECHOVERSE IMMERSIVE REALISTIC WORLD 60s BENCHMARK (HIGH PRESET) ===
+CPU: 13th Gen Intel(R) Core(TM) i9-13900H (20 cores)
+GPU: NVIDIA GeForce RTX 4070 Laptop GPU (7948 MB VRAM)
+RAM: 32492 MB | Viewport: 2560x1440 | Unity: 6000.3.29f1
+
+1. Exploration 3P (Settlement): samples=744, avgFPS=87.4, 1pctLowFPS=72.8, minFPS=31.7, avgMs=11.45, avgBatches=4437, avgTris=30340927
+2. Mounted Horse (Switchback Trail): samples=303, avgFPS=35.7, 1pctLowFPS=31.1, minFPS=30.6, avgMs=28.03, avgBatches=9281, avgTris=97900807
+3. Dense Real Poly Haven Forest: samples=927, avgFPS=109.0, 1pctLowFPS=72.0, minFPS=35.1, avgMs=9.18, avgBatches=1324, avgTris=18091349
+4. Highland Lake Boating: samples=929, avgFPS=109.3, 1pctLowFPS=89.1, minFPS=84.2, avgMs=9.15, avgBatches=1426, avgTris=20175061
+5. Thunderstorm & Wet Mud: samples=623, avgFPS=73.4, 1pctLowFPS=55.4, minFPS=26.1, avgMs=13.62, avgBatches=3523, avgTris=43310756
+6. Waterfall Cascade Release: samples=348, avgFPS=40.9, 1pctLowFPS=38.0, minFPS=37.9, avgMs=24.45, avgBatches=6474, avgTris=84928723
+7. Night Celebration & Aurora: samples=1567, avgFPS=173.9, 1pctLowFPS=117.4, minFPS=38.9, avgMs=5.75, avgBatches=234, avgTris=5168952
+
+AGGREGATE 60s BENCHMARK: samples=5441, avgFPS=90.6, 1pctLowFPS=35.3, minFPS=26.1, avgMs=11.03, peakAllocMB=1430

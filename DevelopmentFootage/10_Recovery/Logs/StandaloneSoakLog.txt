@@ -1,0 +1,6 @@
+=== ECHOVERSE STANDALONE SOAK START (2026-12-04T14:46:29.1273393Z) duration=600s ===
+[Cycle 1 t=0.0s] Beginning continuous gameplay circuit...
+[Telemetry t=341.3s] avgFPS=279.1 minFPS=5.0 mem=435.6MB err=0
+[Cycle 2 t=341.3s] Beginning continuous gameplay circuit...
+[Telemetry t=604.4s] avgFPS=281.8 minFPS=5.0 mem=437.7MB err=0
+=== STANDALONE SOAK COMPLETE duration=604.4s frames=154021 avgFPS=281.8 minFPS=5.0 exceptions=0 ===
