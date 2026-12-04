@@ -58,11 +58,13 @@ namespace Echoverse.Systems
             if (fireworksParticles != null)
             {
                 var em = fireworksParticles.emission;
-                em.rateOverTime = core.FireworksActive ? 3.5f : 0f;
+                em.rateOverTime = core.FireworksActive ? 9.5f : 0f;
                 if (core.FireworksActive && Time.time >= _nextFireworkBurst)
                 {
-                    _nextFireworkBurst = Time.time + Random.Range(1.4f, 2.8f);
-                    if (fireworkAudioSource != null) fireworkAudioSource.PlayOneShot(fireworkAudioSource.clip, 0.65f);
+                    _nextFireworkBurst = Time.time + Random.Range(1.2f, 2.2f);
+                    fireworksParticles.Emit(36);
+                    if (fireworkAudioSource != null && fireworkAudioSource.clip != null)
+                        fireworkAudioSource.PlayOneShot(fireworkAudioSource.clip, 0.65f);
                     if (fireworksFlashLight != null)
                     {
                         fireworksFlashLight.enabled = true;

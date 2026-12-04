@@ -301,6 +301,7 @@ namespace Echoverse.Systems
         {
             var hub = WorldEngineHub.Instance;
             if (hub == null || hub.Core == null) return;
+            if (!hub.Core.AutoEventFramingEnabled) return;
             if (hub.Core.CameraMode == CameraModeType.FreeFly || hub.Core.CameraMode == CameraModeType.GroundExploration) return;
 
             if (_eventCooldowns.TryGetValue(eventTitle, out float nextAllowed) && Time.time < nextAllowed)

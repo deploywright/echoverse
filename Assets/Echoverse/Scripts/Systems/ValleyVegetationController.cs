@@ -42,6 +42,7 @@ namespace Echoverse.Systems
         public List<ManagedTreeEntry> trees = new List<ManagedTreeEntry>();
         public List<BreakableBranchEntry> breakableBranches = new List<BreakableBranchEntry>();
         public ParticleSystem fallingLeavesParticles;
+        public AudioSource treeImpactAudioSource;
 
         private MaterialPropertyBlock _mpb;
         private SeasonType _lastSeason = (SeasonType)(-1);
@@ -127,9 +128,15 @@ namespace Echoverse.Systems
                 {
                     if (tr.FallProgress < 1f)
                     {
-                        tr.FallProgress = Mathf.Min(1f, tr.FallProgress + Time.deltaTime * 1.15f);
+                        float prev = tr.FallProgress;
+                        tr.FallProgress = Mathf.Min(1f, tr.FallProgress + Time.deltaTime * 0.95f);
                         float ease = tr.FallProgress * tr.FallProgress;
                         tr.TopplePivot.localRotation = Quaternion.AngleAxis(ease * 84f, tr.FallDirection.normalized);
+                        if (prev < 0.95f && tr.FallProgress >= 0.95f && treeImpactAudioSource != null && treeImpactAudioSource.clip != null)
+                        {
+                            treeImpactAudioSource.transform.position = tr.Root.position;
+                            treeImpactAudioSource.PlayOneShot(treeImpactAudioSource.clip, 0.85f);
+                        }
                     }
                     continue;
                 }
@@ -172,19 +179,9 @@ namespace Echoverse.Systems
 
         private void ApplySeasonalAppearance(SeasonType season, bool showSnow)
         {
-            Color springDecid = new Color(1.06f, 1.15f, 0.92f);
-            Color summerDecid = new Color(0.95f, 1.05f, 0.88f);
-            Color autumnDecid = new Color(2.15f, 1.10f, 0.42f);
-            Color winterDecid = new Color(0.88f, 0.92f, 0.98f);
-
-            Color seasonMult = season switch
-            {
-                SeasonType.Spring => springDecid,
-                SeasonType.Summer => summerDecid,
-                SeasonType.Autumn => autumnDecid,
-                SeasonType.Winter => winterDecid,
-                _ => Color.white
-            };
+            Color springDecid = new Color(1.02f, 1.12f, 0.92f);
+            Color summerDecid = new Color(0.92f, 1.04f, 0.86f);
+            Color winterFrost = new Color(0.82f, 0.88f, 0.96f);
 
             for (int i = 0; i < trees.Count; i++)
             {
@@ -196,8 +193,25 @@ namespace Echoverse.Systems
                 }
 
                 if (tr.FoliageRenderers == null) continue;
-                Color mult = tr.IsDeciduous ? seasonMult : Color.white;
-                if (showSnow) mult = Color.Lerp(mult, new Color(1.35f, 1.42f, 1.50f), 0.35f);
+                Color mult = Color.white;
+                if (tr.IsDeciduous)
+                {
+                    if (season == SeasonType.Spring) mult = springDecid;
+                    else if (season == SeasonType.Summer) mult = summerDecid;
+                    else if (season == SeasonType.Autumn)
+                    {
+                        int h = i % 3;
+                        mult = h == 0 ? new Color(1.95f, 1.25f, 0.36f)
+                             : h == 1 ? new Color(1.78f, 0.82f, 0.28f)
+                                      : new Color(1.48f, 0.52f, 0.24f);
+                    }
+                    else if (season == SeasonType.Winter) mult = winterFrost;
+                }
+                else if (season == SeasonType.Autumn)
+                {
+                    mult = new Color(0.90f, 0.96f, 0.84f);
+                }
+                if (showSnow) mult = Color.Lerp(mult, new Color(1.38f, 1.44f, 1.54f), 0.58f);
 
                 for (int r = 0; r < tr.FoliageRenderers.Length; r++)
                 {
@@ -210,9 +224,8 @@ namespace Echoverse.Systems
                     {
                         var mat = mats[m];
                         if (mat == null) continue;
-                        // Only tint foliage/canopy material slots; keep bark/trunk (Wood, Black, White) natural!
                         string mn = mat.name.ToLowerInvariant();
-                        bool isFoliage = mn.Contains("green") || mn.Contains("orange") || mn.Contains("leaf");
+                        bool isFoliage = mn.Contains("green") || mn.Contains("orange") || mn.Contains("leaf") || mn.Contains("treeleaf");
                         if (!isFoliage) continue;
 
                         Color c = origCols[m] * mult;

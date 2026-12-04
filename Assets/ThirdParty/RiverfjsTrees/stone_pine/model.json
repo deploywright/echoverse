@@ -1,0 +1,57 @@
+{
+  "id": "stone_pine",
+  "name": "意大利石松",
+  "name_en": "Stone pine",
+  "latin": "Pinus pinea",
+  "real_height": 18,
+  "target_height": 10.404761904761905,
+  "leaf_size": 0.38,
+  "density": 22,
+  "leaf_color": [
+    0.34,
+    0.52,
+    0.3
+  ],
+  "wood_color": [
+    0.51,
+    0.34,
+    0.24
+  ],
+  "dry_color": null,
+  "generated_triangles": 9988,
+  "stem_count": 44,
+  "spawn_triangles": 561,
+  "spawn_removed": 279,
+  "source_bounds": [
+    [
+      -5.284177780151367,
+      -3.904510974884033,
+      0.0
+    ],
+    [
+      4.135929584503174,
+      3.6969194412231445,
+      9.082898139953613
+    ]
+  ],
+  "trunk_triangles": 2800,
+  "trunk_simple_triangles": 842,
+  "trunk_bounds": [
+    [
+      -5.285371780395508,
+      -3.9038827419281006,
+      -9.612445865059271e-05
+    ],
+    [
+      4.136441707611084,
+      3.6975975036621094,
+      9.080968856811523
+    ]
+  ],
+  "tools": {
+    "blender": "5.2.2 LTS",
+    "modular_tree": "5.5.2"
+  },
+  "cards": [],
+  "dry_cards": []
+}

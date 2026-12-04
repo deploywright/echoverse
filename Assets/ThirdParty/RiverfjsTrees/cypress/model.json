@@ -1,0 +1,57 @@
+{
+  "id": "cypress",
+  "name": "地中海柏",
+  "name_en": "Mediterranean cypress",
+  "latin": "Cupressus sempervirens",
+  "real_height": 18,
+  "target_height": 10.404761904761905,
+  "leaf_size": 0.28,
+  "density": 60,
+  "leaf_color": [
+    0.28,
+    0.45,
+    0.29
+  ],
+  "wood_color": [
+    0.38,
+    0.3,
+    0.23
+  ],
+  "dry_color": null,
+  "generated_triangles": 5736,
+  "stem_count": 36,
+  "spawn_triangles": 1138,
+  "spawn_removed": 7102,
+  "source_bounds": [
+    [
+      -0.38592594861984253,
+      -0.3817819654941559,
+      0.0
+    ],
+    [
+      0.3241231441497803,
+      0.2930157482624054,
+      9.485176086425781
+    ]
+  ],
+  "trunk_triangles": 2800,
+  "trunk_simple_triangles": 700,
+  "trunk_bounds": [
+    [
+      -0.38544952869415283,
+      -0.38234707713127136,
+      -6.33339659543708e-05
+    ],
+    [
+      0.32447925209999084,
+      0.2934100031852722,
+      9.485148429870605
+    ]
+  ],
+  "tools": {
+    "blender": "5.2.2 LTS",
+    "modular_tree": "5.5.2"
+  },
+  "cards": [],
+  "dry_cards": []
+}

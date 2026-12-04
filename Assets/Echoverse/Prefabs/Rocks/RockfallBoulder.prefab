@@ -40,7 +40,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7417549528653008508}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 14d9a367c79cda543a6bf5630253ec60, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -52,7 +52,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.85
+  m_Radius: 0.9
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &7493600565039655764
 PrefabInstance:
@@ -64,15 +64,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: bb9524d9c8cfd214f9b79cdb116c5b5e, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.35
+      value: 1.45
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: bb9524d9c8cfd214f9b79cdb116c5b5e, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.35
+      value: 1.45
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: bb9524d9c8cfd214f9b79cdb116c5b5e, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.35
+      value: 1.45
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: bb9524d9c8cfd214f9b79cdb116c5b5e, type: 3}
       propertyPath: m_LocalPosition.x

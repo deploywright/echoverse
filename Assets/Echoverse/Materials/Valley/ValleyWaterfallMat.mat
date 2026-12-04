@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _IceNorm:
+        m_Texture: {fileID: 2800000, guid: 3a453ba33245de94aa894419d724e369, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _IceTex:
         m_Texture: {fileID: 2800000, guid: 91246dcb1e4cf4c40b08e9937a147f81, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -33,11 +37,12 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _FlowScale: 0.15
+    - _FlowScale: 0.16
     - _IsWaterfall: 1
+    - _ShoreFeather: 0.52
     m_Colors:
-    - _DeepColor: {r: 0.24, g: 0.56, b: 0.68, a: 0.88}
-    - _FoamColor: {r: 0.9, g: 0.96, b: 1, a: 0.9}
-    - _ShallowColor: {r: 0.55, g: 0.78, b: 0.88, a: 0.84}
+    - _DeepColor: {r: 0.32, g: 0.62, b: 0.74, a: 0.92}
+    - _FoamColor: {r: 0.92, g: 0.96, b: 1, a: 0.92}
+    - _ShallowColor: {r: 0.72, g: 0.88, b: 0.96, a: 0.88}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

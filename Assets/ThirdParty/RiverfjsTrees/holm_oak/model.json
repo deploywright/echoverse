@@ -1,0 +1,57 @@
+{
+  "id": "holm_oak",
+  "name": "冬青栎",
+  "name_en": "Holm oak",
+  "latin": "Quercus ilex",
+  "real_height": 16,
+  "target_height": 9.785714285714285,
+  "leaf_size": 0.65,
+  "density": 22,
+  "leaf_color": [
+    0.38,
+    0.55,
+    0.31
+  ],
+  "wood_color": [
+    0.4,
+    0.33,
+    0.25
+  ],
+  "dry_color": null,
+  "generated_triangles": 7600,
+  "stem_count": 21,
+  "spawn_triangles": 3788,
+  "spawn_removed": 532,
+  "source_bounds": [
+    [
+      -1.8480693101882935,
+      -3.254199981689453,
+      0.0
+    ],
+    [
+      4.1394500732421875,
+      3.3613901138305664,
+      8.218362808227539
+    ]
+  ],
+  "trunk_triangles": 2799,
+  "trunk_simple_triangles": 699,
+  "trunk_bounds": [
+    [
+      -1.8487111330032349,
+      -3.254244565963745,
+      -0.000829513359349221
+    ],
+    [
+      4.130289077758789,
+      3.3615589141845703,
+      8.219015121459961
+    ]
+  ],
+  "tools": {
+    "blender": "5.2.2 LTS",
+    "modular_tree": "5.5.2"
+  },
+  "cards": [],
+  "dry_cards": []
+}

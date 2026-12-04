@@ -245,7 +245,11 @@ namespace Echoverse.Systems
                     Vector3 nextPos = a.Transform.position + step;
                     nextPos.y = WorldTopology.SampleHeight(nextPos.x, nextPos.z);
                     a.Transform.position = nextPos;
-                    a.Transform.rotation = Quaternion.Slerp(a.Transform.rotation, Quaternion.LookRotation(delta.normalized), Time.deltaTime * 6f);
+                    Vector3 slopeN = SampleGroundNormal(nextPos.x, nextPos.z);
+                    Vector3 fwdFlat = delta.normalized;
+                    Vector3 upRef = Vector3.Slerp(Vector3.up, slopeN, 0.55f);
+                    Quaternion targetRot = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwdFlat, upRef).normalized, upRef);
+                    a.Transform.rotation = Quaternion.Slerp(a.Transform.rotation, targetRot, Time.deltaTime * 4.2f);
                 }
             }
             else
@@ -292,6 +296,15 @@ namespace Echoverse.Systems
                     a.TargetPos = a.HomePosition;
                 }
             }
+        }
+
+        private static Vector3 SampleGroundNormal(float x, float z)
+        {
+            float hL = WorldTopology.SampleHeight(x - 0.8f, z);
+            float hR = WorldTopology.SampleHeight(x + 0.8f, z);
+            float hD = WorldTopology.SampleHeight(x, z - 0.8f);
+            float hU = WorldTopology.SampleHeight(x, z + 0.8f);
+            return new Vector3(hL - hR, 1.6f, hD - hU).normalized;
         }
 
         private static void UpdateFireflies(ParticleSystem ps, bool active)

@@ -1,0 +1,207 @@
+Shader "Echoverse/RealisticSurfacePBR"
+{
+    Properties
+    {
+        _BaseMap         ("Albedo (RGB)", 2D) = "white" {}
+        _BaseColor       ("Base Tint", Color) = (1, 1, 1, 1)
+        _BumpMap         ("NormalGL", 2D) = "bump" {}
+        _BumpScale       ("Normal Strength", Range(0.0, 2.0)) = 1.0
+        _RoughnessMap    ("Roughness", 2D) = "gray" {}
+        _OcclusionMap    ("Ambient Occlusion", 2D) = "white" {}
+        _Metallic        ("Metallic", Range(0.0, 1.0)) = 0.0
+        _Smoothness      ("Base Smoothness", Range(0.0, 1.0)) = 0.25
+        _SnowAccumulate  ("Top Snow Accumulation Weight", Range(0.0, 1.0)) = 0.85
+        _WetDarken       ("Rain Wetness Darkening", Range(0.0, 1.0)) = 0.72
+        _Tiling          ("UV Tiling", Vector) = (1, 1, 0, 0)
+        [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
+    }
+
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "Queue"="Geometry" "RenderPipeline"="UniversalPipeline" }
+
+        Pass
+        {
+            Name "UniversalForward"
+            Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fog
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
+                float2 uv         : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionHCS : SV_POSITION;
+                float3 posWS       : TEXCOORD0;
+                float3 normalWS    : TEXCOORD1;
+                float3 tangentWS   : TEXCOORD2;
+                float3 bitangentWS : TEXCOORD3;
+                float2 uv          : TEXCOORD4;
+                float  fogCoord    : TEXCOORD5;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            TEXTURE2D(_BaseMap);      SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_BumpMap);
+            TEXTURE2D(_RoughnessMap);
+            TEXTURE2D(_OcclusionMap);
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _EmissionColor;
+                float4 _Tiling;
+                float _BumpScale;
+                float _Metallic;
+                float _Smoothness;
+                float _SnowAccumulate;
+                float _WetDarken;
+            CBUFFER_END
+
+            float _ValleyWetness;
+            float _ValleySnow;
+            float _ValleyFrost;
+
+            float hash21(float2 p)
+            {
+                p = frac(p * float2(123.34, 456.21));
+                p += dot(p, p + 45.32);
+                return frac(p.x * p.y);
+            }
+
+            float vnoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(hash21(i), hash21(i + float2(1, 0)), f.x),
+                            lerp(hash21(i + float2(0, 1)), hash21(i + float2(1, 1)), f.x), f.y);
+            }
+
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                VertexPositionInputs vpi = GetVertexPositionInputs(IN.positionOS.xyz);
+                VertexNormalInputs vni = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);
+                OUT.positionHCS = vpi.positionCS;
+                OUT.posWS = vpi.positionWS;
+                OUT.normalWS = vni.normalWS;
+                OUT.tangentWS = vni.tangentWS;
+                OUT.bitangentWS = vni.bitangentWS;
+                OUT.uv = IN.uv * _Tiling.xy + _Tiling.zw;
+                OUT.fogCoord = ComputeFogFactor(vpi.positionCS.z);
+                return OUT;
+            }
+
+            half4 frag(Varyings IN) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(IN);
+
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseColor.rgb;
+                half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, IN.uv), _BumpScale);
+                half rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, IN.uv).r;
+                half ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, IN.uv).r;
+
+                float3x3 tbn = float3x3(normalize(IN.tangentWS), normalize(IN.bitangentWS), normalize(IN.normalWS));
+                float3 N = normalize(mul(nTS, tbn));
+
+                half smoothness = saturate((1.0h - rough) * (half)_Smoothness * 1.45h);
+
+                // Rain wetness darkening + damp specular highlights
+                float wet = _ValleyWetness * saturate(N.y * 0.65 + 0.35);
+                albedo *= lerp(1.0h, 1.0h - (half)_WetDarken * 0.55h, wet);
+                smoothness = lerp(smoothness, 0.72h, wet * 0.78h);
+
+                // Winter upward-facing snow blanket over roofs, stonework, bridges & props
+                float snowNoise = (vnoise(IN.posWS.xz * 0.45) - 0.5) * 0.25;
+                float topSlope = saturate((N.y - 0.28) * 2.2);
+                float snowAmt = smoothstep(0.16, 0.68, saturate(_ValleySnow * 1.25 * topSlope + snowNoise) * _SnowAccumulate);
+                albedo = lerp(albedo, half3(0.92, 0.94, 0.97), snowAmt * 0.92h);
+                albedo = lerp(albedo, lerp(albedo, half3(0.85, 0.91, 0.97), 0.28h), _ValleyFrost * (1.0h - snowAmt));
+                smoothness = lerp(smoothness, 0.32h, snowAmt);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = IN.posWS;
+                inputData.normalWS = N;
+                inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.posWS);
+                inputData.shadowCoord = TransformWorldToShadowCoord(IN.posWS);
+                inputData.bakedGI = SampleSH(N);
+                inputData.fogCoord = IN.fogCoord;
+
+                SurfaceData surfaceData = (SurfaceData)0;
+                surfaceData.albedo = albedo;
+                surfaceData.metallic = _Metallic * (1.0h - snowAmt);
+                surfaceData.specular = half3(0.18h, 0.18h, 0.18h);
+                surfaceData.smoothness = smoothness;
+                surfaceData.occlusion = lerp(0.55h, 1.0h, ao);
+                surfaceData.emission = _EmissionColor.rgb;
+                surfaceData.alpha = 1.0h;
+
+                half4 col = UniversalFragmentPBR(inputData, surfaceData);
+                col.rgb = MixFog(col.rgb, IN.fogCoord);
+                return col;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual
+            HLSLPROGRAM
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R
+            HLSLPROGRAM
+            #pragma vertex DepthOnlyVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
+            ENDHLSL
+        }
+    }
+    FallBack "Universal Render Pipeline/Lit"
+}

@@ -31,6 +31,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6015217726470183619}
+  - {fileID: 6495259136115391111}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &2263094282723018168
@@ -54,6 +55,96 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 7, y: 11, z: 6.2}
   m_Center: {x: 0, y: 5.5, z: 0}
+--- !u!1 &4404135670947587301
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6495259136115391111}
+  - component: {fileID: 1441826820859640243}
+  - component: {fileID: 8701429514219601175}
+  m_Layer: 0
+  m_Name: StoneFoundation
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6495259136115391111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4404135670947587301}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.55, z: 0}
+  m_LocalScale: {x: 6.4, y: 1.4, z: 6.4}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5223054281625204915}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1441826820859640243
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4404135670947587301}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &8701429514219601175
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4404135670947587301}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 4e69dc3b9fe136742bf4ad87ef771f4b, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1001 &4475116801183720166
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -62,10 +153,62 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5223054281625204915}
     m_Modifications:
+    - target: {fileID: -8424910287107951799, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -8424910287107951799, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -8424910287107951799, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -8424910287107951799, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 2b24f392dff5ae04480266c27ac1b5fa, type: 2}
     - target: {fileID: -8288905571032431704, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
       propertyPath: m_Name
       value: MillRotor
       objectReference: {fileID: 0}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: a7660b5c8f793774eac329d71bbba2a6, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 6ec8df3141cffe04680568994f9e58f3, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 4e69dc3b9fe136742bf4ad87ef771f4b, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 00c462804f3929e41aa182fd7d318fd8, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[6]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 118b16a56cfc7cf4e91e3cf01e049c05, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[8]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 2b24f392dff5ae04480266c27ac1b5fa, type: 2}
+    - target: {fileID: -6480929291063680688, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
+      propertyPath: 'm_Materials.Array.data[9]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 4e69dc3b9fe136742bf4ad87ef771f4b, type: 2}
     - target: {fileID: -293203802875518696, guid: 03b3f3d74c8b8fc4ba0bff48147b865e, type: 3}
       propertyPath: m_Name
       value: MillBody

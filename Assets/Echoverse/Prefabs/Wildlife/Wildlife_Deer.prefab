@@ -52,10 +52,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.31764907
-  m_Height: 1.7282529
+  m_Radius: 0.3808458
+  m_Height: 2.106065
   m_Direction: 1
-  m_Center: {x: -0.000000016763806, y: 0.86412644, z: -0.000000029802322}
+  m_Center: {x: 0.0073982906, y: 1.0649694, z: -0.021426022}
 --- !u!1001 &5124511720207090901
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -70,27 +70,27 @@ PrefabInstance:
       objectReference: {fileID: 9100000, guid: d2f0eb4f546de2142abddefb84988683, type: 2}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.38
+      value: 0.46
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.38
+      value: 0.46
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.38
+      value: 0.46
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.02456137
+      value: -0.029732184
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.044686377
+      value: 0.054094017
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.14037064
+      value: -0.16992238
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_LocalRotation.w
@@ -120,6 +120,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -2946261530155218938, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 7e9c006b638a681409d1925430ca8d93, type: 2}
     - target: {fileID: 2242888416370347441, guid: ca9c645a15a8ad14f8f8e804ec6cacad, type: 3}
       propertyPath: m_Name
       value: Model

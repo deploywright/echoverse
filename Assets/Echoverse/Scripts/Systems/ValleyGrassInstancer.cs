@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using Echoverse.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Echoverse.Systems
+{
+    /// <summary>
+    /// High-density chunked GPU-instanced 3D meadow grass, forest understory, and riverbank tuft renderer.
+    /// Scatters 50,000+ wind-reactive grass clumps across valid valley biomes while skipping roads,
+    /// water beds, steep bedrock cliffs, and cobbled village courtyards.
+    /// </summary>
+    public sealed class ValleyGrassInstancer : MonoBehaviour
+    {
+        public Mesh grassClumpMesh;
+        public Material meadowGrassMaterial;
+        public int targetGrassClumps = 54000;
+
+        private struct GrassChunk
+        {
+            public Vector3 Center;
+            public Matrix4x4[] AllMatrices;
+            public int Count;
+        }
+
+        private readonly List<GrassChunk> _chunks = new List<GrassChunk>();
+        private readonly Matrix4x4[] _scratchBatch = new Matrix4x4[1023];
+        private Camera _cachedCam;
+
+        private void Start()
+        {
+            if (grassClumpMesh == null || meadowGrassMaterial == null) return;
+            meadowGrassMaterial.enableInstancing = true;
+            BuildGrassChunks();
+        }
+
+        private void BuildGrassChunks()
+        {
+            _chunks.Clear();
+            const float cellSize = 32f;
+            var bins = new Dictionary<Vector2Int, List<Matrix4x4>>();
+            var rand = new System.Random(20261203);
+
+            int attempts = targetGrassClumps * 3;
+            int placed = 0;
+
+            for (int i = 0; i < attempts && placed < targetGrassClumps; i++)
+            {
+                // Concentrate dense clumps in Valley Bowl [-215..+215, -215..+110]
+                float x = Mathf.Lerp(-215f, 215f, (float)rand.NextDouble());
+                float z = Mathf.Lerp(-215f, 118f, (float)rand.NextDouble());
+
+                if (WorldTopology.IsInRiverOrLakeWater(x, z, out _)) continue;
+                if (WorldTopology.GetRoadDistance(x, z) < 3.4f) continue;
+                if (Vector2.Distance(new Vector2(x, z), WorldTopology.SettlementCenter) < 25f) continue;
+
+                float y = WorldTopology.SampleHeight(x, z);
+                if (y > 46f) continue; // Above alpine grass line
+
+                float hL = WorldTopology.SampleHeight(x - 1.5f, z);
+                float hR = WorldTopology.SampleHeight(x + 1.5f, z);
+                float hD = WorldTopology.SampleHeight(x, z - 1.5f);
+                float hU = WorldTopology.SampleHeight(x, z + 1.5f);
+                Vector3 normal = new Vector3(hL - hR, 3.0f, hD - hU).normalized;
+                if (normal.y < 0.86f) continue; // Avoid rocky cliff walls
+
+                // Higher natural density in lush sunlit East Meadow & Riverbanks, sparser patches under deep pines
+                float meadowBias = x > 18f ? 0.92f : (x < -55f ? 0.55f : 0.72f);
+                float patch = Mathf.PerlinNoise(x * 0.055f + 2.3f, z * 0.055f + 7.1f);
+                if (rand.NextDouble() > meadowBias * (0.45f + 0.75f * patch)) continue;
+
+                float yaw = (float)rand.NextDouble() * 360f;
+                float sXZ = Mathf.Lerp(1.05f, 1.85f, (float)rand.NextDouble());
+                float sY = Mathf.Lerp(0.45f, 0.88f, patch * 0.65f + (float)rand.NextDouble() * 0.35f);
+                Quaternion rot = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.55f)) * Quaternion.Euler(0f, yaw, 0f);
+                Vector3 pos = new Vector3(x, y - 0.04f, z);
+                Matrix4x4 mtx = Matrix4x4.TRS(pos, rot, new Vector3(sXZ, sY, sXZ));
+
+                var key = new Vector2Int(Mathf.FloorToInt(x / cellSize), Mathf.FloorToInt(z / cellSize));
+                if (!bins.TryGetValue(key, out var list))
+                {
+                    list = new List<Matrix4x4>(512);
+                    bins[key] = list;
+                }
+                list.Add(mtx);
+                placed++;
+            }
+
+            foreach (var kv in bins)
+            {
+                var list = kv.Value;
+                if (list.Count == 0) continue;
+                Vector3 avgPos = Vector3.zero;
+                for (int k = 0; k < list.Count; k++)
+                    avgPos += (Vector3)list[k].GetColumn(3);
+                avgPos /= list.Count;
+
+                _chunks.Add(new GrassChunk
+                {
+                    Center = avgPos,
+                    AllMatrices = list.ToArray(),
+                    Count = list.Count
+                });
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (grassClumpMesh == null || meadowGrassMaterial == null || _chunks.Count == 0) return;
+
+            var cam = _cachedCam != null && _cachedCam.isActiveAndEnabled ? _cachedCam : Camera.main;
+            if (cam == null) return;
+            _cachedCam = cam;
+
+            var hub = WorldEngineHub.Instance;
+            QualityPresetType qp = hub != null && hub.Core != null ? hub.Core.QualityPreset : QualityPresetType.High;
+
+            float maxDist = qp switch
+            {
+                QualityPresetType.Low => 42f,
+                QualityPresetType.Medium => 68f,
+                QualityPresetType.Cinematic => 120f,
+                _ => 88f
+            };
+            float densityBudget = qp switch
+            {
+                QualityPresetType.Low => 0.35f,
+                QualityPresetType.Medium => 0.68f,
+                _ => 1.0f
+            };
+
+            Vector3 camPos = cam.transform.position;
+            Vector3 camFwd = cam.transform.forward;
+            float maxDistSq = maxDist * maxDist;
+
+            for (int c = 0; c < _chunks.Count; c++)
+            {
+                var chunk = _chunks[c];
+                Vector3 toChunk = chunk.Center - camPos;
+                float distSq = toChunk.sqrMagnitude;
+                if (distSq > maxDistSq) continue;
+
+                // Generous forward frustum check unless camera sits right over the chunk
+                if (distSq > 1100f && Vector3.Dot(toChunk.normalized, camFwd) < -0.18f) continue;
+
+                float distNorm = Mathf.Clamp01(Mathf.Sqrt(distSq) / maxDist);
+                float fadeRatio = Mathf.Clamp01((1.0f - distNorm * distNorm * 0.55f) * densityBudget);
+                int drawCount = Mathf.Clamp(Mathf.RoundToInt(chunk.Count * fadeRatio), 0, chunk.Count);
+                if (drawCount <= 0) continue;
+
+                int offset = 0;
+                while (offset < drawCount)
+                {
+                    int batch = Mathf.Min(1023, drawCount - offset);
+                    System.Array.Copy(chunk.AllMatrices, offset, _scratchBatch, 0, batch);
+                    Graphics.DrawMeshInstanced(
+                        grassClumpMesh, 0, meadowGrassMaterial, _scratchBatch, batch,
+                        null, ShadowCastingMode.Off, true, 0, null);
+                    offset += batch;
+                }
+            }
+        }
+    }
+}

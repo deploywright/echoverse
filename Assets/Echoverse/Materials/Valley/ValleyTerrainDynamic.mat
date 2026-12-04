@@ -31,33 +31,62 @@ Material:
         m_Texture: {fileID: 2800000, guid: cb247dcd8e6de98428e4465daa3a2591, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GrassNorm:
+        m_Texture: {fileID: 2800000, guid: db7142c590c419446acc9acab9abeac0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _GrassTex:
-        m_Texture: {fileID: 2800000, guid: cc96153208539b54bb44487a1331f652, type: 3}
+        m_Texture: {fileID: 2800000, guid: 1d8ae47104df7af41bfeafc8ab3d9b1c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MossTex:
+        m_Texture: {fileID: 2800000, guid: 0ff9ac125bfa8ca45b71b744e9cc72f5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MudNorm:
+        m_Texture: {fileID: 2800000, guid: 8f05dcd326c44764f96f3f95bee9e203, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MudTex:
-        m_Texture: {fileID: 2800000, guid: b5d7d08e2e4efc74ab6a762fc3bd42ff, type: 3}
+        m_Texture: {fileID: 2800000, guid: 98d87bc477350d94aa470cd69930306e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadNorm:
+        m_Texture: {fileID: 2800000, guid: d52148c509282764499659a88d7f7d91, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RoadTex:
         m_Texture: {fileID: 2800000, guid: e52b53b25daa6b445874d319101f45c8, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RockNorm:
+        m_Texture: {fileID: 2800000, guid: 01d0e9da49283ea4ea67e0b57300b6c4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RockTex:
-        m_Texture: {fileID: 2800000, guid: fe6840a0b6894544fb5e3eeec9873f61, type: 3}
+        m_Texture: {fileID: 2800000, guid: 44f8310a30fee564e9dd4fd4e8c05361, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SnowNorm:
+        m_Texture: {fileID: 2800000, guid: 04fbb86ced6dd574c94d56b40d3fa5af, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SnowTex:
-        m_Texture: {fileID: 2800000, guid: 7b68fbb301add684ba1f1f606513f7fb, type: 3}
+        m_Texture: {fileID: 2800000, guid: 1ea5cda6b6728054e9aa34e60374c656, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SoilNorm:
+        m_Texture: {fileID: 2800000, guid: 7d948aaca76d38c499d7aca0fe4d2238, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SoilTex:
-        m_Texture: {fileID: 2800000, guid: 8f73e595fa91e9e42b0768c65ae208b0, type: 3}
+        m_Texture: {fileID: 2800000, guid: 8526c322f42335840a771ebd741b2126, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _TileScale: 0.085
+    - _BumpStrength: 1.15
+    - _TileScale: 0.11
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

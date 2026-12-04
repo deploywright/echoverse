@@ -33,6 +33,7 @@ namespace Echoverse.Systems
         public Vector3 waterGateOpenLocalPos = new Vector3(0f, 3.15f, 0f);
         public Transform bellPivot;
         public AudioSource bellAudioSource;
+        public AudioSource millCreakAudioSource;
 
         [Header("Interactive Structures")]
         public List<Transform> hingedDoors = new List<Transform>();
@@ -120,6 +121,16 @@ namespace Echoverse.Systems
                     bellPivot.localRotation = Quaternion.Slerp(bellPivot.localRotation, Quaternion.identity, Time.deltaTime * 5f);
                 }
             }
+
+            if (millCreakAudioSource != null && millCreakAudioSource.clip != null)
+            {
+                float machAct = Mathf.Clamp01(Mathf.Max(core.WindmillRpm, core.WaterwheelRpm) / 28f);
+                if (machAct > 0.08f && millCreakAudioSource.clip.loadState == AudioDataLoadState.Unloaded)
+                    millCreakAudioSource.clip.LoadAudioData();
+                millCreakAudioSource.volume = Mathf.MoveTowards(millCreakAudioSource.volume, machAct * 0.28f, Time.deltaTime * 0.8f);
+                if (machAct > 0.08f && !millCreakAudioSource.isPlaying) millCreakAudioSource.Play();
+                else if (machAct <= 0.05f && millCreakAudioSource.isPlaying && millCreakAudioSource.volume <= 0.01f) millCreakAudioSource.Pause();
+            }
         }
 
         private void StepStructures(WorldSimulationCore core, float dt)
@@ -173,7 +184,14 @@ namespace Echoverse.Systems
             for (int i = 0; i < windowEmissionRenderers.Count; i++)
             {
                 var r = windowEmissionRenderers[i];
-                if (r != null) r.SetPropertyBlock(_winMpb);
+                if (r == null) continue;
+                var mats = r.sharedMaterials;
+                for (int mIdx = 0; mIdx < mats.Length; mIdx++)
+                {
+                    var sm = mats[mIdx];
+                    if (sm != null && sm.name.IndexOf("Window", StringComparison.OrdinalIgnoreCase) >= 0)
+                        r.SetPropertyBlock(_winMpb, mIdx);
+                }
             }
         }
 
@@ -234,12 +252,15 @@ namespace Echoverse.Systems
                 float waterY = b.IsLakeBody
                     ? WorldTopology.HighlandLakeBaseSurfaceY + (core.HighlandLakeLevel - 0.85f) * 1.45f
                     : WorldTopology.GetRiverBaseSurfaceY(pos.z) + (core.RiverFlow - 0.55f) * 0.85f;
-                float bob = (1f - iceFreeze * 0.9f) * Mathf.Sin(Time.time * 2.1f + b.Phase) * (0.06f + core.WindStrength * 0.09f);
-                pos.y = waterY - 0.08f + bob;
+                float bedY = WorldTopology.SampleHeight(pos.x, pos.z);
+                float waterDepthHere = waterY - bedY;
+                bool floating = waterDepthHere > 0.22f && iceFreeze < 0.85f;
+                float bob = floating ? Mathf.Sin(Time.time * 2.1f + b.Phase) * (0.05f + core.WindStrength * 0.07f) : 0f;
+                pos.y = Mathf.Max(bedY + 0.02f, waterY - 0.10f) + bob;
 
                 b.Transform.position = pos;
-                float roll = (1f - iceFreeze * 0.9f) * Mathf.Sin(Time.time * 1.7f + b.Phase) * (2.2f + core.WindStrength * 5f);
-                float pitch = (1f - iceFreeze * 0.9f) * Mathf.Cos(Time.time * 1.4f + b.Phase) * (1.8f + core.WindStrength * 3f);
+                float roll = floating ? Mathf.Sin(Time.time * 1.7f + b.Phase) * (1.8f + core.WindStrength * 4.5f) : 0f;
+                float pitch = floating ? Mathf.Cos(Time.time * 1.4f + b.Phase) * (1.4f + core.WindStrength * 2.5f) : 0f;
                 b.Transform.localRotation = Quaternion.Euler(pitch, b.Transform.localEulerAngles.y, roll);
             }
         }

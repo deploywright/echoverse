@@ -13,6 +13,7 @@ namespace Echoverse.EditorTools
     {
         private const string PrefabRoot = "Assets/Echoverse/Prefabs";
         private const string AnimRoot = "Assets/Echoverse/Animations";
+        private const string MeshTreeRoot = "Assets/Echoverse/Meshes/Trees";
         private const string FixedTexRoot = "Assets/Echoverse/Textures/ThirdPartyFixed";
         private const string FixedMatRoot = "Assets/Echoverse/Materials/ThirdPartyFixed";
 
@@ -20,8 +21,9 @@ namespace Echoverse.EditorTools
         public static string BuildAll()
         {
             EnsureFolders();
+            ConfigureDownloadedTextureImporters();
 
-            int matFixes = FixAlphaCutoutAndMissingMaterials();
+            int matFixes = BuildSharedPbrMaterials();
             var controllers = BuildWildlifeAnimators();
             var built = new List<string>();
 
@@ -34,7 +36,7 @@ namespace Echoverse.EditorTools
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            return $"Stage B Prefabs Built: {built.Count} prefabs, {controllers.Count} animators, {matFixes} material fixes.";
+            return $"Overhaul Prefabs Built: {built.Count} prefabs, {controllers.Count} animators, {matFixes} PBR materials.";
         }
 
         private static void EnsureFolders()
@@ -49,6 +51,7 @@ namespace Echoverse.EditorTools
                 $"{PrefabRoot}/Wildlife",
                 $"{PrefabRoot}/Props",
                 AnimRoot,
+                MeshTreeRoot,
                 FixedTexRoot,
                 FixedMatRoot
             };
@@ -59,60 +62,310 @@ namespace Echoverse.EditorTools
             AssetDatabase.Refresh();
         }
 
-        private static int FixAlphaCutoutAndMissingMaterials()
+        private static void ConfigureDownloadedTextureImporters()
+        {
+            bool anyReimported = false;
+
+            // Configure newly acquired CC0 External textures (AmbientCG2K, Foliage atlases, PolyHaven glTF textures, and 2K PureSky EXR HDRIs)
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/ThirdParty/AmbientCG", "Assets/ThirdParty/PolyHaven", "Assets/Echoverse/Art/External" }))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti == null) continue;
+
+                string lower = Path.GetFileName(p).ToLowerInvariant();
+                bool changed = false;
+
+                if (lower.EndsWith(".exr"))
+                {
+                    if (ti.sRGBTexture || ti.wrapModeU != TextureWrapMode.Repeat || ti.wrapModeV != TextureWrapMode.Clamp || ti.mipmapEnabled)
+                    {
+                        ti.sRGBTexture = false;
+                        ti.wrapModeU = TextureWrapMode.Repeat;
+                        ti.wrapModeV = TextureWrapMode.Clamp;
+                        ti.mipmapEnabled = false;
+                        ti.textureCompression = TextureImporterCompression.Uncompressed;
+                        changed = true;
+                    }
+                }
+                else if (lower.Contains("normalgl") || lower.Contains("_nor_gl") || lower.EndsWith("_norm.png"))
+                {
+                    if (ti.textureType != TextureImporterType.NormalMap)
+                    {
+                        ti.textureType = TextureImporterType.NormalMap;
+                        ti.sRGBTexture = false;
+                        changed = true;
+                    }
+                }
+                else if (lower.EndsWith("_diff.png"))
+                {
+                    if (!ti.alphaIsTransparency || !ti.mipMapsPreserveCoverage || ti.wrapMode != TextureWrapMode.Clamp)
+                    {
+                        ti.alphaIsTransparency = true;
+                        ti.sRGBTexture = true;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.mipmapEnabled = true;
+                        ti.mipMapsPreserveCoverage = true;
+                        ti.alphaTestReferenceValue = 0.36f;
+                        changed = true;
+                    }
+                }
+                else if (lower.Contains("roughness") || lower.Contains("ambientocclusion") || lower.Contains("_rough") || lower.Contains("_arm") || lower.Contains("_alpha"))
+                {
+                    if (ti.sRGBTexture)
+                    {
+                        ti.sRGBTexture = false;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    ti.SaveAndReimport();
+                    anyReimported = true;
+                }
+            }
+
+            // Configure dedicated VFX sprite PNGs
+            if (Directory.Exists("Assets/Echoverse/Textures/VFX"))
+            {
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Echoverse/Textures/VFX" }))
+                {
+                    string p = AssetDatabase.GUIDToAssetPath(guid);
+                    var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                    if (ti == null) continue;
+                    if (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp)
+                    {
+                        ti.alphaIsTransparency = true;
+                        ti.sRGBTexture = true;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.SaveAndReimport();
+                        anyReimported = true;
+                    }
+                }
+            }
+
+            // Configure Riverfjs botanical leaf PNGs with mipmaps & crisp alpha
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/ThirdParty/RiverfjsTrees" }))
+            {
+                string p = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti == null) continue;
+                if (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp || ti.mipmapEnabled == false)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.sRGBTexture = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.mipmapEnabled = true;
+                    ti.mipMapsPreserveCoverage = true;
+                    ti.alphaTestReferenceValue = 0.36f;
+                    ti.SaveAndReimport();
+                    anyReimported = true;
+                }
+            }
+
+            if (anyReimported) AssetDatabase.Refresh();
+        }
+
+        private static int BuildSharedPbrMaterials()
         {
             int count = 0;
 
-            // 1. Poly Haven fern_02 and shrub_01: combine _diff_1k.jpg + _alpha_1k.png into RGBA PNG
-            var fernMat = CreateRgbaAlphaCutoutMaterial(
+            // Poly Haven alpha cutout foliage
+            if (CreateRgbaAlphaCutoutMaterial(
                 "fern_02_Cutout",
                 "Assets/ThirdParty/PolyHaven/Models/fern_02/textures/fern_02_diff_1k.jpg",
                 "Assets/ThirdParty/PolyHaven/Models/fern_02/textures/fern_02_alpha_1k.png",
+                "Assets/ThirdParty/PolyHaven/Models/fern_02/textures/fern_02_nor_gl_1k.jpg",
                 $"{FixedTexRoot}/fern_02_rgba.png",
-                new Color(0.95f, 1.0f, 0.92f),
-                0.42f, 0.25f);
-            if (fernMat != null) count++;
+                new Color(0.92f, 0.98f, 0.88f), 0.38f, 0.18f) != null) count++;
 
-            var shrubMat = CreateRgbaAlphaCutoutMaterial(
+            if (CreateRgbaAlphaCutoutMaterial(
                 "shrub_01_Cutout",
                 "Assets/ThirdParty/PolyHaven/Models/shrub_01/textures/shrub_01_diff_1k.jpg",
                 "Assets/ThirdParty/PolyHaven/Models/shrub_01/textures/shrub_01_alpha_1k.png",
+                "Assets/ThirdParty/PolyHaven/Models/shrub_01/textures/shrub_01_nor_gl_1k.jpg",
                 $"{FixedTexRoot}/shrub_01_rgba.png",
-                new Color(0.92f, 0.98f, 0.90f),
-                0.40f, 0.20f);
-            if (shrubMat != null) count++;
+                new Color(0.90f, 0.96f, 0.88f), 0.36f, 0.18f) != null) count++;
 
-            // 2. AmbientCG textured bark material for CC0 Dead Pine & Fallen Logs
-            var barkMat = CreateLitMaterial(
-                "Bark012_Mat",
-                "Assets/ThirdParty/AmbientCG/Bark012/Bark012_1K-JPG_Color.jpg",
-                new Color(0.85f, 0.80f, 0.76f),
-                0.18f,
-                new Vector2(2f, 3f));
-            if (barkMat != null) count++;
+            // Full 2K PBR Realistic Surface Materials (dynamic rain wetness + winter snow accumulation!)
+            string acg2k = "Assets/Echoverse/Art/External/Textures/AmbientCG2K";
+            if (CreateFullPbrMaterial("Bark012_Mat", $"{acg2k}/Bark014/Bark014_2K-JPG", new Color(0.84f, 0.78f, 0.72f), 0.14f, 1.0f, new Vector2(2f, 3f)) != null) count++;
+            if (CreateFullPbrMaterial("Rock058_Crag_Mat", $"{acg2k}/Rock063/Rock063_2K-JPG", new Color(0.84f, 0.84f, 0.86f), 0.22f, 1.15f, new Vector2(2f, 2f)) != null) count++;
+            if (CreateFullPbrMaterial("Wood049_Sluice_Mat", "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG", new Color(0.76f, 0.66f, 0.56f), 0.22f, 0.95f, new Vector2(2f, 2f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_Planks040_Mat", "Assets/ThirdParty/AmbientCG/Planks040/Planks040_1K-JPG", new Color(0.84f, 0.76f, 0.68f), 0.22f, 1.0f, new Vector2(2.2f, 2.2f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_Bricks105_Mat", "Assets/ThirdParty/AmbientCG/Bricks105/Bricks105_1K-JPG", new Color(0.60f, 0.58f, 0.54f), 0.16f, 1.35f, new Vector2(0.85f, 1.25f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_RoofingTiles_Mat", $"{acg2k}/RoofingTiles014A/RoofingTiles014A_2K-JPG", new Color(0.74f, 0.64f, 0.58f), 0.24f, 1.30f, new Vector2(2.4f, 2.4f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_Plaster001_Mat", "Assets/ThirdParty/AmbientCG/Plaster001/Plaster001_1K-JPG", new Color(0.88f, 0.85f, 0.79f), 0.10f, 0.75f, new Vector2(1.8f, 1.8f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_PavingStones_Mat", $"{acg2k}/PavingStones147/PavingStones147_2K-JPG", new Color(0.70f, 0.68f, 0.64f), 0.22f, 1.25f, new Vector2(1.6f, 1.6f)) != null) count++;
+            if (CreateFullPbrMaterial("Arch_Rock064_Mat", $"{acg2k}/Rock064/Rock064_2K-JPG", new Color(0.78f, 0.82f, 0.77f), 0.18f, 1.25f, new Vector2(1.4f, 1.4f)) != null) count++;
 
-            var rockCragMat = CreateLitMaterial(
-                "Rock058_Crag_Mat",
-                "Assets/ThirdParty/AmbientCG/Rock058/Rock058_1K-JPG_Color.jpg",
-                new Color(0.82f, 0.82f, 0.84f),
-                0.22f,
-                new Vector2(2f, 2f));
-            if (rockCragMat != null) count++;
+            // 3D Meadow Grass Instanced Mesh + Material
+            BuildInstancedGrassAssets();
+            count++;
 
-            var woodGateMat = CreateLitMaterial(
-                "Wood049_Sluice_Mat",
-                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_Color.jpg",
-                new Color(0.75f, 0.65f, 0.56f),
-                0.24f,
-                new Vector2(2f, 2f));
-            if (woodGateMat != null) count++;
+            // Dark Wrought Iron PBR material
+            var iron = CreateSimpleLitMaterial("Arch_Iron_Mat", new Color(0.18f, 0.19f, 0.21f), 0.82f, 0.45f);
+            if (iron != null) count++;
+
+            // Warm Window Emissive PBR material
+            var winMat = CreateSimpleLitMaterial("Arch_WindowEmissive_Mat", new Color(0.22f, 0.24f, 0.28f), 0.15f, 0.75f);
+            if (winMat != null)
+            {
+                winMat.EnableKeyword("_EMISSION");
+                winMat.SetColor("_EmissionColor", new Color(0.08f, 0.06f, 0.03f));
+                EditorUtility.SetDirty(winMat);
+                count++;
+            }
+
+            // Glowing Campfire Ember Bed material
+            var emberMat = CreateSimpleLitMaterial("Campfire_Embers_Mat", new Color(0.16f, 0.08f, 0.05f), 0.0f, 0.12f);
+            if (emberMat != null)
+            {
+                emberMat.EnableKeyword("_EMISSION");
+                emberMat.SetColor("_EmissionColor", new Color(2.4f, 0.62f, 0.08f));
+                EditorUtility.SetDirty(emberMat);
+                count++;
+            }
+
+            // Organic fur bump material for wildlife coats
+            var furMat = CreateFullPbrMaterial("Wildlife_Coat_Mat", "Assets/ThirdParty/AmbientCG/Ground037/Ground037_1K-JPG", Color.white, 0.16f, 0.5f, new Vector2(4f, 4f));
+            if (furMat != null) count++;
 
             AssetDatabase.SaveAssets();
             return count;
         }
 
+        private static Material CreateFullPbrMaterial(string matName, string acgPrefix, Color tint, float smoothness, float bumpScale, Vector2 tiling)
+        {
+            string matPath = $"{FixedMatRoot}/{matName}.mat";
+            var shader = Shader.Find("Echoverse/RealisticSurfacePBR") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            var colTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{acgPrefix}_Color.jpg");
+            var normTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{acgPrefix}_NormalGL.jpg");
+            var roughTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{acgPrefix}_Roughness.jpg");
+            var aoTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{acgPrefix}_AmbientOcclusion.jpg");
+
+            if (colTex != null) mat.SetTexture("_BaseMap", colTex);
+            if (normTex != null)
+            {
+                mat.SetTexture("_BumpMap", normTex);
+                mat.SetFloat("_BumpScale", bumpScale);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+            if (roughTex != null) mat.SetTexture("_RoughnessMap", roughTex);
+            if (aoTex != null)
+            {
+                mat.SetTexture("_OcclusionMap", aoTex);
+                mat.SetFloat("_OcclusionStrength", 0.78f);
+            }
+
+            mat.SetTextureScale("_BaseMap", tiling);
+            mat.SetTextureScale("_BumpMap", tiling);
+            mat.SetVector("_Tiling", new Vector4(tiling.x, tiling.y, 0f, 0f));
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Metallic", 0f);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_SnowAccumulate", matName.Contains("Plaster") ? 0.15f : 0.88f);
+            mat.SetFloat("_WetDarken", 0.72f);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void BuildInstancedGrassAssets()
+        {
+            // 3 crossed slightly arched blades mesh for rich 3D volume from all viewing angles
+            string meshPath = "Assets/Echoverse/Meshes/Valley/InstancedGrassClumpMesh.asset";
+            var m = new Mesh { name = "InstancedGrassClumpMesh" };
+            var verts = new List<Vector3>();
+            var norms = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+
+            float[] yaws = { 0f, 60f, 120f };
+            float w = 0.56f;
+            float h = 0.64f;
+            foreach (float yDeg in yaws)
+            {
+                Quaternion q = Quaternion.Euler(0f, yDeg, 0f);
+                Vector3 r = q * Vector3.right;
+                Vector3 f = q * Vector3.forward;
+                int v = verts.Count;
+                verts.Add(-r * (w * 0.5f));
+                verts.Add(r * (w * 0.5f));
+                verts.Add(-r * (w * 0.45f) + Vector3.up * (h * 0.52f) + f * 0.08f);
+                verts.Add(r * (w * 0.45f) + Vector3.up * (h * 0.52f) + f * 0.08f);
+                verts.Add(-r * (w * 0.36f) + Vector3.up * h + f * 0.16f);
+                verts.Add(r * (w * 0.36f) + Vector3.up * h + f * 0.16f);
+
+                for (int k = 0; k < 6; k++) norms.Add(Vector3.up);
+                uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f));
+                uvs.Add(new Vector2(0f, 0.5f)); uvs.Add(new Vector2(1f, 0.5f));
+                uvs.Add(new Vector2(0f, 1f)); uvs.Add(new Vector2(1f, 1f));
+
+                tris.Add(v + 0); tris.Add(v + 2); tris.Add(v + 1);
+                tris.Add(v + 1); tris.Add(v + 2); tris.Add(v + 3);
+                tris.Add(v + 2); tris.Add(v + 4); tris.Add(v + 3);
+                tris.Add(v + 3); tris.Add(v + 4); tris.Add(v + 5);
+            }
+            m.SetVertices(verts); m.SetNormals(norms); m.SetUVs(0, uvs); m.SetTriangles(tris, 0);
+            m.RecalculateTangents(); m.RecalculateBounds();
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (existing != null) AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(m, meshPath);
+
+            string matPath = $"{FixedMatRoot}/Mat_MeadowGrass3D.mat";
+            var folShader = Shader.Find("Echoverse/RealisticFoliage") ?? Shader.Find("Universal Render Pipeline/Lit");
+            var gm = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (gm == null) { gm = new Material(folShader); AssetDatabase.CreateAsset(gm, matPath); }
+            else gm.shader = folShader;
+
+            gm.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Echoverse/Art/External/Textures/Foliage/GrassClump_Diff.png"));
+            gm.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Echoverse/Art/External/Textures/Foliage/GrassClump_Norm.png"));
+            gm.SetColor("_BaseColor", new Color(1.45f, 1.56f, 1.15f));
+            gm.SetColor("_SubsurfaceColor", new Color(0.75f, 0.92f, 0.32f));
+            gm.SetFloat("_SubsurfaceStrength", 0.42f);
+            gm.SetFloat("_Cutoff", 0.32f);
+            gm.SetFloat("_Smoothness", 0.16f);
+            gm.SetFloat("_WindAmplitude", 0.14f);
+            gm.SetFloat("_WindFlutter", 0.03f);
+            gm.SetFloat("_IsDeciduous", 1.0f);
+            gm.SetFloat("_GrassRootHeight", h);
+            gm.enableInstancing = true;
+            EditorUtility.SetDirty(gm);
+        }
+
+        private static Material CreateSimpleLitMaterial(string matName, Color tint, float metallic, float smoothness)
+        {
+            string matPath = $"{FixedMatRoot}/{matName}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.enableInstancing = true;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         private static Material CreateRgbaAlphaCutoutMaterial(
-            string matName, string diffPath, string alphaPath, string outPngPath,
+            string matName, string diffPath, string alphaPath, string normPath, string outPngPath,
             Color tint, float cutoff, float smoothness)
         {
             Texture2D combined = AssetDatabase.LoadAssetAtPath<Texture2D>(outPngPath);
@@ -152,6 +405,8 @@ namespace Echoverse.EditorTools
                         ti.alphaIsTransparency = true;
                         ti.sRGBTexture = true;
                         ti.mipmapEnabled = true;
+                        ti.mipMapsPreserveCoverage = true;
+                        ti.alphaTestReferenceValue = cutoff;
                         ti.SaveAndReimport();
                     }
                     combined = AssetDatabase.LoadAssetAtPath<Texture2D>(outPngPath);
@@ -166,33 +421,21 @@ namespace Echoverse.EditorTools
                 mat = new Material(shader);
                 AssetDatabase.CreateAsset(mat, matPath);
             }
-            mat.SetTexture("_BaseMap", combined);
+            if (combined != null) mat.SetTexture("_BaseMap", combined);
+            var nTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normPath);
+            if (nTex != null)
+            {
+                mat.SetTexture("_BumpMap", nTex);
+                mat.EnableKeyword("_NORMALMAP");
+            }
             mat.SetColor("_BaseColor", tint);
             mat.SetFloat("_AlphaClip", 1f);
             mat.SetFloat("_Cutoff", cutoff);
             mat.SetFloat("_Smoothness", smoothness);
-            mat.SetFloat("_Cull", 0f); // Double-sided foliage cards
+            mat.SetFloat("_Cull", 0f);
             mat.EnableKeyword("_ALPHATEST_ON");
             mat.renderQueue = (int)RenderQueue.AlphaTest;
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
-        private static Material CreateLitMaterial(string matName, string diffPath, Color tint, float smoothness, Vector2 tiling)
-        {
-            string matPath = $"{FixedMatRoot}/{matName}.mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
-            if (mat == null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                mat = new Material(shader);
-                AssetDatabase.CreateAsset(mat, matPath);
-            }
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(diffPath);
-            if (tex != null) mat.SetTexture("_BaseMap", tex);
-            mat.SetTextureScale("_BaseMap", tiling);
-            mat.SetColor("_BaseColor", tint);
-            mat.SetFloat("_Smoothness", smoothness);
+            mat.enableInstancing = true;
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -209,11 +452,229 @@ namespace Echoverse.EditorTools
             }
         }
 
+        // ==================== SEMI-REALISTIC TREES (RIVERFJS + LEAF CARDS) ====================
+
+        private sealed class RiverTreeSpec
+        {
+            public string PrefabName;
+            public string SpeciesDir;
+            public float TargetHeight;
+            public float LeafSize;
+            public float CardDensity;
+            public int MaxCards;
+            public Color LeafTint;
+            public Color BarkTint;
+            public bool IsConifer;
+        }
+
+        private static GameObject BuildSemiRealisticTreeObject(RiverTreeSpec spec)
+        {
+            string baseDir = $"Assets/ThirdParty/RiverfjsTrees/{spec.SpeciesDir}";
+            var trunkSrc = AssetDatabase.LoadAssetAtPath<GameObject>($"{baseDir}/trunk.glb");
+            var simpleSrc = AssetDatabase.LoadAssetAtPath<GameObject>($"{baseDir}/trunk_simple.glb");
+            var spawnSrc = AssetDatabase.LoadAssetAtPath<GameObject>($"{baseDir}/spawn.glb");
+            // IMPORTANT: Strictly use output leaf.png (clean transparent cutout alpha), never leaf_hi.png (unmasked studio photo background)!
+            var leafTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{baseDir}/leaf.png");
+
+            // Bark PBR Material using Bark012 Color+NormalGL+AO tinted for species
+            var barkMat = CreateFullPbrMaterial(
+                $"TreeBark_{spec.SpeciesDir}_Mat",
+                "Assets/ThirdParty/AmbientCG/Bark012/Bark012_1K-JPG",
+                spec.BarkTint, 0.14f, 1.0f, new Vector2(2f, 4f));
+
+            // Leaf Alpha-Clipped Double-Sided Material
+            string leafMatPath = $"{FixedMatRoot}/TreeLeaf_{spec.SpeciesDir}_Mat.mat";
+            var leafMat = AssetDatabase.LoadAssetAtPath<Material>(leafMatPath);
+            if (leafMat == null)
+            {
+                leafMat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(leafMat, leafMatPath);
+            }
+            // Force recreate leaf mesh if needed with updated density/size & clean leaf alpha cutout
+            if (leafTex != null) leafMat.SetTexture("_BaseMap", leafTex);
+            leafMat.SetColor("_BaseColor", spec.LeafTint);
+            leafMat.SetFloat("_AlphaClip", 1f);
+            leafMat.SetFloat("_Cutoff", 0.38f);
+            leafMat.SetFloat("_Smoothness", 0.16f);
+            leafMat.SetFloat("_Metallic", 0f);
+            leafMat.SetFloat("_Cull", 0f);
+            leafMat.EnableKeyword("_ALPHATEST_ON");
+            leafMat.renderQueue = (int)RenderQueue.AlphaTest;
+            leafMat.enableInstancing = true;
+            EditorUtility.SetDirty(leafMat);
+
+            // Generate / reuse crossed-quad Leaf Cards Mesh scattered on spawn.glb
+            string leafMeshPath = $"{MeshTreeRoot}/{spec.SpeciesDir}_LeafCards.asset";
+            var leafMesh = AssetDatabase.LoadAssetAtPath<Mesh>(leafMeshPath);
+            if (leafMesh == null && spawnSrc != null)
+            {
+                leafMesh = GenerateLeafCardsMesh(spawnSrc, spec.LeafSize, spec.CardDensity, spec.MaxCards, spec.SpeciesDir.GetHashCode());
+                AssetDatabase.CreateAsset(leafMesh, leafMeshPath);
+            }
+
+            var root = new GameObject(spec.PrefabName);
+            float scaleFactor = 1f;
+
+            // LOD0: Detailed trunk + leaf cards
+            var lod0Trunk = (GameObject)PrefabUtility.InstantiatePrefab(trunkSrc);
+            lod0Trunk.name = "Trunk_LOD0";
+            lod0Trunk.transform.SetParent(root.transform, false);
+            AssignMatToRenderers(lod0Trunk, barkMat);
+
+            var lod0Leaves = new GameObject("Canopy_LOD0");
+            lod0Leaves.transform.SetParent(root.transform, false);
+            lod0Leaves.AddComponent<MeshFilter>().sharedMesh = leafMesh;
+            var mr0 = lod0Leaves.AddComponent<MeshRenderer>();
+            mr0.sharedMaterial = leafMat;
+            mr0.shadowCastingMode = ShadowCastingMode.TwoSided;
+
+            // Compute scale to match TargetHeight cleanly
+            Bounds combinedBounds = ComputeWorldBounds(root);
+            if (combinedBounds.size.y > 0.2f)
+            {
+                scaleFactor = spec.TargetHeight / combinedBounds.size.y;
+                lod0Trunk.transform.localScale = Vector3.one * scaleFactor;
+                lod0Leaves.transform.localScale = Vector3.one * scaleFactor;
+                var scaledB = ComputeWorldBounds(root);
+                float yDrop = -scaledB.min.y - 0.12f; // slight root embed
+                lod0Trunk.transform.localPosition = new Vector3(0f, yDrop, 0f);
+                lod0Leaves.transform.localPosition = new Vector3(0f, yDrop, 0f);
+            }
+
+            // LOD1: Simplified trunk + same leaf cards
+            var lod1Trunk = (GameObject)PrefabUtility.InstantiatePrefab(simpleSrc != null ? simpleSrc : trunkSrc);
+            lod1Trunk.name = "Trunk_LOD1";
+            lod1Trunk.transform.SetParent(root.transform, false);
+            lod1Trunk.transform.localScale = lod0Trunk.transform.localScale;
+            lod1Trunk.transform.localPosition = lod0Trunk.transform.localPosition;
+            AssignMatToRenderers(lod1Trunk, barkMat);
+
+            var lodGroup = root.AddComponent<LODGroup>();
+            var lods = new LOD[2];
+            lods[0] = new LOD(0.28f, lod0Trunk.GetComponentsInChildren<Renderer>(true).Concat(new Renderer[] { mr0 }).ToArray());
+            lods[1] = new LOD(0.015f, lod1Trunk.GetComponentsInChildren<Renderer>(true).Concat(new Renderer[] { mr0 }).ToArray());
+            lodGroup.SetLODs(lods);
+            lodGroup.RecalculateBounds();
+
+            return root;
+        }
+
+        private static Mesh GenerateLeafCardsMesh(GameObject spawnRoot, float leafSize, float density, int maxCards, int seed)
+        {
+            var mfs = spawnRoot.GetComponentsInChildren<MeshFilter>(true);
+            var triList = new List<(Vector3 a, Vector3 b, Vector3 c, Vector3 n, float area)>();
+            double totalArea = 0;
+
+            foreach (var mf in mfs)
+            {
+                var m = mf.sharedMesh;
+                if (m == null) continue;
+                var verts = m.vertices;
+                var norms = m.normals;
+                var tris = m.triangles;
+                Matrix4x4 l2w = spawnRoot.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    Vector3 a = l2w.MultiplyPoint3x4(verts[tris[i]]);
+                    Vector3 b = l2w.MultiplyPoint3x4(verts[tris[i + 1]]);
+                    Vector3 c = l2w.MultiplyPoint3x4(verts[tris[i + 2]]);
+                    Vector3 cr = Vector3.Cross(b - a, c - a);
+                    float area = cr.magnitude * 0.5f;
+                    if (area < 1e-6f) continue;
+                    Vector3 n = (norms != null && norms.Length > tris[i])
+                        ? l2w.MultiplyVector(norms[tris[i]]).normalized
+                        : cr.normalized;
+                    totalArea += area;
+                    triList.Add((a, b, c, n, area));
+                }
+            }
+
+            int cardCount = Mathf.Clamp(Mathf.CeilToInt((float)totalArea * density * 0.45f), 280, maxCards);
+            var rng = new System.Random(seed ^ 47119);
+            int vertsCount = cardCount * 8; // 2 crossed quads = 8 vertices, 4 triangles = 12 indices per card
+            var outVerts = new Vector3[vertsCount];
+            var outNorms = new Vector3[vertsCount];
+            var outUvs = new Vector2[vertsCount];
+            var outTris = new int[cardCount * 12];
+
+            // Build cumulative CDF for area-weighted sampling
+            var cdf = new double[triList.Count];
+            double acc = 0;
+            for (int i = 0; i < triList.Count; i++)
+            {
+                acc += triList[i].area;
+                cdf[i] = acc;
+            }
+
+            for (int cIdx = 0; cIdx < cardCount; cIdx++)
+            {
+                double pick = rng.NextDouble() * acc;
+                int lo = 0, hi = cdf.Length - 1;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) >> 1;
+                    if (cdf[mid] < pick) lo = mid + 1; else hi = mid;
+                }
+                var tri = triList[lo];
+
+                float r1 = Mathf.Sqrt((float)rng.NextDouble());
+                float r2 = (float)rng.NextDouble();
+                Vector3 pos = tri.a * (1f - r1) + tri.b * (r1 * (1f - r2)) + tri.c * (r1 * r2) + tri.n * 0.04f;
+
+                float s = leafSize * Mathf.Lerp(1.05f, 1.55f, (float)rng.NextDouble());
+                float yaw = (float)rng.NextDouble() * 360f;
+                float pitch = Mathf.Lerp(-38f, 38f, (float)rng.NextDouble());
+                float roll = Mathf.Lerp(-38f, 38f, (float)rng.NextDouble());
+                Quaternion rotA = Quaternion.LookRotation(tri.n.sqrMagnitude > 0.01f ? tri.n : Vector3.up) * Quaternion.Euler(pitch, yaw, roll);
+                Quaternion rotB = rotA * Quaternion.Euler(65f, 45f, 20f);
+
+                int vBase = cIdx * 8;
+                int tBase = cIdx * 12;
+
+                // Quad 1
+                WriteQuad(outVerts, outNorms, outUvs, outTris, vBase, tBase, pos, rotA, s, Vector3.Normalize(pos + Vector3.up * 0.5f));
+                // Crossed Quad 2
+                WriteQuad(outVerts, outNorms, outUvs, outTris, vBase + 4, tBase + 6, pos, rotB, s * 0.92f, Vector3.Normalize(pos + Vector3.up * 0.5f));
+            }
+
+            var mesh = new Mesh { name = "LeafCardsMesh", indexFormat = vertsCount > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.vertices = outVerts;
+            mesh.normals = outNorms;
+            mesh.uv = outUvs;
+            mesh.triangles = outTris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void WriteQuad(Vector3[] verts, Vector3[] norms, Vector2[] uvs, int[] tris, int vb, int tb, Vector3 center, Quaternion rot, float size, Vector3 radialNormal)
+        {
+            float hs = size * 0.5f;
+            Vector3 right = rot * Vector3.right * hs;
+            Vector3 up = rot * Vector3.up * hs;
+            Vector3 n = Vector3.Slerp(rot * Vector3.forward, radialNormal, 0.45f).normalized;
+
+            verts[vb + 0] = center - right - up;
+            verts[vb + 1] = center + right - up;
+            verts[vb + 2] = center + right + up;
+            verts[vb + 3] = center - right + up;
+
+            for (int k = 0; k < 4; k++) norms[vb + k] = n;
+
+            uvs[vb + 0] = new Vector2(0, 0);
+            uvs[vb + 1] = new Vector2(1, 0);
+            uvs[vb + 2] = new Vector2(1, 1);
+            uvs[vb + 3] = new Vector2(0, 1);
+
+            tris[tb + 0] = vb + 0; tris[tb + 1] = vb + 2; tris[tb + 2] = vb + 1;
+            tris[tb + 3] = vb + 0; tris[tb + 4] = vb + 3; tris[tb + 5] = vb + 2;
+        }
+
+        // ==================== ANIMATORS ====================
+
         private static Dictionary<string, RuntimeAnimatorController> BuildWildlifeAnimators()
         {
             var result = new Dictionary<string, RuntimeAnimatorController>();
-
-            // Quadruped species: integer parameter "State" (0=Idle, 1=Eat, 2=Walk, 3=Gallop)
             string[] quads = { "Deer", "Stag", "Fox", "Wolf" };
             foreach (var q in quads)
             {
@@ -244,7 +705,6 @@ namespace Echoverse.EditorTools
                 result[q] = ctrl;
             }
 
-            // Single-clip flyers & swimmers
             var singleSpecies = new (string key, string glbPath, string clipMatch)[]
             {
                 ("Fish1", "Assets/ThirdParty/Quaternius/Animals/Fish1.glb", "Swim"),
@@ -266,7 +726,6 @@ namespace Echoverse.EditorTools
                 EditorUtility.SetDirty(ctrl);
                 result[s.key] = ctrl;
             }
-
             return result;
         }
 
@@ -279,9 +738,7 @@ namespace Echoverse.EditorTools
         private static AnimationClip CloneLoopingClip(AnimationClip source, string outPath)
         {
             if (source == null) return null;
-            var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(outPath);
-            if (existing != null) AssetDatabase.DeleteAsset(outPath);
-
+            if (AssetDatabase.LoadAssetAtPath<AnimationClip>(outPath) != null) AssetDatabase.DeleteAsset(outPath);
             var copy = UnityEngine.Object.Instantiate(source);
             copy.wrapMode = WrapMode.Loop;
             AssetDatabase.CreateAsset(copy, outPath);
@@ -294,8 +751,7 @@ namespace Echoverse.EditorTools
 
         private static AnimatorController CreateOrResetController(string path)
         {
-            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null)
-                AssetDatabase.DeleteAsset(path);
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null) AssetDatabase.DeleteAsset(path);
             return AnimatorController.CreateAnimatorControllerAtPath(path);
         }
 
@@ -316,124 +772,237 @@ namespace Echoverse.EditorTools
             var shrubMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/shrub_01_Cutout.mat");
             var barkMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Bark012_Mat.mat");
 
-            // Quaternius Trees (~9-11.5m real alpine valley scale)
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_Pine.prefab", "Assets/ThirdParty/Quaternius/Nature/PineTree_1.glb", 4.0f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_PineSnow.prefab", "Assets/ThirdParty/Quaternius/Nature/PineTree_Snow_1.glb", 4.0f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_Birch.prefab", "Assets/ThirdParty/Quaternius/Nature/BirchTree_1.glb", 3.1f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_BirchB.prefab", "Assets/ThirdParty/Quaternius/Nature/BirchTree_2.glb", 3.2f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_BirchAutumn.prefab", "Assets/ThirdParty/Quaternius/Nature/BirchTree_Autumn_1.glb", 3.1f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_BirchSnow.prefab", "Assets/ThirdParty/Quaternius/Nature/BirchTree_Snow_1.glb", 3.1f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_Oak.prefab", "Assets/ThirdParty/Quaternius/Nature/CommonTree_1.glb", 3.7f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_OakB.prefab", "Assets/ThirdParty/Quaternius/Nature/CommonTree_2.glb", 3.6f, true, AddCapsuleCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_OakAutumn.prefab", "Assets/ThirdParty/Quaternius/Nature/CommonTree_Autumn_1.glb", 3.7f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_OakSnow.prefab", "Assets/ThirdParty/Quaternius/Nature/CommonTree_Snow_1.glb", 3.7f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_DeadPine.prefab", "Assets/ThirdParty/CC0Tree/SM_DeadPineTree.fbx", 1.7f, true, barkMat, AddCapsuleCollider: true));
+            // REALISTIC MULTI-ORDER TREES (2K BARK + BOTANICAL PHOTOREALISTIC BOUGH ATLASES + 3-LEVEL LODGROUP)
+            var treeDefs = new[]
+            {
+                ("Tree_AlpineSpruce", RealisticTreeSpecies.AlpineSpruce, 101, 14.2f),
+                ("Tree_ScotsPine",    RealisticTreeSpecies.ScotsPine,    202, 12.6f),
+                ("Tree_ValleyOak",    RealisticTreeSpecies.ValleyOak,    303, 10.6f),
+                ("Tree_SilverBirch",  RealisticTreeSpecies.SilverBirch,  404, 11.4f),
+                ("Tree_ForestAlder",  RealisticTreeSpecies.ForestAlder,  505,  9.8f),
+                // Preserve legacy species names cleanly mapped to realistic models
+                ("Tree_Cedar",        RealisticTreeSpecies.AlpineSpruce, 111, 13.8f),
+                ("Tree_StonePine",    RealisticTreeSpecies.ScotsPine,    222, 12.2f),
+                ("Tree_Cypress",      RealisticTreeSpecies.AlpineSpruce, 333, 11.4f),
+                ("Tree_HolmOak",      RealisticTreeSpecies.ValleyOak,    444, 10.4f),
+                ("Tree_Plane",        RealisticTreeSpecies.SilverBirch,  555, 11.8f),
+            };
 
-            // Composite Fallable Tree (trunk stump at base + toppleable trunk/canopy + detachable limb)
+            foreach (var (prefName, sp, seed, th) in treeDefs)
+            {
+                var treeGo = EchoverseRealisticTreeGenerator.BuildTreeObject(prefName, sp, seed, th);
+                var cc = treeGo.AddComponent<CapsuleCollider>();
+                cc.center = new Vector3(0f, th * 0.42f, 0f);
+                cc.radius = 0.45f;
+                cc.height = th * 0.84f;
+                built.Add(SavePrefab(treeGo, $"{PrefabRoot}/Nature/{prefName}.prefab"));
+            }
+
+            // Dead weathered alpine pine (using 2K Bark014 PBR material)
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_DeadPine.prefab", "Assets/ThirdParty/CC0Tree/SM_DeadPineTree.fbx", 1.85f, true, barkMat, addCapsuleCollider: true));
+
+            // Composite Fallable Realistic Alpine Spruce (Poly Haven stump + hinged multi-order Spruce crown)
             var fallRoot = new GameObject("Tree_Fallable");
-            var stump = InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/tree_stump_01/tree_stump_01.fbx", "Stump", fallRoot.transform, 1.3f, true);
+            InstantiateModelChild("Assets/Echoverse/Art/External/Nature/tree_stump_01/tree_stump_01.gltf", "Stump", fallRoot.transform, 1.45f, true);
             var topplePivot = new GameObject("TopplePivot");
             topplePivot.transform.SetParent(fallRoot.transform, false);
-            topplePivot.transform.localPosition = new Vector3(0f, 0.35f, 0f);
-            var pineBody = InstantiateModelChild("Assets/ThirdParty/Quaternius/Nature/PineTree_1.glb", "Crown", topplePivot.transform, 3.8f, true);
-            pineBody.transform.localPosition = new Vector3(0f, -0.35f, 0f);
+            topplePivot.transform.localPosition = new Vector3(0f, 0.48f, 0f);
+            var fallBody = EchoverseRealisticTreeGenerator.BuildTreeObject("FallCrown_Spruce", RealisticTreeSpecies.AlpineSpruce, 909, 12.4f);
+            fallBody.transform.SetParent(topplePivot.transform, false);
+            fallBody.transform.localPosition = new Vector3(0f, -0.48f, 0f);
             var col = topplePivot.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 4.8f, 0f);
+            col.center = new Vector3(0f, 5.2f, 0f);
             col.radius = 0.55f;
-            col.height = 9.6f;
+            col.height = 10.4f;
             built.Add(SavePrefab(fallRoot, $"{PrefabRoot}/Nature/Tree_Fallable.prefab"));
 
-            // Dead trunks, branches, stumps
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_A.prefab", "Assets/ThirdParty/PolyHaven/Models/dead_tree_trunk/dead_tree_trunk.fbx", 1.4f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_B.prefab", "Assets/ThirdParty/PolyHaven/Models/dead_tree_trunk_02/dead_tree_trunk_02.fbx", 1.4f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DryBranches.prefab", "Assets/ThirdParty/PolyHaven/Models/dry_branches_medium_01/dry_branches_medium_01.fbx", 1.2f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/TreeStump.prefab", "Assets/ThirdParty/PolyHaven/Models/tree_stump_01/tree_stump_01.fbx", 1.25f, true, AddBoxCollider: true));
+            // Forest detritus & new Poly Haven 3D wildflowers/shrubs
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_A.prefab", "Assets/ThirdParty/PolyHaven/Models/dead_tree_trunk/dead_tree_trunk.fbx", 1.45f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_B.prefab", "Assets/Echoverse/Art/External/Nature/dead_tree_trunk_02/dead_tree_trunk_02.gltf", 1.45f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DryBranches.prefab", "Assets/ThirdParty/PolyHaven/Models/dry_branches_medium_01/dry_branches_medium_01.fbx", 1.25f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/TreeStump.prefab", "Assets/Echoverse/Art/External/Nature/tree_stump_01/tree_stump_01.gltf", 1.35f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/TreeStump_B.prefab", "Assets/ThirdParty/PolyHaven/Models/tree_stump_02/tree_stump_02.gltf", 1.35f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/RootCluster.prefab", "Assets/ThirdParty/PolyHaven/Models/root_cluster_01/root_cluster_01.gltf", 0.95f, true));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/BarkDebris.prefab", "Assets/ThirdParty/PolyHaven/Models/bark_debris_01/bark_debris_01.gltf", "bark_debris_01_d", 1.4f));
 
-            // Bushes, ferns, shrubs, grass, flowers
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Bush_Green.prefab", "Assets/ThirdParty/Quaternius/Nature/Bush_1.glb", 1.45f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Bush_Berries.prefab", "Assets/ThirdParty/Quaternius/Nature/BushBerries_1.glb", 1.45f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Fern.prefab", "Assets/ThirdParty/PolyHaven/Models/fern_02/fern_02.fbx", 1.1f, true, fernMat));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_01/shrub_01.fbx", 1.2f, true, shrubMat));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/GrassTuft.prefab", "Assets/ThirdParty/PolyHaven/Models/grass_medium_01/grass_medium_01.fbx", 0.9f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Flower_A.prefab", "Assets/ThirdParty/Quaternius/Nature/Flower_1.glb", 0.9f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Flower_B.prefab", "Assets/ThirdParty/Quaternius/Nature/Flower_2.glb", 0.9f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Flower_C.prefab", "Assets/ThirdParty/Quaternius/Nature/Flower_3.glb", 0.9f, true));
+            // Photo-realistic understory shrubs, ferns, grass, and wildflowers
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Fern.prefab", "Assets/ThirdParty/PolyHaven/Models/fern_02/fern_02.fbx", 1.35f, true, fernMat));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_01/shrub_01.fbx", 1.35f, true, shrubMat));
+            string searsiaPref = SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub_Searsia.prefab", "Assets/Echoverse/Art/External/Nature/searsia_lucida/searsia_lucida.gltf", 1.25f, true);
+            TintShrubMaterialsGreen("Assets/Echoverse/Art/External/Nature/searsia_lucida", new Color(0.38f, 0.52f, 0.24f, 1f));
+            built.Add(searsiaPref);
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Grass_Bermuda.prefab", "Assets/Echoverse/Art/External/Nature/grass_bermuda_01/grass_bermuda_01.gltf", 1.65f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Flower_Celandine.prefab", "Assets/Echoverse/Art/External/Nature/celandine_01/celandine_01.gltf", 1.15f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub_Sorrel.prefab", "Assets/Echoverse/Art/External/Nature/shrub_sorrel_01/shrub_sorrel_01.gltf", 1.20f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Weed_Plant.prefab", "Assets/Echoverse/Art/External/Nature/weed_plant_02/weed_plant_02.gltf", 1.15f, true));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_LargeA.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_02/shrub_02.gltf", "shrub_02_b", 0.95f));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_LargeB.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_02/shrub_02.gltf", "shrub_02_c", 0.85f));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_Bank.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_03/shrub_03.gltf", "shrub_03_a", 2.4f));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub_Low.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_04/shrub_04.gltf", 2.1f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/GrassTuft.prefab", "Assets/ThirdParty/PolyHaven/Models/grass_medium_01/grass_medium_01.fbx", 1.05f, true));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Grass_Tall.prefab", "Assets/ThirdParty/PolyHaven/Models/grass_medium_02/grass_medium_02.gltf", "grass_medium_02_e", 1.55f));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/MossPatch.prefab", "Assets/ThirdParty/PolyHaven/Models/moss_01/moss_01.gltf", 2.8f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/NettleClump.prefab", "Assets/ThirdParty/PolyHaven/Models/nettle_plant/nettle_plant.gltf", 1.15f, true));
+            // Real botanical wildflower scale (~0.35m-0.55m clumps, NEVER 3m monster plants!)
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Flower_Gazania.prefab", "Assets/ThirdParty/PolyHaven/Models/flower_gazania/flower_gazania.gltf", "flower_gazania_g_LOD0", 0.38f));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Flower_Ursinia.prefab", "Assets/ThirdParty/PolyHaven/Models/flower_ursinia/flower_ursinia.gltf", "flower_ursinia_a_LOD0", 0.42f));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Flower_Dandelion.prefab", "Assets/ThirdParty/PolyHaven/Models/dandelion_01/dandelion_01.fbx", "dandelion_01_a_LOD1", 0.42f));
         }
 
         private static void BuildRockPrefabs(List<string> built)
         {
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Boulder_01.prefab", "Assets/ThirdParty/PolyHaven/Models/boulder_01/boulder_01.fbx", 2.2f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_07.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_07/rock_07.fbx", 1.8f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_Moss.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_moss_set_01/rock_moss_set_01.fbx", 1.6f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_01.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_face_01/rock_face_01.fbx", 3.6f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_02.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_face_02/rock_face_02.fbx", 3.6f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_Mountain.prefab", "Assets/ThirdParty/PolyHaven/Models/namaqualand_cliff_01/namaqualand_cliff_01.fbx", 5.2f, true, AddBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Boulder_01.prefab", "Assets/ThirdParty/PolyHaven/Models/boulder_01/boulder_01.fbx", 2.2f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_07.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_07/rock_07.fbx", 1.9f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_Moss.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_moss_set_01/rock_moss_set_01.fbx", 1.6f, true, addBoxCollider: true));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Rocks/Rock_MossB.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_moss_set_02/rock_moss_set_02.gltf", "rock_moss_set_02_rock10", 1.35f, addBoxCollider: true));
+            built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Rocks/Rock_MossC.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_moss_set_02/rock_moss_set_02.gltf", "rock_moss_set_02_rock13", 1.35f, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_01.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_face_01/rock_face_01.fbx", 3.6f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_02.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_face_02/rock_face_02.fbx", 3.6f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_Mountain.prefab", "Assets/ThirdParty/PolyHaven/Models/namaqualand_cliff_01/namaqualand_cliff_01.fbx", 5.2f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_MountainSide.prefab", "Assets/ThirdParty/PolyHaven/Models/mountainside/mountainside.gltf", 2.4f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_CoastalWall.prefab", "Assets/ThirdParty/PolyHaven/Models/coastal_cliff_01/coastal_cliff_01.gltf", 0.55f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_Namaqua.prefab", "Assets/Echoverse/Art/External/Rocks/namaqualand_cliff_02/namaqualand_cliff_02.gltf", 1.85f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_MossSet01.prefab", "Assets/Echoverse/Art/External/Rocks/rock_moss_set_01/rock_moss_set_01.gltf", 1.45f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Boulder_NamaquaA.prefab", "Assets/Echoverse/Art/External/Rocks/namaqualand_boulder_02/namaqualand_boulder_02.gltf", 1.35f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Boulder_NamaquaB.prefab", "Assets/Echoverse/Art/External/Rocks/namaqualand_boulder_03/namaqualand_boulder_03.gltf", 1.35f, true, addBoxCollider: true));
 
-            // Dynamic Rockfall Boulder prefab (for Region A rockfall events)
+            // Dynamic Rockfall Boulder prefab with realistic PhysicsMaterial
+            var rockPhys = new PhysicsMaterial("RockfallPhysics") { bounciness = 0.08f, dynamicFriction = 0.72f, staticFriction = 0.85f, bounceCombine = PhysicsMaterialCombine.Minimum };
+            AssetDatabase.CreateAsset(rockPhys, $"{FixedMatRoot}/RockfallPhysics.physicMaterial");
+
             var rf = new GameObject("RockfallBoulder");
-            InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/boulder_01/boulder_01.fbx", "Mesh", rf.transform, 1.35f, false);
+            InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/boulder_01/boulder_01.fbx", "Mesh", rf.transform, 1.45f, false);
             var sc = rf.AddComponent<SphereCollider>();
-            sc.radius = 0.85f;
+            sc.radius = 0.90f;
+            sc.sharedMaterial = rockPhys;
             built.Add(SavePrefab(rf, $"{PrefabRoot}/Rocks/RockfallBoulder.prefab"));
         }
 
         private static void BuildStructurePrefabs(List<string> built)
         {
-            built.Add(SaveStructurePrefab($"{PrefabRoot}/Structures/House_CottageA.prefab", "Assets/ThirdParty/Quaternius/Village/House_1.glb", 2.3f, new Vector3(0.8f, 7.6f, 0.6f), new Vector3(0f, 2.2f, 2.5f)));
-            built.Add(SaveStructurePrefab($"{PrefabRoot}/Structures/House_CottageB.prefab", "Assets/ThirdParty/Quaternius/Village/House_2.glb", 2.3f, new Vector3(-0.7f, 7.4f, 0.4f), new Vector3(0f, 2.2f, 2.6f)));
-            built.Add(SaveStructurePrefab($"{PrefabRoot}/Structures/House_CottageC.prefab", "Assets/ThirdParty/Quaternius/Village/House_3.glb", 2.3f, new Vector3(0.6f, 7.3f, -0.5f), new Vector3(0f, 2.2f, 2.4f)));
-            built.Add(SaveStructurePrefab($"{PrefabRoot}/Structures/Building_Inn.prefab", "Assets/ThirdParty/Quaternius/Village/Inn.glb", 2.4f, new Vector3(1.1f, 8.2f, 0.8f), new Vector3(0f, 2.5f, 3.6f)));
-            built.Add(SaveStructurePrefab($"{PrefabRoot}/Structures/Building_Blacksmith.prefab", "Assets/ThirdParty/Quaternius/Village/Blacksmith.glb", 2.3f, new Vector3(-0.8f, 6.2f, 0.5f), new Vector3(0f, 2.0f, 2.8f)));
+            var bricksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Bricks105_Mat.mat");
+            var plasterMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Plaster001_Mat.mat");
+            var roofMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_RoofingTiles_Mat.mat");
+            var planksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            var pavingMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_PavingStones_Mat.mat");
+            var rock064Mat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Rock064_Mat.mat");
+            var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat");
+            var winMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_WindowEmissive_Mat.mat");
 
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Building_Gazebo.prefab", "Assets/ThirdParty/Quaternius/Village/Gazebo.glb", 3.6f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Structure_Well.prefab", "Assets/ThirdParty/Quaternius/Village/Well.glb", 2.1f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Fence_Wood.prefab", "Assets/ThirdParty/Quaternius/Village/Fence.glb", 1.8f, true, AddBoxCollider: true));
+            // Upgrade village buildings with full ambientCG PBR materials + deep Stone Foundation Plinth (never floating!)
+            built.Add(SavePbrStructurePrefab($"{PrefabRoot}/Structures/House_CottageA.prefab", "Assets/ThirdParty/Quaternius/Village/House_1.glb", 2.35f, new Vector3(0.8f, 7.6f, 0.6f), new Vector3(0f, 2.2f, 2.5f), true, false));
+            built.Add(SavePbrStructurePrefab($"{PrefabRoot}/Structures/House_CottageB.prefab", "Assets/ThirdParty/Quaternius/Village/House_2.glb", 2.35f, new Vector3(-0.7f, 7.4f, 0.4f), new Vector3(0f, 2.2f, 2.6f), true, true));
+            // House_3.glb was a flat-topped unfinished box tower; replace House_CottageC with pitched-roof House_2/House_1 variant!
+            built.Add(SavePbrStructurePrefab($"{PrefabRoot}/Structures/House_CottageC.prefab", "Assets/ThirdParty/Quaternius/Village/House_1.glb", 2.15f, new Vector3(0.7f, 7.0f, 0.5f), new Vector3(0f, 2.1f, 2.4f), false, true));
+            built.Add(SavePbrStructurePrefab($"{PrefabRoot}/Structures/Building_Inn.prefab", "Assets/ThirdParty/Quaternius/Village/Inn.glb", 2.45f, new Vector3(1.1f, 8.2f, 0.8f), new Vector3(0f, 2.5f, 3.6f), true, true));
+            built.Add(SavePbrStructurePrefab($"{PrefabRoot}/Structures/Building_Blacksmith.prefab", "Assets/ThirdParty/Quaternius/Village/Blacksmith.glb", 2.35f, new Vector3(-0.8f, 6.2f, 0.5f), new Vector3(0f, 2.0f, 2.8f), false, false));
 
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Bridge_Wood.prefab", "Assets/ThirdParty/Kenney/Nature/bridge_wood.glb", 9.5f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Bridge_Stone.prefab", "Assets/ThirdParty/Kenney/Nature/bridge_stone.glb", 10.5f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Dock_Pier.prefab", "Assets/ThirdParty/PolyHaven/Models/modular_wooden_pier/modular_wooden_pier.fbx", 0.52f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Dock_Small.prefab", "Assets/ThirdParty/Quaternius/Props/Dock_Long.glb", 0.42f, true, AddBoxCollider: true));
+            built.Add(SaveGroundedPbrVillageAsset($"{PrefabRoot}/Structures/Building_Gazebo.prefab", "Assets/ThirdParty/Quaternius/Village/Gazebo.glb", 3.65f, true));
+            built.Add(SaveGroundedPbrVillageAsset($"{PrefabRoot}/Structures/Structure_Well.prefab", "Assets/ThirdParty/Quaternius/Village/Well.glb", 2.15f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Fence_Wood.prefab", "Assets/ThirdParty/Quaternius/Village/Fence.glb", 1.85f, true, planksMat, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Interactive_FenceGate.prefab", "Assets/ThirdParty/Kenney/FantasyTown/fence-gate.glb", 2.6f, true, planksMat, addBoxCollider: true));
 
-            // Interactive Wall + Hinged Door
-            var doorWall = new GameObject("Interactive_DoorWall");
-            var doorAsset = InstantiateModelChild("Assets/ThirdParty/Kenney/FantasyTown/wall-wood-door.glb", "DoorAssembly", doorWall.transform, 2.8f, true);
-            doorWall.AddComponent<BoxCollider>().size = new Vector3(0.4f, 2.8f, 2.8f);
-            doorWall.GetComponent<BoxCollider>().center = new Vector3(0f, 1.4f, 0f);
-            built.Add(SavePrefab(doorWall, $"{PrefabRoot}/Structures/Interactive_DoorWall.prefab"));
+            // Detailed Multi-Part Semi-Realistic STONE ARCH BRIDGE (replaces Kenney block bridge!)
+            var stoneBridge = new GameObject("Bridge_Stone");
+            // Cobble deck (14m span x 4.6m wide)
+            CreateBoxPart("Deck", stoneBridge.transform, new Vector3(0f, 0.72f, 0f), new Vector3(15.2f, 0.42f, 4.8f), Vector3.zero, pavingMat);
+            // Deep stone abutment piers extending -3.2m into riverbanks
+            CreateBoxPart("WestPier", stoneBridge.transform, new Vector3(-6.2f, -0.95f, 0f), new Vector3(2.8f, 3.6f, 5.2f), Vector3.zero, bricksMat);
+            CreateBoxPart("EastPier", stoneBridge.transform, new Vector3(6.2f, -0.95f, 0f), new Vector3(2.8f, 3.6f, 5.2f), Vector3.zero, bricksMat);
+            CreateBoxPart("CenterPier", stoneBridge.transform, new Vector3(0f, -1.25f, 0f), new Vector3(1.8f, 3.8f, 5.0f), Vector3.zero, rock064Mat);
+            // Beveled masonry parapets + corner pillars
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = side * 2.22f;
+                CreateBoxPart($"Parapet_{side}", stoneBridge.transform, new Vector3(0f, 1.38f, z), new Vector3(15.2f, 0.95f, 0.45f), Vector3.zero, bricksMat);
+                CreateBoxPart($"Coping_{side}", stoneBridge.transform, new Vector3(0f, 1.90f, z), new Vector3(15.4f, 0.16f, 0.56f), Vector3.zero, pavingMat);
+                for (float px = -7.0f; px <= 7.1f; px += 7.0f)
+                    CreateBoxPart($"Post_{side}_{px}", stoneBridge.transform, new Vector3(px, 1.55f, z), new Vector3(0.68f, 1.45f, 0.68f), Vector3.zero, bricksMat);
+            }
+            var sbCol = stoneBridge.AddComponent<BoxCollider>();
+            sbCol.center = new Vector3(0f, 0.8f, 0f);
+            sbCol.size = new Vector3(15.4f, 2.2f, 5.0f);
+            built.Add(SavePrefab(stoneBridge, $"{PrefabRoot}/Structures/Bridge_Stone.prefab"));
 
-            // Interactive Shutters Wall
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Interactive_WindowShutters.prefab", "Assets/ThirdParty/Kenney/FantasyTown/wall-wood-window-shutters.glb", 2.8f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Interactive_FenceGate.prefab", "Assets/ThirdParty/Kenney/FantasyTown/fence-gate.glb", 2.6f, true, AddBoxCollider: true));
+            // Detailed Multi-Part Semi-Realistic TIMBER TRUSS BRIDGE (replaces Kenney block wood bridge!)
+            var woodBridge = new GameObject("Bridge_Wood");
+            CreateBoxPart("WestStoneAbutment", woodBridge.transform, new Vector3(-6.4f, -0.85f, 0f), new Vector3(2.4f, 3.2f, 4.6f), Vector3.zero, rock064Mat);
+            CreateBoxPart("EastStoneAbutment", woodBridge.transform, new Vector3(6.4f, -0.85f, 0f), new Vector3(2.4f, 3.2f, 4.6f), Vector3.zero, rock064Mat);
+            CreateBoxPart("BeamLeft", woodBridge.transform, new Vector3(0f, 0.48f, -1.7f), new Vector3(14.4f, 0.42f, 0.36f), Vector3.zero, planksMat);
+            CreateBoxPart("BeamRight", woodBridge.transform, new Vector3(0f, 0.48f, 1.7f), new Vector3(14.4f, 0.42f, 0.36f), Vector3.zero, planksMat);
+            // Individual rustic deck planks for close-up realism
+            for (int pi = -14; pi <= 14; pi++)
+                CreateBoxPart($"Plank_{pi}", woodBridge.transform, new Vector3(pi * 0.48f, 0.72f, 0f), new Vector3(0.42f, 0.14f, 4.2f), Vector3.zero, planksMat);
+            // Timber posts + guard rails + diagonal knee braces
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = side * 1.96f;
+                CreateBoxPart($"Handrail_{side}", woodBridge.transform, new Vector3(0f, 1.66f, z), new Vector3(14.4f, 0.16f, 0.22f), Vector3.zero, planksMat);
+                CreateBoxPart($"MidRail_{side}", woodBridge.transform, new Vector3(0f, 1.22f, z), new Vector3(14.4f, 0.11f, 0.14f), Vector3.zero, planksMat);
+                for (float px = -6.0f; px <= 6.1f; px += 3.0f)
+                    CreateBoxPart($"Post_{side}_{px}", woodBridge.transform, new Vector3(px, 1.24f, z), new Vector3(0.24f, 1.25f, 0.24f), Vector3.zero, planksMat);
+            }
+            var wbCol = woodBridge.AddComponent<BoxCollider>();
+            wbCol.center = new Vector3(0f, 0.7f, 0f);
+            wbCol.size = new Vector3(14.6f, 2.0f, 4.4f);
+            built.Add(SavePrefab(woodBridge, $"{PrefabRoot}/Structures/Bridge_Wood.prefab"));
+
+            // Realistic Lake & River Piers (Poly Haven Photogrammetry Timber Piers)
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Dock_Pier.prefab", "Assets/Echoverse/Art/External/Architecture/modular_wooden_pier/modular_wooden_pier.gltf", 1.15f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Dock_Small.prefab", "Assets/Echoverse/Art/External/Architecture/modular_wooden_pier/modular_wooden_pier.gltf", 0.92f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Structures/Structure_StoneRetainingWall.prefab", "Assets/Echoverse/Art/External/Architecture/modular_fort_01/modular_fort_01.gltf", 0.72f, true, addBoxCollider: true));
         }
 
         private static void BuildMechanicalPrefabs(List<string> built)
         {
-            // 1. Windmill (Quaternius Mill.glb already has separated child Mill_Blades)
+            var planksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            var bricksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Bricks105_Mat.mat");
+            var rockMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Rock064_Mat.mat");
+            var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat");
+
+            // 1. Windmill (PBR materials + stone foundation)
             var wm = new GameObject("Mechanical_Windmill");
             var millModel = InstantiateModelChild("Assets/ThirdParty/Quaternius/Village/Mill.glb", "MillBody", wm.transform, 2.5f, true);
+            UpgradeVillageModelMaterials(millModel);
             var rotor = millModel.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.Contains("Blades"));
             if (rotor != null) rotor.name = "MillRotor";
+            CreateBoxPart("StoneFoundation", wm.transform, new Vector3(0f, -0.55f, 0f), new Vector3(6.4f, 1.4f, 6.4f), Vector3.zero, bricksMat);
             var wmCol = wm.AddComponent<BoxCollider>();
             wmCol.center = new Vector3(0f, 5.5f, 0f);
             wmCol.size = new Vector3(7.0f, 11.0f, 6.2f);
             built.Add(SavePrefab(wm, $"{PrefabRoot}/Mechanical/Mechanical_Windmill.prefab"));
 
-            // 2. Watermill (Quaternius Sawmill + Kenney watermill wheel on side)
+            // 2. Watermill (PBR Sawmill + detailed timber waterwheel with radial paddles)
             var wat = new GameObject("Mechanical_Watermill");
-            InstantiateModelChild("Assets/ThirdParty/Quaternius/Village/Sawmill.glb", "SawmillBody", wat.transform, 2.3f, true);
+            var sawBody = InstantiateModelChild("Assets/ThirdParty/Quaternius/Village/Sawmill.glb", "SawmillBody", wat.transform, 2.35f, true);
+            UpgradeVillageModelMaterials(sawBody);
+            CreateBoxPart("MillStonePlinth", wat.transform, new Vector3(0f, -0.6f, 0f), new Vector3(8.8f, 1.5f, 7.2f), Vector3.zero, bricksMat);
             var wheelPivot = new GameObject("WaterWheelRotor");
             wheelPivot.transform.SetParent(wat.transform, false);
-            wheelPivot.transform.localPosition = new Vector3(5.35f, 1.95f, 0.2f);
-            var wheelMesh = InstantiateModelChild("Assets/ThirdParty/Kenney/FantasyTown/watermill.glb", "WheelVisual", wheelPivot.transform, 2.35f, false);
-            wheelMesh.transform.localPosition = Vector3.zero;
+            wheelPivot.transform.localPosition = new Vector3(5.15f, 1.85f, 0.2f);
+            // Build detailed timber & iron spoked overshot waterwheel (replaces tiny low-poly toy wheel!)
+            CreateCylinderPart("WheelAxle", wheelPivot.transform, Vector3.zero, new Vector3(0.42f, 1.5f, 0.42f), new Vector3(0, 0, 90), ironMat);
+            for (int s = 0; s < 8; s++)
+            {
+                float ang = s * 45f;
+                Vector3 rot = new Vector3(ang, 0f, 0f);
+                var spokeHolder = new GameObject($"SpokeGroup_{s}");
+                spokeHolder.transform.SetParent(wheelPivot.transform, false);
+                spokeHolder.transform.localEulerAngles = rot;
+                CreateBoxPart("SpokeL", spokeHolder.transform, new Vector3(-0.62f, 0f, 0f), new Vector3(0.14f, 3.8f, 0.18f), Vector3.zero, planksMat);
+                CreateBoxPart("SpokeR", spokeHolder.transform, new Vector3(0.62f, 0f, 0f), new Vector3(0.14f, 3.8f, 0.18f), Vector3.zero, planksMat);
+                CreateBoxPart("Paddle", spokeHolder.transform, new Vector3(0f, 1.92f, 0f), new Vector3(1.36f, 0.34f, 0.12f), new Vector3(24f, 0f, 0f), planksMat);
+            }
             var watCol = wat.AddComponent<BoxCollider>();
             watCol.center = new Vector3(0f, 3.3f, 0f);
             watCol.size = new Vector3(9.8f, 6.6f, 7.6f);
             built.Add(SavePrefab(wat, $"{PrefabRoot}/Mechanical/Mechanical_Watermill.prefab"));
 
-            // 3. Bell Tower (Quaternius Bell_Tower + separate animated Bell pivot)
+            // 3. Bell Tower (PBR materials + stone plinth)
             var bt = new GameObject("Mechanical_BellTower");
-            InstantiateModelChild("Assets/ThirdParty/Quaternius/Village/Bell_Tower.glb", "TowerBody", bt.transform, 2.2f, true);
+            var btBody = InstantiateModelChild("Assets/ThirdParty/Quaternius/Village/Bell_Tower.glb", "TowerBody", bt.transform, 2.25f, true);
+            UpgradeVillageModelMaterials(btBody);
+            CreateBoxPart("TowerFoundation", bt.transform, new Vector3(0f, -0.55f, 0f), new Vector3(4.1f, 1.4f, 4.1f), Vector3.zero, bricksMat);
             var bellPivot = new GameObject("BellPivot");
             bellPivot.transform.SetParent(bt.transform, false);
             bellPivot.transform.localPosition = new Vector3(0f, 8.15f, 0f);
@@ -444,85 +1013,116 @@ namespace Echoverse.EditorTools
             btCol.size = new Vector3(4.2f, 10.4f, 4.6f);
             built.Add(SavePrefab(bt, $"{PrefabRoot}/Mechanical/Mechanical_BellTower.prefab"));
 
-            // 4. Water Gate Sluice (Rock/stone frame + movable wood sluice leaf)
-            var rockMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Rock058_Crag_Mat.mat");
-            var woodMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Wood049_Sluice_Mat.mat");
+            // 4. Detailed STONE MASONRY SLUICE DAM & WATER GATE (Replaces 4 primitive cubes!)
             var gate = new GameObject("Mechanical_WaterGate");
-            CreatePrimitivePart("LeftPier", PrimitiveType.Cube, gate.transform, new Vector3(-2.6f, 1.7f, 0f), new Vector3(1.1f, 3.4f, 1.6f), rockMat);
-            CreatePrimitivePart("RightPier", PrimitiveType.Cube, gate.transform, new Vector3(2.6f, 1.7f, 0f), new Vector3(1.1f, 3.4f, 1.6f), rockMat);
-            CreatePrimitivePart("TopBeam", PrimitiveType.Cube, gate.transform, new Vector3(0f, 3.45f, 0f), new Vector3(6.6f, 0.55f, 1.4f), woodMat);
-            var leaf = CreatePrimitivePart("GateLeaf", PrimitiveType.Cube, gate.transform, new Vector3(0f, 1.25f, 0f), new Vector3(4.15f, 2.5f, 0.35f), woodMat);
+            CreateBoxPart("LeftMasonryPier", gate.transform, new Vector3(-3.0f, 0.6f, 0f), new Vector3(1.8f, 5.2f, 2.6f), Vector3.zero, bricksMat);
+            CreateBoxPart("RightMasonryPier", gate.transform, new Vector3(3.0f, 0.6f, 0f), new Vector3(1.8f, 5.2f, 2.6f), Vector3.zero, bricksMat);
+            CreateBoxPart("LeftWingWall", gate.transform, new Vector3(-5.2f, 0.2f, 0.4f), new Vector3(3.2f, 4.4f, 1.6f), new Vector3(0, -14f, 0), rockMat);
+            CreateBoxPart("RightWingWall", gate.transform, new Vector3(5.2f, 0.2f, 0.4f), new Vector3(3.2f, 4.4f, 1.6f), new Vector3(0, 14f, 0), rockMat);
+            CreateBoxPart("SillThreshold", gate.transform, new Vector3(0f, -0.7f, 0f), new Vector3(5.0f, 1.2f, 2.4f), Vector3.zero, bricksMat);
+            CreateBoxPart("OverheadTimberBeam", gate.transform, new Vector3(0f, 3.65f, 0f), new Vector3(7.4f, 0.55f, 1.3f), Vector3.zero, planksMat);
+            CreateBoxPart("WinchBox", gate.transform, new Vector3(0f, 4.05f, 0f), new Vector3(1.4f, 0.55f, 0.9f), Vector3.zero, ironMat);
+            // Movable Sluice GateLeaf with horizontal beams & iron hoist rods
+            var leaf = new GameObject("GateLeaf");
+            leaf.transform.SetParent(gate.transform, false);
+            leaf.transform.localPosition = new Vector3(0f, 1.1f, 0f);
+            CreateBoxPart("TimberPanel", leaf.transform, Vector3.zero, new Vector3(4.3f, 2.6f, 0.34f), Vector3.zero, planksMat);
+            CreateBoxPart("IronStrapTop", leaf.transform, new Vector3(0f, 0.95f, 0f), new Vector3(4.38f, 0.16f, 0.42f), Vector3.zero, ironMat);
+            CreateBoxPart("IronStrapMid", leaf.transform, new Vector3(0f, 0f, 0f), new Vector3(4.38f, 0.16f, 0.42f), Vector3.zero, ironMat);
+            CreateBoxPart("IronStrapBot", leaf.transform, new Vector3(0f, -0.95f, 0f), new Vector3(4.38f, 0.16f, 0.42f), Vector3.zero, ironMat);
+            CreateBoxPart("HoistRodL", leaf.transform, new Vector3(-1.35f, 2.0f, 0f), new Vector3(0.12f, 2.4f, 0.12f), Vector3.zero, ironMat);
+            CreateBoxPart("HoistRodR", leaf.transform, new Vector3(1.35f, 2.0f, 0f), new Vector3(0.12f, 2.4f, 0.12f), Vector3.zero, ironMat);
             var gateCol = gate.AddComponent<BoxCollider>();
-            gateCol.center = new Vector3(0f, 1.75f, 0f);
-            gateCol.size = new Vector3(6.4f, 3.5f, 1.8f);
+            gateCol.center = new Vector3(0f, 1.8f, 0f);
+            gateCol.size = new Vector3(7.6f, 4.4f, 2.6f);
             built.Add(SavePrefab(gate, $"{PrefabRoot}/Mechanical/Mechanical_WaterGate.prefab"));
         }
 
         private static void BuildWildlifePrefabs(List<string> built, Dictionary<string, RuntimeAnimatorController> controllers)
         {
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Deer.prefab", "Assets/ThirdParty/Quaternius/Animals/Deer.glb", 0.38f, true, controllers["Deer"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Stag.prefab", "Assets/ThirdParty/Quaternius/Animals/Stag.glb", 0.36f, true, controllers["Stag"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Fox.prefab", "Assets/ThirdParty/Quaternius/Animals/Fox.glb", 0.25f, true, controllers["Fox"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Wolf.prefab", "Assets/ThirdParty/Quaternius/Animals/Wolf.glb", 0.31f, true, controllers["Wolf"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_FishA.prefab", "Assets/ThirdParty/Quaternius/Animals/Fish1.glb", 0.08f, false, controllers["Fish1"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_FishB.prefab", "Assets/ThirdParty/Quaternius/Animals/Fish2.glb", 0.06f, false, controllers["Fish2"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Stork.prefab", "Assets/ThirdParty/ThreeJS/Stork.glb", 0.0085f, false, controllers["Stork"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Parrot.prefab", "Assets/ThirdParty/ThreeJS/Parrot.glb", 0.007f, false, controllers["Parrot"]));
-            built.Add(SaveAnimatedPrefab($"{PrefabRoot}/Wildlife/Wildlife_Bee.prefab", "Assets/ThirdParty/Quaternius/Animals/Bee.glb", 0.055f, false, controllers["Bee"]));
+            var furBump = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ThirdParty/AmbientCG/Ground037/Ground037_1K-JPG_NormalGL.jpg");
+
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Deer.prefab", "Assets/ThirdParty/Quaternius/Animals/Deer.glb", 0.46f, true, controllers["Deer"], furBump));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Stag.prefab", "Assets/ThirdParty/Quaternius/Animals/Stag.glb", 0.44f, true, controllers["Stag"], furBump));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Fox.prefab", "Assets/ThirdParty/Quaternius/Animals/Fox.glb", 0.30f, true, controllers["Fox"], furBump));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Wolf.prefab", "Assets/ThirdParty/Quaternius/Animals/Wolf.glb", 0.36f, true, controllers["Wolf"], furBump));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_FishA.prefab", "Assets/ThirdParty/Quaternius/Animals/Fish1.glb", 0.11f, false, controllers["Fish1"], null));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_FishB.prefab", "Assets/ThirdParty/Quaternius/Animals/Fish2.glb", 0.09f, false, controllers["Fish2"], null));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Stork.prefab", "Assets/ThirdParty/ThreeJS/Stork.glb", 0.0115f, false, controllers["Stork"], null));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Parrot.prefab", "Assets/ThirdParty/ThreeJS/Parrot.glb", 0.0095f, false, controllers["Parrot"], null));
+            built.Add(SaveAnimatedWildlifePrefab($"{PrefabRoot}/Wildlife/Wildlife_Bee.prefab", "Assets/ThirdParty/Quaternius/Animals/Bee.glb", 0.065f, false, controllers["Bee"], null));
         }
 
         private static void BuildPropPrefabs(List<string> built)
         {
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Tent.prefab", "Assets/ThirdParty/Quaternius/Survival/Tent.glb", 0.16f, true, AddBoxCollider: true));
+            var barkMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Bark012_Mat.mat");
+            var emberMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Campfire_Embers_Mat.mat");
+            var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat");
 
-            // Composite Campfire Pit (PolyHaven stones + Quaternius Bonfire logs + PointLight)
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Tent.prefab", "Assets/ThirdParty/Quaternius/Survival/Tent.glb", 0.18f, true, addBoxCollider: true));
+
+            // Upgraded Detailed Campfire Pit (Poly Haven stones + charred radial logs + glowing ash/ember bed + PointLight)
             var pit = new GameObject("Prop_CampfirePit");
-            InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/stone_fire_pit/stone_fire_pit.fbx", "Stones", pit.transform, 1.3f, true);
-            InstantiateModelChild("Assets/ThirdParty/Quaternius/Survival/Bonfire.glb", "Logs", pit.transform, 0.8f, true);
+            InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/stone_fire_pit/stone_fire_pit.fbx", "Stones", pit.transform, 1.45f, true);
+            CreateCylinderPart("EmberAshBed", pit.transform, new Vector3(0f, 0.14f, 0f), new Vector3(1.05f, 0.08f, 1.05f), Vector3.zero, emberMat);
+            for (int i = 0; i < 5; i++)
+            {
+                float ang = i * 72f;
+                CreateCylinderPart($"FireLog_{i}", pit.transform,
+                    new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad) * 0.22f, 0.24f, Mathf.Sin(ang * Mathf.Deg2Rad) * 0.22f),
+                    new Vector3(0.14f, 0.42f, 0.14f),
+                    new Vector3(62f, ang, 0f), barkMat);
+            }
             var fireLightObj = new GameObject("FireLight");
             fireLightObj.transform.SetParent(pit.transform, false);
-            fireLightObj.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            fireLightObj.transform.localPosition = new Vector3(0f, 1.05f, 0f);
             var fl = fireLightObj.AddComponent<Light>();
             fl.type = LightType.Point;
-            fl.color = new Color(1.0f, 0.56f, 0.20f);
-            fl.range = 16f;
-            fl.intensity = 4.5f;
+            fl.color = new Color(1.0f, 0.56f, 0.18f);
+            fl.range = 18f;
+            fl.intensity = 5.2f;
+            fl.shadows = LightShadows.Soft;
             var pitCol = pit.AddComponent<SphereCollider>();
             pitCol.center = new Vector3(0f, 0.45f, 0f);
-            pitCol.radius = 1.0f;
+            pitCol.radius = 1.05f;
             built.Add(SavePrefab(pit, $"{PrefabRoot}/Props/Prop_CampfirePit.prefab"));
 
-            // Lantern Post (Kenney lantern + PointLight)
+            // Poly Haven Street Lamp Post (Replaces thin plain Kenney poles!)
             var lantern = new GameObject("Prop_LanternPost");
-            InstantiateModelChild("Assets/ThirdParty/Kenney/FantasyTown/lantern.glb", "LanternMesh", lantern.transform, 2.0f, true);
+            InstantiateModelChild("Assets/ThirdParty/PolyHaven/Models/street_lamp_01/street_lamp_01.gltf", "LampMesh", lantern.transform, 1.0f, true);
             var llObj = new GameObject("LanternLight");
             llObj.transform.SetParent(lantern.transform, false);
-            llObj.transform.localPosition = new Vector3(0f, 2.75f, 0f);
+            llObj.transform.localPosition = new Vector3(0f, 3.35f, 0f);
             var ll = llObj.AddComponent<Light>();
             ll.type = LightType.Point;
             ll.color = new Color(1.0f, 0.72f, 0.34f);
-            ll.range = 14f;
-            ll.intensity = 3.2f;
-            lantern.AddComponent<CapsuleCollider>().height = 3.1f;
-            lantern.GetComponent<CapsuleCollider>().radius = 0.25f;
-            lantern.GetComponent<CapsuleCollider>().center = new Vector3(0f, 1.55f, 0f);
+            ll.range = 16f;
+            ll.intensity = 3.8f;
+            var lcc = lantern.AddComponent<CapsuleCollider>();
+            lcc.height = 3.8f;
+            lcc.radius = 0.28f;
+            lcc.center = new Vector3(0f, 1.9f, 0f);
             built.Add(SavePrefab(lantern, $"{PrefabRoot}/Props/Prop_LanternPost.prefab"));
 
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_WoodenLantern.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_lantern_01/wooden_lantern_01.fbx", 1.2f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Barrel.prefab", "Assets/ThirdParty/PolyHaven/Models/wine_barrel_01/wine_barrel_01.fbx", 1.15f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Crate.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_crate_01/wooden_crate_01.fbx", 1.15f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bucket.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_bucket_01/wooden_bucket_01.fbx", 1.2f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bench.prefab", "Assets/ThirdParty/PolyHaven/Models/painted_wooden_bench/painted_wooden_bench.fbx", 1.15f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Cart.prefab", "Assets/ThirdParty/Quaternius/Village/Cart.glb", 1.8f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Flag.prefab", "Assets/ThirdParty/Kenney/Pirate/flag-high.glb", 1.6f, true, AddBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_WoodenLantern.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_lantern_01/wooden_lantern_01.fbx", 1.25f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_BrassLantern.prefab", "Assets/ThirdParty/PolyHaven/Models/Lantern_01/Lantern_01.gltf", 2.1f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Barrel.prefab", "Assets/Echoverse/Art/External/Props/Barrel_01/Barrel_01.gltf", 1.15f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Crate.prefab", "Assets/Echoverse/Art/External/Props/wooden_crate_01/wooden_crate_01.gltf", 1.15f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bucket.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_bucket_01/wooden_bucket_01.fbx", 1.2f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bench.prefab", "Assets/ThirdParty/PolyHaven/Models/painted_wooden_bench/painted_wooden_bench.fbx", 1.15f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_PicnicTable.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_picnic_table/wooden_picnic_table.gltf", 1.05f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Axe.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_axe/wooden_axe.gltf", 1.2f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Ladder.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_ladder/wooden_ladder.gltf", 1.15f, true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Cart.prefab", "Assets/ThirdParty/Quaternius/Village/Cart.glb", 1.85f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Flag.prefab", "Assets/ThirdParty/Kenney/Pirate/flag-high.glb", 1.7f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_BannerRed.prefab", "Assets/ThirdParty/Kenney/FantasyTown/banner-red.glb", 2.0f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_BannerGreen.prefab", "Assets/ThirdParty/Kenney/FantasyTown/banner-green.glb", 2.0f, true));
 
-            // Floating boats/rafts/canoe (bottom-grounded at y=0, easy water level placement)
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Boat.prefab", "Assets/ThirdParty/Quaternius/Props/Boat.glb", 0.45f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Rowboat.prefab", "Assets/ThirdParty/Kenney/Pirate/boat-row-small.glb", 1.45f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Canoe.prefab", "Assets/ThirdParty/Kenney/Nature/canoe.glb", 3.4f, true, AddBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Raft.prefab", "Assets/ThirdParty/Quaternius/Survival/Raft.glb", 0.16f, true, AddBoxCollider: true));
+            var planksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Boat.prefab", "Assets/Echoverse/Art/External/Architecture/ship_pinnace/ship_pinnace.gltf", 0.24f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Rowboat.prefab", "Assets/ThirdParty/Kenney/Nature/canoe.glb", 2.8f, true, planksMat, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Canoe.prefab", "Assets/ThirdParty/Kenney/Nature/canoe.glb", 3.4f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Raft.prefab", "Assets/ThirdParty/Quaternius/Survival/Raft.glb", 0.16f, true, addBoxCollider: true));
         }
 
         // ==================== HELPERS ====================
@@ -544,42 +1144,100 @@ namespace Echoverse.EditorTools
             child.transform.localPosition = Vector3.zero;
             child.transform.localRotation = Quaternion.identity;
 
-            if (overrideMat != null)
-            {
-                foreach (var r in child.GetComponentsInChildren<Renderer>(true))
-                {
-                    var mats = new Material[r.sharedMaterials.Length];
-                    for (int i = 0; i < mats.Length; i++) mats[i] = overrideMat;
-                    r.sharedMaterials = mats;
-                }
-            }
+            if (overrideMat != null) AssignMatToRenderers(child, overrideMat);
 
             if (groundToZero)
             {
                 var bounds = ComputeWorldBounds(child);
                 if (bounds.size.sqrMagnitude > 0.0001f)
-                {
                     child.transform.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
-                }
             }
             return child;
         }
 
-        private static string SaveGroundedModelPrefab(
-            string prefabPath, string modelPath, float scale, bool groundToZero,
-            Material overrideMat = null, bool AddCapsuleCollider = false, bool AddBoxCollider = false)
+        private static void AssignMatToRenderers(GameObject go, Material mat)
+        {
+            if (mat == null) return;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                r.sharedMaterials = mats;
+            }
+        }
+
+        private static void TintShrubMaterialsGreen(string folderPath, Color greenTint)
+        {
+            var guids = AssetDatabase.FindAssets("t:Material", new[] { folderPath });
+            foreach (var g in guids)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(g));
+                if (m == null) continue;
+                if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", greenTint);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", greenTint);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", greenTint);
+                if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 0.88f);
+                if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.14f);
+                EditorUtility.SetDirty(m);
+            }
+        }
+
+        private static string SaveGroundedChildVariantPrefab(string prefabPath, string modelPath, string childName, float scale, bool addBoxCollider = false)
         {
             var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
-            var child = InstantiateModelChild(modelPath, "Visual", root.transform, scale, groundToZero, overrideMat);
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (src != null)
+            {
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
+                var targetChild = inst.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.Equals(childName, StringComparison.OrdinalIgnoreCase));
+                if (targetChild != null)
+                {
+                    // Keep only target child's mesh filter + renderer cleanly centered at origin
+                    var mfSrc = targetChild.GetComponent<MeshFilter>();
+                    var mrSrc = targetChild.GetComponent<MeshRenderer>();
+                    if (mfSrc != null && mrSrc != null)
+                    {
+                        var vis = new GameObject("Visual");
+                        vis.transform.SetParent(root.transform, false);
+                        vis.AddComponent<MeshFilter>().sharedMesh = mfSrc.sharedMesh;
+                        var mr = vis.AddComponent<MeshRenderer>();
+                        mr.sharedMaterials = mrSrc.sharedMaterials;
+                        vis.transform.localScale = Vector3.one * scale;
+                        var b = ComputeWorldBounds(vis);
+                        if (b.size.sqrMagnitude > 0.0001f)
+                            vis.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+                    }
+                }
+                UnityEngine.Object.DestroyImmediate(inst);
+            }
+            if (addBoxCollider)
+            {
+                var b = ComputeWorldBounds(root);
+                if (b.size.sqrMagnitude > 0.0001f)
+                {
+                    var bc = root.AddComponent<BoxCollider>();
+                    bc.center = b.center;
+                    bc.size = b.size;
+                }
+            }
+            return SavePrefab(root, prefabPath);
+        }
+
+        private static string SaveGroundedModelPrefab(
+            string prefabPath, string modelPath, float scale, bool groundToZero,
+            Material overrideMat = null, bool addCapsuleCollider = false, bool addBoxCollider = false)
+        {
+            var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+            InstantiateModelChild(modelPath, "Visual", root.transform, scale, groundToZero, overrideMat);
             var b = ComputeWorldBounds(root);
-            if (AddCapsuleCollider && b.size.sqrMagnitude > 0.0001f)
+            if (addCapsuleCollider && b.size.sqrMagnitude > 0.0001f)
             {
                 var cc = root.AddComponent<CapsuleCollider>();
                 cc.center = new Vector3(0f, b.extents.y, 0f);
                 cc.radius = Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.25f, 0.22f, 1.0f);
                 cc.height = Mathf.Max(b.size.y, 1.0f);
             }
-            else if (AddBoxCollider && b.size.sqrMagnitude > 0.0001f)
+            else if (addBoxCollider && b.size.sqrMagnitude > 0.0001f)
             {
                 var bc = root.AddComponent<BoxCollider>();
                 bc.center = b.center;
@@ -588,11 +1246,70 @@ namespace Echoverse.EditorTools
             return SavePrefab(root, prefabPath);
         }
 
-        private static string SaveStructurePrefab(string prefabPath, string modelPath, float scale, Vector3 chimneyLocalOffset, Vector3 lightLocalOffset)
+        private static void UpgradeVillageModelMaterials(GameObject root)
         {
+            var bricksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Bricks105_Mat.mat");
+            var plasterMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Plaster001_Mat.mat");
+            var roofMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_RoofingTiles_Mat.mat");
+            var planksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            var pavingMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_PavingStones_Mat.mat");
+            var winMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_WindowEmissive_Mat.mat");
+
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    string n = mats[i].name.ToLowerInvariant();
+                    if (n.Contains("roof")) { mats[i] = roofMat; changed = true; }
+                    else if (n.Contains("plaster")) { mats[i] = plasterMat; changed = true; }
+                    else if (n.Contains("wood") || n.Contains("plank")) { mats[i] = planksMat; changed = true; }
+                    else if (n.Contains("stone_light")) { mats[i] = pavingMat; changed = true; }
+                    else if (n.Contains("stone")) { mats[i] = bricksMat; changed = true; }
+                    else if (n.Contains("window")) { mats[i] = winMat; changed = true; }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        private static string SavePbrStructurePrefab(string prefabPath, string modelPath, float scale, Vector3 chimneyLocalOffset, Vector3 lightLocalOffset, bool addHingedDoor, bool addShutters)
+        {
+            var bricksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Bricks105_Mat.mat");
+            var planksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat");
+
             var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
-            InstantiateModelChild(modelPath, "BuildingMesh", root.transform, scale, true);
-            var b = ComputeWorldBounds(root);
+            var bMesh = InstantiateModelChild(modelPath, "BuildingMesh", root.transform, scale, true);
+            UpgradeVillageModelMaterials(bMesh);
+
+            var b = ComputeWorldBounds(bMesh);
+
+            // Embedded stone foundation plinth reaching -1.4m down so buildings never float on valley slopes
+            float fW = Mathf.Max(3.6f, b.size.x * 0.94f);
+            float fD = Mathf.Max(3.6f, b.size.z * 0.94f);
+            CreateBoxPart("StoneFoundationPlinth", root.transform, new Vector3(0f, -0.58f, 0f), new Vector3(fW, 1.55f, fD), Vector3.zero, bricksMat);
+
+            // Integrated Front Hinged Door (replaces disconnected floating wall doors!)
+            if (addHingedDoor)
+            {
+                var doorPivot = new GameObject("IntegratedDoorPivot");
+                doorPivot.transform.SetParent(root.transform, false);
+                doorPivot.transform.localPosition = new Vector3(-0.55f, 0.1f, b.extents.z * 0.88f);
+                CreateBoxPart("DoorLeaf", doorPivot.transform, new Vector3(0.55f, 1.05f, 0.06f), new Vector3(1.1f, 2.1f, 0.12f), Vector3.zero, planksMat);
+                CreateBoxPart("DoorHandle", doorPivot.transform, new Vector3(0.95f, 1.05f, 0.15f), new Vector3(0.10f, 0.24f, 0.10f), Vector3.zero, ironMat);
+            }
+
+            // Integrated Hinged Window Shutters
+            if (addShutters)
+            {
+                var shL = new GameObject("ShutterPivotL");
+                shL.transform.SetParent(root.transform, false);
+                shL.transform.localPosition = new Vector3(-b.extents.x * 0.86f, 2.2f, 0.4f);
+                CreateBoxPart("ShutterBoardL", shL.transform, new Vector3(0f, 0f, 0.28f), new Vector3(0.08f, 0.95f, 0.52f), Vector3.zero, planksMat);
+            }
+
             var bc = root.AddComponent<BoxCollider>();
             bc.center = b.center;
             bc.size = b.size;
@@ -607,13 +1324,31 @@ namespace Echoverse.EditorTools
             var pt = lightObj.AddComponent<Light>();
             pt.type = LightType.Point;
             pt.color = new Color(1.0f, 0.72f, 0.35f);
-            pt.range = 15f;
-            pt.intensity = 2.6f;
+            pt.range = 16f;
+            pt.intensity = 2.8f;
 
             return SavePrefab(root, prefabPath);
         }
 
-        private static string SaveAnimatedPrefab(string prefabPath, string modelPath, float scale, bool groundToZero, RuntimeAnimatorController controller)
+        private static string SaveGroundedPbrVillageAsset(string prefabPath, string modelPath, float scale, bool addBoxCollider)
+        {
+            var bricksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Bricks105_Mat.mat");
+            var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+            var child = InstantiateModelChild(modelPath, "Visual", root.transform, scale, true);
+            UpgradeVillageModelMaterials(child);
+            var b = ComputeWorldBounds(root);
+            if (b.size.x > 1.5f)
+                CreateBoxPart("StoneFoundationPlinth", root.transform, new Vector3(0f, -0.45f, 0f), new Vector3(b.size.x * 0.85f, 1.1f, b.size.z * 0.85f), Vector3.zero, bricksMat);
+            if (addBoxCollider && b.size.sqrMagnitude > 0.0001f)
+            {
+                var bc = root.AddComponent<BoxCollider>();
+                bc.center = b.center;
+                bc.size = b.size;
+            }
+            return SavePrefab(root, prefabPath);
+        }
+
+        private static string SaveAnimatedWildlifePrefab(string prefabPath, string modelPath, float scale, bool groundToZero, RuntimeAnimatorController controller, Texture2D coatBump)
         {
             var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
             var child = InstantiateModelChild(modelPath, "Model", root.transform, scale, groundToZero);
@@ -622,20 +1357,38 @@ namespace Echoverse.EditorTools
             anim.runtimeAnimatorController = controller;
             anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            string key = Path.GetFileNameWithoutExtension(prefabPath);
+            EchoverseWildlifeUpgrader.UpgradeWildlifeMeshes(child, key, coatBump);
+
             var b = ComputeWorldBounds(root);
             var sc = root.AddComponent<CapsuleCollider>();
             sc.center = b.center;
-            sc.radius = Mathf.Max(0.25f, Mathf.Min(b.extents.x, b.extents.z));
-            sc.height = Mathf.Max(0.4f, b.size.y);
+            sc.radius = Mathf.Max(0.28f, Mathf.Min(b.extents.x, b.extents.z));
+            sc.height = Mathf.Max(0.45f, b.size.y);
             return SavePrefab(root, prefabPath);
         }
 
-        private static GameObject CreatePrimitivePart(string name, PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material mat)
+        private static GameObject CreateBoxPart(string name, Transform parent, Vector3 pos, Vector3 scale, Vector3 euler, Material mat)
         {
-            var go = GameObject.CreatePrimitive(type);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
+            go.transform.localEulerAngles = euler;
+            go.transform.localScale = scale;
+            var col = go.GetComponent<Collider>();
+            if (col != null) UnityEngine.Object.DestroyImmediate(col);
+            if (mat != null) go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        private static GameObject CreateCylinderPart(string name, Transform parent, Vector3 pos, Vector3 scale, Vector3 euler, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localEulerAngles = euler;
             go.transform.localScale = scale;
             var col = go.GetComponent<Collider>();
             if (col != null) UnityEngine.Object.DestroyImmediate(col);

@@ -52,10 +52,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.25
-  m_Height: 0.43732515
+  m_Radius: 0.28
+  m_Height: 0.6539033
   m_Direction: 1
-  m_Center: {x: 0.012929259, y: 0.003612766, z: -0.098689005}
+  m_Center: {x: 0.017069833, y: 0.007612355, z: -0.14576125}
 --- !u!1001 &7804932877646505563
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -70,15 +70,15 @@ PrefabInstance:
       objectReference: {fileID: 9100000, guid: ffdcb056061e92d468da375c7e1c710a, type: 2}
     - target: {fileID: -3717114202187975224, guid: 1321f36b32aa39844aed6c3b5d38d3d4, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.06
+      value: 0.09
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: 1321f36b32aa39844aed6c3b5d38d3d4, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.06
+      value: 0.09
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: 1321f36b32aa39844aed6c3b5d38d3d4, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.06
+      value: 0.09
       objectReference: {fileID: 0}
     - target: {fileID: -3717114202187975224, guid: 1321f36b32aa39844aed6c3b5d38d3d4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -124,6 +124,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
+    - target: {fileID: 2484841711612452195, guid: 1321f36b32aa39844aed6c3b5d38d3d4, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: fb82d77f60b476d46832af319fee94a4, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

@@ -20,19 +20,25 @@ namespace Echoverse.UI
 
         private VisualElement _root;
         private VisualElement _topBar, _mainRow, _bottomBar, _devOverlay, _presOverlayGroup, _presCaptionBar;
+        private VisualElement _leftPanel, _timelineDrawer, _barScenarioFill;
         private VisualElement _barBass, _barMid, _barHigh;
-        private Button _btnExitPresentation, _btnPause;
-        private Label _lblSummaryPill, _lblHydroReadout, _lblTerrainReadout, _lblMechReadout, _lblWildlifeReadout, _lblFftReadout;
+        private Button _btnExitPresentation, _btnPause, _btnQualityPreset, _btnToggleLeft, _btnRestoreLeft, _btnToggleTimeline;
+        private Label _lblSummaryPill, _lblFpsPill, _lblHydroReadout, _lblTerrainReadout, _lblMechReadout, _lblWildlifeReadout, _lblFftReadout;
+        private Label _lblScenarioName, _lblScenarioStage;
         private Label _lblInspectTitle, _lblInspectDesc, _lblInspectState;
         private Label _lblCausalLatest, _lblCausalHistory;
         private Label _lblDevMetrics, _lblDevLastAction;
         private Label _lblPresScenario, _lblPresCaption;
+        private TextField _txtHudSearch;
 
         private Slider _sldRain, _sldSnow, _sldHail, _sldWind, _sldWindDir, _sldFog, _sldTimeHour, _sldTempOffset, _sldWaterGate, _sldMusicIntensity, _sldMusicProgress, _sldFireFuel;
-        private Toggle _tglAutoTime, _tglAutoSeason, _tglDrainBlock, _tglFireExposed, _tglFireSheltered, _tglFireBrush;
+        private Toggle _tglAutoTime, _tglAutoSeason, _tglAutoCamCue, _tglDrainBlock, _tglFireExposed, _tglFireSheltered, _tglFireBrush;
         private Toggle _tglJamWindmill, _tglJamWaterwheel, _tglVillageDoors;
         private bool _presShowCaptions = true;
         private bool _presHideAllUi;
+        private bool _timelineExpanded;
+        private bool _leftCollapsed;
+        private readonly List<Button> _filterableWorldButtons = new List<Button>();
 
         private readonly Dictionary<string, VisualElement> _tabPages = new Dictionary<string, VisualElement>();
         private readonly Dictionary<string, Button> _tabButtons = new Dictionary<string, Button>();
@@ -73,6 +79,51 @@ namespace Echoverse.UI
             if (btnPresHideAll != null) btnPresHideAll.clicked += () => { _presHideAllUi = true; SyncPresentationVisibility(true); };
 
             _lblSummaryPill = _root.Q<Label>("pill-env-summary");
+            _lblFpsPill = _root.Q<Label>("lbl-fps-pill");
+            _leftPanel = _root.Q<VisualElement>("left-panel");
+            _timelineDrawer = _root.Q<VisualElement>("timeline-drawer");
+            _barScenarioFill = _root.Q<VisualElement>("bar-scenario-fill");
+            _lblScenarioName = _root.Q<Label>("lbl-scenario-name");
+            _lblScenarioStage = _root.Q<Label>("lbl-scenario-stage");
+
+            _btnQualityPreset = _root.Q<Button>("btn-quality-preset");
+            if (_btnQualityPreset != null)
+            {
+                _btnQualityPreset.clicked += () =>
+                {
+                    var hub = WorldEngineHub.Instance;
+                    if (hub == null) return;
+                    int next = ((int)hub.Core.QualityPreset + 1) % 4;
+                    var preset = (QualityPresetType)next;
+                    Dispatch(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = preset.ToString() });
+                };
+            }
+
+            _tglAutoCamCue = BindToggle("tgl-auto-cam-cue", b => Dispatch(new WorldActionRequest { CapabilityId = "camera.set_auto_framing", Flag = b }));
+
+            _btnToggleLeft = _root.Q<Button>("btn-toggle-left");
+            _btnRestoreLeft = _root.Q<Button>("btn-restore-left");
+            if (_btnToggleLeft != null) _btnToggleLeft.clicked += () => SetLeftCollapsed(true);
+            if (_btnRestoreLeft != null) _btnRestoreLeft.clicked += () => SetLeftCollapsed(false);
+
+            _btnToggleTimeline = _root.Q<Button>("btn-toggle-timeline");
+            if (_btnToggleTimeline != null)
+            {
+                _btnToggleTimeline.clicked += () =>
+                {
+                    _timelineExpanded = !_timelineExpanded;
+                    _timelineDrawer?.EnableInClassList("hidden", !_timelineExpanded);
+                    _btnToggleTimeline.text = _timelineExpanded ? "Timeline ▴" : "Timeline ▾";
+                };
+            }
+
+            _txtHudSearch = _root.Q<TextField>("txt-hud-search");
+            if (_txtHudSearch != null)
+            {
+                try { _txtHudSearch.textEdition.placeholder = "Filter regions & scenarios..."; } catch { }
+                _txtHudSearch.RegisterValueChangedCallback(evt => ApplyHudSearchFilter(evt.newValue));
+            }
+
             _lblHydroReadout = _root.Q<Label>("lbl-hydro-readout");
             _lblTerrainReadout = _root.Q<Label>("lbl-terrain-readout");
             _lblMechReadout = _root.Q<Label>("lbl-mech-readout");
@@ -255,6 +306,7 @@ namespace Echoverse.UI
             }
 
             // Populate 12 Region Buttons dynamically
+            _filterableWorldButtons.Clear();
             var regContainer = _root.Q<VisualElement>("region-btn-container");
             if (regContainer != null)
             {
@@ -267,6 +319,7 @@ namespace Echoverse.UI
                     };
                     b.AddToClassList("grid-btn");
                     regContainer.Add(b);
+                    _filterableWorldButtons.Add(b);
                 }
             }
 
@@ -288,6 +341,7 @@ namespace Echoverse.UI
                     };
                     b.AddToClassList("grid-btn");
                     scenContainer.Add(b);
+                    _filterableWorldButtons.Add(b);
                 }
             }
 
@@ -332,6 +386,19 @@ namespace Echoverse.UI
             int mm = Mathf.FloorToInt((s.TimeOfDayHours - hh) * 60f);
             if (_lblSummaryPill != null)
                 _lblSummaryPill.text = $"{hh:00}:{mm:00} • {s.Season} • {s.AmbientTempC:0.0} C • {s.ActiveWeatherPreset}";
+
+            if (_lblFpsPill != null)
+                _lblFpsPill.text = $"{_fpsSmoothed:0} FPS";
+
+            if (_btnQualityPreset != null)
+                _btnQualityPreset.text = $"Q: {s.QualityPreset}";
+
+            if (_lblScenarioName != null)
+                _lblScenarioName.text = scenarioDirector != null ? scenarioDirector.ActiveScenarioTitle : "Free Sandbox";
+            if (_lblScenarioStage != null)
+                _lblScenarioStage.text = scenarioDirector != null ? scenarioDirector.ActiveStageSummary : "Free Sandbox — Direct Environmental Control";
+            if (_barScenarioFill != null && scenarioDirector != null)
+                _barScenarioFill.style.width = Length.Percent(scenarioDirector.Progress01 * 100f);
 
             if (_btnPause != null)
                 _btnPause.text = s.IsPaused ? "Resume" : "Pause";
@@ -389,17 +456,17 @@ namespace Echoverse.UI
             if (timeline.Count > 0 && _lblCausalLatest != null)
             {
                 var last = timeline[^1];
-                _lblCausalLatest.text = $"[{last.SimulationTime:0.0}s] {last.Title} ({last.SourceSystem} -> {last.TargetSystem}): {last.CausalExplanation}";
+                _lblCausalLatest.text = $"[{last.SimulationTime:0.0}s] {last.SourceSystem} -> {last.TargetSystem} | {last.Title}: {last.CausalExplanation}";
                 if (_lblCausalHistory != null)
                 {
-                    int start = Mathf.Max(0, timeline.Count - 4);
+                    int start = Mathf.Max(0, timeline.Count - 7);
                     var hsb = new StringBuilder();
                     for (int i = timeline.Count - 2; i >= start; i--)
                     {
-                        if (hsb.Length > 0) hsb.Append("  |  ");
-                        hsb.Append($"[{timeline[i].SimulationTime:0.0}s] {timeline[i].Title}");
+                        var ev = timeline[i];
+                        hsb.AppendLine($"{ev.SimulationTime:0.0}s | {ev.SourceSystem} -> {ev.TargetSystem} | {s.FocusedRegion} | {ev.Title}: {ev.CausalExplanation}");
                     }
-                    _lblCausalHistory.text = hsb.ToString();
+                    _lblCausalHistory.text = hsb.ToString().TrimEnd();
                 }
             }
 
@@ -416,6 +483,9 @@ namespace Echoverse.UI
 
             // Sync sliders & toggles cleanly without firing events back
             _suppressUiCallbacks = true;
+            _tglAutoTime?.SetValueWithoutNotify(hub.Core.AutoProgressTimeOfDay);
+            _tglAutoSeason?.SetValueWithoutNotify(hub.Core.AutoProgressSeason);
+            _tglAutoCamCue?.SetValueWithoutNotify(s.AutoEventFramingEnabled);
             _sldRain?.SetValueWithoutNotify(s.RainIntensity);
             _sldSnow?.SetValueWithoutNotify(s.SnowIntensity);
             _sldHail?.SetValueWithoutNotify(s.HailIntensity);
@@ -488,6 +558,29 @@ namespace Echoverse.UI
                 kv.Value.EnableInClassList("hidden", kv.Key != key);
             foreach (var kv in _tabButtons)
                 kv.Value.EnableInClassList("tab-btn-active", kv.Key == key);
+        }
+
+        private void SetLeftCollapsed(bool collapsed)
+        {
+            _leftCollapsed = collapsed;
+            _leftPanel?.EnableInClassList("hidden", collapsed);
+            _btnRestoreLeft?.EnableInClassList("hidden", !collapsed);
+        }
+
+        private void ApplyHudSearchFilter(string query)
+        {
+            string q = string.IsNullOrWhiteSpace(query) ? string.Empty : query.Trim().ToLowerInvariant();
+            if (!string.IsNullOrEmpty(q))
+                SelectTab("world");
+
+            foreach (var b in _filterableWorldButtons)
+            {
+                if (b == null) continue;
+                bool match = string.IsNullOrEmpty(q)
+                    || (b.text != null && b.text.ToLowerInvariant().Contains(q))
+                    || (b.tooltip != null && b.tooltip.ToLowerInvariant().Contains(q));
+                b.EnableInClassList("hidden", !match);
+            }
         }
 
         private void BindSpeedButton(string id, float speed)

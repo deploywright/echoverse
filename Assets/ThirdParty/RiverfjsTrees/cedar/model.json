@@ -1,0 +1,57 @@
+{
+  "id": "cedar",
+  "name": "黎巴嫩雪松",
+  "name_en": "Cedar of Lebanon",
+  "latin": "Cedrus libani",
+  "real_height": 25,
+  "target_height": 12.571428571428571,
+  "leaf_size": 0.32,
+  "density": 24,
+  "leaf_color": [
+    0.39,
+    0.57,
+    0.4
+  ],
+  "wood_color": [
+    0.41,
+    0.34,
+    0.27
+  ],
+  "dry_color": null,
+  "generated_triangles": 16758,
+  "stem_count": 45,
+  "spawn_triangles": 8084,
+  "spawn_removed": 5116,
+  "source_bounds": [
+    [
+      -7.457749843597412,
+      -9.051504135131836,
+      0.0
+    ],
+    [
+      5.665835857391357,
+      7.54058837890625,
+      12.207372665405273
+    ]
+  ],
+  "trunk_triangles": 3499,
+  "trunk_simple_triangles": 699,
+  "trunk_bounds": [
+    [
+      -7.457944869995117,
+      -9.050920486450195,
+      -0.00047628997708670795
+    ],
+    [
+      5.6712141036987305,
+      7.542126655578613,
+      12.205758094787598
+    ]
+  ],
+  "tools": {
+    "blender": "5.2.2 LTS",
+    "modular_tree": "5.5.2"
+  },
+  "cards": [],
+  "dry_cards": []
+}

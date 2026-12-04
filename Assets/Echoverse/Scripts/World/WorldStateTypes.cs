@@ -67,6 +67,14 @@ namespace Echoverse.World
         Rest = 7
     }
 
+    public enum QualityPresetType
+    {
+        Low = 0,
+        Medium = 1,
+        High = 2,
+        Cinematic = 3
+    }
+
     public enum SpecialEventType
     {
         Fireworks = 0,
@@ -190,6 +198,8 @@ namespace Echoverse.World
         public WorldRegionId FocusedRegion;
         public string SelectedObjectId;
         public bool PresentationMode;
+        public bool AutoEventFramingEnabled;
+        public QualityPresetType QualityPreset;
         public bool FireworksActive;
         public bool LanternsActive;
         public bool CelebrationLightsActive;

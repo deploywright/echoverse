@@ -28,6 +28,7 @@ namespace Echoverse.World
         public event Action<CameraModeType> OnCameraModeRequested;
         public event Action<string, string> OnCameraEventCueRequested; // (eventName, worldTag)
         public event Action<string> OnMusicPlayRequested;
+        public Func<string, bool> TrackValidator { get; set; }
         public event Action OnMusicPauseRequested;
         public event Action OnMusicStopRequested;
         public event Action<float> OnMusicSeekRequested;
@@ -36,9 +37,16 @@ namespace Echoverse.World
         public event Action<string> OnWildlifeTriggerRequested;
         public event Action<bool> OnResetVisualsRequested;
         public event Action<float> OnImpactShakeRequested;
+        public event Action<QualityPresetType> OnQualityPresetChanged;
 
         public void TriggerImpactShake(float intensity) => OnImpactShakeRequested?.Invoke(intensity);
         public void SeekMusic(float normalized01) => OnMusicSeekRequested?.Invoke(Mathf.Clamp01(normalized01));
+        public void SetQualityPreset(QualityPresetType preset)
+        {
+            InitializeIfNeeded();
+            Core.QualityPreset = preset;
+            OnQualityPresetChanged?.Invoke(preset);
+        }
 
         private float _stepAccum;
 
@@ -515,6 +523,8 @@ namespace Echoverse.World
                     Core.MusicProfile = prof;
                 if (string.IsNullOrEmpty(req.TargetId))
                     return WorldCapabilityRegistry.Reject("MISSING_TRACK", "Track name TargetId cannot be empty.");
+                if (TrackValidator != null && !TrackValidator(req.TargetId))
+                    return WorldCapabilityRegistry.Reject("UNKNOWN_TRACK", $"Audio track '{req.TargetId}' does not exist.");
                 Core.ActiveTrackName = req.TargetId;
                 Core.MusicPlaying = true;
                 OnMusicPlayRequested?.Invoke(req.TargetId);
@@ -549,6 +559,34 @@ namespace Echoverse.World
                     return WorldCapabilityRegistry.Reject("INVALID_REGION", $"Unknown region '{req.Option}'.");
                 SelectRegion(reg);
                 return WorldCapabilityRegistry.Ok($"Focused {WorldRegionCatalog.Get(reg).Name}.", $"Camera moved to inspect {WorldRegionCatalog.Get(reg).Code}.", "Camera");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "camera.set_auto_framing",
+                DisplayName = "Toggle Auto Event Framing",
+                SystemCategory = "Camera",
+                Description = "Enables or disables automatic cinematography framing during major events.",
+                Parameters = new[] { BoolParam("Flag", "true") }
+            }, req =>
+            {
+                Core.AutoEventFramingEnabled = req.Flag;
+                return WorldCapabilityRegistry.Ok($"Auto Event Framing {(req.Flag ? "enabled" : "disabled")}.", $"Camera auto-framing set to {req.Flag}.", "Camera");
+            });
+
+            Registry.Register(new WorldCapabilityDefinition
+            {
+                CapabilityId = "graphics.set_quality",
+                DisplayName = "Set Graphics Quality Preset",
+                SystemCategory = "Core",
+                Description = "Switches rendering preset (Low, Medium, High, Cinematic).",
+                Parameters = new[] { EnumParam("Option", Enum.GetNames(typeof(QualityPresetType))) }
+            }, req =>
+            {
+                if (!Enum.TryParse<QualityPresetType>(req.Option, true, out var qp))
+                    return WorldCapabilityRegistry.Reject("INVALID_QUALITY_PRESET", $"Unknown quality preset '{req.Option}'.");
+                SetQualityPreset(qp);
+                return WorldCapabilityRegistry.Ok($"Quality preset -> {qp}.", $"Rendering quality preset changed to {qp}.", "Camera", "Rendering");
             });
 
             Registry.Register(new WorldCapabilityDefinition

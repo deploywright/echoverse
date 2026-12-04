@@ -29,11 +29,20 @@ namespace Echoverse.Systems
         public ParticleSystem snowParticles;
         public ParticleSystem hailParticles;
         public ParticleSystem mistParticles;
+        public ParticleSystem waterfallSprayParticles;
         public ParticleSystem dustParticles;
+
+        [Header("Atmosphere, Reflection & Lightning")]
+        public ReflectionProbe valleyReflectionProbe;
+        public LineRenderer lightningBoltRenderer;
+        public QualityPresetManager qualityManager;
 
         [Header("Ambient Audio")]
         public AudioSource rainAudioSource;
         public AudioSource waterAudioSource;
+        public AudioSource windAudioSource;
+        public AudioSource birdsAudioSource;
+        public AudioSource thunderAudioSource;
 
         [Header("Shader Textures")]
         public Texture2D puddleNoiseFallback;
@@ -42,6 +51,11 @@ namespace Echoverse.Systems
         private float _basePlungeY = WorldTopology.PlungePoolBaseSurfaceY;
         private readonly Vector4[] _burnShaderSpots = new Vector4[4];
         private Material _floodMatInstance;
+        private float _probeRefreshTimer;
+        private float _lastProbeHour = -10f;
+        private float _lastProbeCloud = -1f;
+        private float _boltCooldown;
+        private float _boltVisibleTimer;
 
         private static readonly int PropWetness = Shader.PropertyToID("_ValleyWetness");
         private static readonly int PropMud = Shader.PropertyToID("_ValleyMud");
@@ -56,6 +70,7 @@ namespace Echoverse.Systems
 
         private static readonly int PropWaterFlow = Shader.PropertyToID("_ValleyWaterFlow");
         private static readonly int PropWindStrength = Shader.PropertyToID("_ValleyWindStrength");
+        private static readonly int PropWindDirRad = Shader.PropertyToID("_ValleyWindDirRad");
         private static readonly int PropIceCoverage = Shader.PropertyToID("_ValleyIceCoverage");
 
         private static readonly int PropZenith = Shader.PropertyToID("_ZenithColor");
@@ -68,6 +83,36 @@ namespace Echoverse.Systems
         private static readonly int PropStars = Shader.PropertyToID("_ValleyStarIntensity");
         private static readonly int PropAurora = Shader.PropertyToID("_ValleyAuroraIntensity");
         private static readonly int PropLightning = Shader.PropertyToID("_ValleyLightningFlash");
+
+        private void Start()
+        {
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            DynamicGI.UpdateEnvironment();
+            var hub = WorldEngineHub.Instance;
+            if (hub != null) hub.OnResetVisualsRequested += HandleResetVisuals;
+        }
+
+        private void OnDestroy()
+        {
+            var hub = WorldEngineHub.Instance;
+            if (hub != null) hub.OnResetVisualsRequested -= HandleResetVisuals;
+        }
+
+        private void HandleResetVisuals(bool _)
+        {
+            ClearPS(rainParticles);
+            ClearPS(rainSplashParticles);
+            ClearPS(snowParticles);
+            ClearPS(hailParticles);
+            ClearPS(dustParticles);
+        }
+
+        private static void ClearPS(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ps.Clear(true);
+        }
 
         private void Awake()
         {
@@ -107,6 +152,7 @@ namespace Echoverse.Systems
 
             Shader.SetGlobalFloat(PropWaterFlow, core.RiverFlow);
             Shader.SetGlobalFloat(PropWindStrength, core.WindStrength);
+            Shader.SetGlobalFloat(PropWindDirRad, core.WindDirectionDeg * Mathf.Deg2Rad);
             Shader.SetGlobalFloat(PropIceCoverage, core.SurfaceIceCoverage);
 
             for (int i = 0; i < 4; i++)
@@ -152,7 +198,12 @@ namespace Echoverse.Systems
             {
                 float wScaleX = Mathf.Lerp(0.32f, 1.35f, Mathf.Clamp01(core.WaterfallFlow));
                 waterfallSheet.localScale = new Vector3(wScaleX, 1f, 1f);
-                waterfallSheet.gameObject.SetActive(core.WaterfallFlow > 0.03f);
+                bool showWf = core.WaterfallFlow > 0.03f;
+                if (waterfallSheet.gameObject.activeSelf != showWf) waterfallSheet.gameObject.SetActive(showWf);
+                foreach (Transform ch in waterfallSheet)
+                {
+                    if (ch.gameObject.activeSelf != showWf) ch.gameObject.SetActive(showWf);
+                }
             }
 
             if (roadFloodWater != null)
@@ -184,25 +235,25 @@ namespace Echoverse.Systems
             float storm = Mathf.Clamp01(core.CloudCoverage * 0.8f + core.RainIntensity * 0.55f);
 
             Color zenithDay = new Color(0.11f, 0.34f, 0.78f);
-            Color zenithSunset = new Color(0.26f, 0.26f, 0.52f);
+            Color zenithSunset = new Color(0.18f, 0.22f, 0.48f); // Cool dusk blue-violet sky contrasting warm sun!
             Color zenithNight = new Color(0.025f, 0.045f, 0.11f);
-            Color zenithStorm = new Color(0.16f, 0.20f, 0.25f);
+            Color zenithStorm = new Color(0.15f, 0.19f, 0.24f);
 
             Color horizDay = new Color(0.56f, 0.76f, 0.94f);
-            Color horizSunset = new Color(0.95f, 0.55f, 0.32f);
-            Color horizNight = new Color(0.06f, 0.10f, 0.18f);
+            Color horizSunset = new Color(0.92f, 0.56f, 0.36f);
+            Color horizNight = new Color(0.06f, 0.10f, 0.19f);
             Color horizStorm = new Color(0.32f, 0.37f, 0.42f);
 
             Color zCol = Color.Lerp(zenithNight, zenithDay, dayFactor);
-            zCol = Color.Lerp(zCol, zenithSunset, golden * 0.75f);
+            zCol = Color.Lerp(zCol, zenithSunset, golden * 0.72f);
             zCol = Color.Lerp(zCol, zenithStorm, storm * dayFactor * 0.82f);
 
             Color hCol = Color.Lerp(horizNight, horizDay, dayFactor);
-            hCol = Color.Lerp(hCol, horizSunset, golden * 0.88f);
+            hCol = Color.Lerp(hCol, horizSunset, golden * 0.78f);
             hCol = Color.Lerp(hCol, horizStorm, storm * dayFactor * 0.80f);
 
-            Color sunCol = Color.Lerp(new Color(0.45f, 0.58f, 0.82f), new Color(1.0f, 0.96f, 0.88f), dayFactor);
-            sunCol = Color.Lerp(sunCol, new Color(1.0f, 0.62f, 0.34f), golden * 0.8f);
+            Color sunCol = Color.Lerp(new Color(0.45f, 0.58f, 0.82f), new Color(1.0f, 0.96f, 0.89f), dayFactor);
+            sunCol = Color.Lerp(sunCol, new Color(1.0f, 0.68f, 0.38f), golden * 0.72f);
 
             if (skyMaterial != null)
             {
@@ -226,7 +277,7 @@ namespace Echoverse.Systems
                 if (activeDir.y > -0.1f) activeDir.y = -0.18f;
                 mainDirectionalLight.transform.forward = activeDir.normalized;
                 float flashBoost = core.LightningFlash * 2.2f;
-                float dayInt = Mathf.Lerp(0.32f, 1.32f, dayFactor) * (1f - storm * 0.42f);
+                float dayInt = Mathf.Lerp(0.30f, 1.44f, dayFactor) * (1f - storm * 0.44f);
                 mainDirectionalLight.intensity = dayInt + flashBoost;
                 mainDirectionalLight.color = flashBoost > 0.2f ? new Color(0.84f, 0.90f, 1.0f) : sunCol;
             }
@@ -239,14 +290,68 @@ namespace Echoverse.Systems
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = zCol * (0.45f + dayFactor * 0.45f);
-            RenderSettings.ambientEquatorColor = hCol * (0.42f + dayFactor * 0.35f);
-            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.08f, 0.09f, 0.12f), new Color(0.24f, 0.23f, 0.20f), dayFactor);
+            RenderSettings.ambientSkyColor = zCol * (0.48f + dayFactor * 0.46f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(hCol, zCol, 0.25f) * (0.42f + dayFactor * 0.32f);
+            RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.08f, 0.09f, 0.12f), new Color(0.22f, 0.22f, 0.19f), dayFactor);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Color.Lerp(hCol, new Color(0.55f, 0.62f, 0.68f), core.FogDensity * 0.65f);
             RenderSettings.fogDensity = Mathf.Lerp(0.00022f, 0.0115f, Mathf.Pow(core.FogDensity, 1.35f)) + core.DustLevel * 0.0014f;
+
+            // Update dynamic skybox reflection probe smoothly on clear sky/time transitions (safe in URP 17 RenderGraph!)
+            _probeRefreshTimer -= Time.unscaledDeltaTime;
+            if (_probeRefreshTimer <= 0f && (Mathf.Abs(_lastProbeHour - h) > 0.25f || Mathf.Abs(_lastProbeCloud - core.CloudCoverage) > 0.10f))
+            {
+                _lastProbeHour = h;
+                _lastProbeCloud = core.CloudCoverage;
+                _probeRefreshTimer = 1.5f;
+                DynamicGI.UpdateEnvironment();
+            }
+
+            // Branching 3D Lightning Bolt & Thunder
+            UpdateLightningBolt(core);
+        }
+
+        private void UpdateLightningBolt(WorldSimulationCore core)
+        {
+            if (_boltCooldown > 0f) _boltCooldown -= Time.unscaledDeltaTime;
+            if (_boltVisibleTimer > 0f)
+            {
+                _boltVisibleTimer -= Time.unscaledDeltaTime;
+                if (_boltVisibleTimer <= 0f && lightningBoltRenderer != null)
+                    lightningBoltRenderer.enabled = false;
+            }
+
+            if (core.LightningFlash > 0.55f && _boltCooldown <= 0f)
+            {
+                _boltCooldown = 1.8f;
+                _boltVisibleTimer = 0.16f;
+                if (lightningBoltRenderer != null)
+                {
+                    float peakX = UnityEngine.Random.Range(-115f, 115f);
+                    float peakZ = UnityEngine.Random.Range(145f, 220f);
+                    float topY = 175f;
+                    float groundY = WorldTopology.SampleHeight(peakX, peakZ);
+                    const int segs = 10;
+                    lightningBoltRenderer.positionCount = segs;
+                    for (int i = 0; i < segs; i++)
+                    {
+                        float t = i / (float)(segs - 1);
+                        float jitter = (i == 0 || i == segs - 1) ? 0f : 7.5f;
+                        lightningBoltRenderer.SetPosition(i, new Vector3(
+                            peakX + UnityEngine.Random.Range(-jitter, jitter),
+                            Mathf.Lerp(topY, groundY, t),
+                            peakZ + UnityEngine.Random.Range(-jitter, jitter)));
+                    }
+                    lightningBoltRenderer.enabled = true;
+                }
+                if (thunderAudioSource != null && thunderAudioSource.clip != null)
+                {
+                    if (thunderAudioSource.clip.loadState == AudioDataLoadState.Unloaded) thunderAudioSource.clip.LoadAudioData();
+                    thunderAudioSource.PlayOneShot(thunderAudioSource.clip, 0.85f);
+                }
+            }
         }
 
         private void UpdateWeatherParticlesAndAudio(WorldSimulationCore core)
@@ -258,35 +363,43 @@ namespace Echoverse.Systems
                 Mathf.Max(followPos.y + 18f, WorldTopology.SampleHeight(followPos.x, followPos.z) + 22f),
                 Mathf.Clamp(followPos.z, -220f, 220f));
 
+            float qMult = qualityManager != null ? qualityManager.ActiveParticleDensityMultiplier : 1.0f;
             float windRad = core.WindDirectionDeg * Mathf.Deg2Rad;
             Vector3 windVec = new Vector3(Mathf.Sin(windRad), 0f, Mathf.Cos(windRad)) * (core.WindStrength * 14f);
 
-            UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f, windVec + Vector3.down * 24f);
-            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 0.4f, followPos.z), core.RainIntensity, 420f, Vector3.up * 1.4f);
-            UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f, windVec * 0.7f + Vector3.down * 3.8f);
-            UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f, windVec * 0.85f + Vector3.down * 30f);
-            UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 3.5f, followPos.z), core.DustLevel, 240f, windVec * 0.9f);
+            UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f * qMult, windVec + Vector3.down * 24f);
+            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
+            UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f * qMult, windVec * 0.7f + Vector3.down * 3.8f);
+            UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f * qMult, windVec * 0.85f + Vector3.down * 30f);
+            UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
 
             if (mistParticles != null)
             {
                 var em = mistParticles.emission;
-                em.rateOverTime = 24f + core.WaterfallFlow * 140f;
+                em.rateOverTime = (14f + core.WaterfallFlow * 68f) * qMult;
+            }
+            if (waterfallSprayParticles != null)
+            {
+                var em = waterfallSprayParticles.emission;
+                em.rateOverTime = (14f + core.WaterfallFlow * 72f) * qMult;
             }
 
-            if (rainAudioSource != null)
-            {
-                float targetVol = Mathf.Clamp01(core.RainIntensity * 0.75f + core.HailIntensity * 0.65f);
-                rainAudioSource.volume = Mathf.MoveTowards(rainAudioSource.volume, targetVol, Time.deltaTime * 1.5f);
-                if (targetVol > 0.02f && !rainAudioSource.isPlaying) rainAudioSource.Play();
-                else if (targetVol <= 0.01f && rainAudioSource.isPlaying && rainAudioSource.volume <= 0.015f) rainAudioSource.Pause();
-            }
+            BlendLoopAudio(rainAudioSource, Mathf.Clamp01(core.RainIntensity * 0.75f + core.HailIntensity * 0.65f));
+            BlendLoopAudio(waterAudioSource, Mathf.Clamp01(0.16f + core.WaterfallFlow * 0.48f) * (1f - core.SurfaceIceCoverage * 0.75f));
+            BlendLoopAudio(windAudioSource, Mathf.Clamp01((core.WindStrength - 0.12f) * 0.72f));
 
-            if (waterAudioSource != null)
-            {
-                float waterVol = Mathf.Clamp01(0.16f + core.WaterfallFlow * 0.45f) * (1f - core.SurfaceIceCoverage * 0.7f);
-                waterAudioSource.volume = waterVol;
-                if (waterVol > 0.02f && !waterAudioSource.isPlaying) waterAudioSource.Play();
-            }
+            bool dayBirds = core.TimeOfDayHours > 5.8f && core.TimeOfDayHours < 19.8f
+                            && core.RainIntensity < 0.25f && core.SnowIntensity < 0.25f && core.Season != SeasonType.Winter;
+            BlendLoopAudio(birdsAudioSource, dayBirds ? 0.34f * (1f - core.WindStrength * 0.5f) : 0f);
+        }
+
+        private static void BlendLoopAudio(AudioSource src, float targetVol)
+        {
+            if (src == null || src.clip == null) return;
+            if (targetVol > 0.02f && src.clip.loadState == AudioDataLoadState.Unloaded) src.clip.LoadAudioData();
+            src.volume = Mathf.MoveTowards(src.volume, targetVol, Time.deltaTime * 1.4f);
+            if (targetVol > 0.02f && !src.isPlaying) src.Play();
+            else if (targetVol <= 0.01f && src.isPlaying && src.volume <= 0.015f) src.Pause();
         }
 
         private static void UpdatePrecipSystem(ParticleSystem ps, Vector3 origin, float intensity, float maxRate, Vector3 vel)

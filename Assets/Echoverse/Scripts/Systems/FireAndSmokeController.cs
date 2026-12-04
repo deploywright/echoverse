@@ -29,6 +29,7 @@ namespace Echoverse.Systems
         public ParticleSystem blacksmithChimneySmoke;
         public ParticleSystem campfireSteamParticles;
         public Renderer[] scorchableVegetationNearCamp;
+        public AudioSource fireCrackleAudioSource;
 
         private MaterialPropertyBlock _scorchMpb;
         private bool _lastScorched;
@@ -47,6 +48,18 @@ namespace Echoverse.Systems
             UpdateFireRig(exposedCampfire, core.ExposedCampfireLit, core.ExposedCampfireStrength, windVel, core.RainIntensity);
             UpdateFireRig(shelteredHearth, core.ShelteredHearthLit, core.ShelteredHearthStrength, windVel * 0.45f, 0f);
             UpdateFireRig(nearbyBrushFire, core.NearbyBrushFireLit, core.NearbyBrushFireStrength, windVel, core.RainIntensity);
+
+            if (fireCrackleAudioSource != null && fireCrackleAudioSource.clip != null)
+            {
+                float maxStr = Mathf.Max(
+                    core.ExposedCampfireLit ? core.ExposedCampfireStrength : 0f,
+                    core.ShelteredHearthLit ? core.ShelteredHearthStrength * 0.85f : 0f);
+                if (maxStr > 0.04f && fireCrackleAudioSource.clip.loadState == AudioDataLoadState.Unloaded)
+                    fireCrackleAudioSource.clip.LoadAudioData();
+                fireCrackleAudioSource.volume = Mathf.MoveTowards(fireCrackleAudioSource.volume, maxStr * 0.65f, Time.deltaTime * 1.5f);
+                if (maxStr > 0.04f && !fireCrackleAudioSource.isPlaying) fireCrackleAudioSource.Play();
+                else if (maxStr <= 0.02f && fireCrackleAudioSource.isPlaying && fireCrackleAudioSource.volume <= 0.015f) fireCrackleAudioSource.Pause();
+            }
 
             UpdateSmokeStream(innChimneySmoke, core.VillageHearthLit, 0.8f, windVel + Vector3.up * 2.4f);
             UpdateSmokeStream(blacksmithChimneySmoke, core.BlacksmithForgeLit, 1.0f, windVel + Vector3.up * 2.8f);

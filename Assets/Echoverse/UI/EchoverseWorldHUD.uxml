@@ -8,16 +8,19 @@
       <ui:VisualElement class="top-left">
         <ui:Label text="ECHOVERSE" class="brand-title" />
         <ui:Label name="pill-env-summary" text="10:30 • Spring • 14.5 C • Clear" class="summary-pill" />
+        <ui:Label name="lbl-fps-pill" text="60 FPS" class="fps-pill" />
       </ui:VisualElement>
 
       <ui:VisualElement class="top-center">
         <ui:Button name="btn-mode-sandbox" text="Sandbox" class="nav-pill nav-pill-active" />
         <ui:Button name="btn-mode-scenarios" text="Scenarios (11)" class="nav-pill" />
-        <ui:Button name="btn-mode-developer" text="Developer" class="nav-pill" />
-        <ui:Button name="btn-presentation" text="Presentation (H)" class="nav-pill" />
+        <ui:Button name="btn-mode-developer" text="Dev" class="nav-pill" />
+        <ui:Button name="btn-presentation" text="Present (H)" class="nav-pill" />
       </ui:VisualElement>
 
       <ui:VisualElement class="top-right">
+        <ui:Button name="btn-quality-preset" text="Q: High" class="nav-pill" tooltip="Cycle URP Quality Preset (Low / Medium / High / Cinematic)" />
+        <ui:Toggle name="tgl-auto-cam-cue" label="Auto-Cam" value="false" class="compact-toggle" />
         <ui:Button name="btn-speed-025" text="0.25x" class="speed-btn" />
         <ui:Button name="btn-speed-1" text="1x" class="speed-btn speed-btn-active" />
         <ui:Button name="btn-speed-3" text="3x" class="speed-btn" />
@@ -33,6 +36,19 @@
 
       <!-- LEFT TABBED WORLD ENGINE DRAWER -->
       <ui:VisualElement name="left-panel" class="left-panel panel-glass">
+        <ui:VisualElement name="scenario-status-box" class="scenario-status-box">
+          <ui:VisualElement class="scenario-header-row">
+            <ui:Label name="lbl-scenario-name" text="Free Sandbox" class="scenario-name-lbl" />
+            <ui:Button name="btn-toggle-left" text="Hide" class="mini-ghost-btn" />
+          </ui:VisualElement>
+          <ui:Label name="lbl-scenario-stage" text="Free Sandbox — Direct Environmental Control" class="scenario-stage-lbl" />
+          <ui:VisualElement class="scenario-track">
+            <ui:VisualElement name="bar-scenario-fill" class="scenario-fill" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:TextField name="txt-hud-search" label="" value="" class="hud-search-field" />
+
         <ui:VisualElement class="tab-bar">
           <ui:Button name="tab-weather" text="Sky" class="tab-btn tab-btn-active" />
           <ui:Button name="tab-hydro" text="Hydro" class="tab-btn" />
@@ -221,8 +237,16 @@
 
     <!-- BOTTOM CAUSAL TIMELINE BAR -->
     <ui:VisualElement name="bottom-bar" class="bottom-bar panel-glass">
-      <ui:Label name="lbl-causal-latest" text="Causal Engine: All 16 Echoverse valley systems online in baseline equilibrium." class="causal-latest" />
-      <ui:Label name="lbl-causal-history" text="" class="causal-history" />
+      <ui:VisualElement class="bottom-header-row">
+        <ui:Label name="lbl-causal-latest" text="Causal Engine: All 16 Echoverse valley systems online in baseline equilibrium." class="causal-latest" />
+        <ui:VisualElement class="bottom-actions-row">
+          <ui:Button name="btn-restore-left" text="Controls" class="mini-ghost-btn hidden" />
+          <ui:Button name="btn-toggle-timeline" text="Timeline ▾" class="mini-ghost-btn" />
+        </ui:VisualElement>
+      </ui:VisualElement>
+      <ui:VisualElement name="timeline-drawer" class="timeline-drawer hidden">
+        <ui:Label name="lbl-causal-history" text="" class="causal-history" />
+      </ui:VisualElement>
     </ui:VisualElement>
 
     <!-- PRESENTATION MODE OPTIONAL CAPTION & CONTROLS -->

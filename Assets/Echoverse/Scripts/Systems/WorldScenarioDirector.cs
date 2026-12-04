@@ -54,6 +54,50 @@ namespace Echoverse.Systems
         public float ScenarioElapsedSeconds { get; private set; }
         private int _phaseApplied;
 
+        public float Progress01 => ActiveScenario.HasValue ? Mathf.Clamp01(ScenarioElapsedSeconds / GetScenarioDuration()) : 0f;
+
+        public string ActiveStageSummary
+        {
+            get
+            {
+                if (!ActiveScenario.HasValue) return "Free Sandbox — Direct Environmental Control";
+                return ActiveScenario.Value switch
+                {
+                    WorldScenarioId.S01_DynamicWeatherShowcase => _phaseApplied switch
+                    {
+                        0 => "Stage 1/5: Clear Valley Baseline",
+                        1 => "Stage 2/5: Heavy Rain & Surface Wetting",
+                        2 => "Stage 3/5: Thunderstorm & Lightning",
+                        3 => "Stage 4/5: Dense Valley Fog",
+                        _ => "Stage 5/5: Clearing Skies & Evaporation"
+                    },
+                    WorldScenarioId.S04_WinterAndSpring => _phaseApplied == 0
+                        ? "Stage 1/2: Deep Winter Freeze & Snowpack"
+                        : "Stage 2/2: Spring Warming & Snowmelt Runoff",
+                    WorldScenarioId.S08_MusicDirector => _phaseApplied == 0
+                        ? "Stage 1/2: Ambient Acoustic Resonance"
+                        : "Stage 2/2: Epic Strike & Light Sync",
+                    WorldScenarioId.S10_PersistentWorld => _phaseApplied == 0
+                        ? "Stage 1/2: Post-Rain Saturation"
+                        : "Stage 2/2: Sunset Evaporation & Memory",
+                    _ => _phaseApplied == 0 ? "Active Simulation Stage" : $"Stage {_phaseApplied + 1} Active"
+                };
+            }
+        }
+
+        private float GetScenarioDuration()
+        {
+            if (!ActiveScenario.HasValue) return 30f;
+            return ActiveScenario.Value switch
+            {
+                WorldScenarioId.S01_DynamicWeatherShowcase => 36f,
+                WorldScenarioId.S04_WinterAndSpring => 38f,
+                WorldScenarioId.S08_MusicDirector => 30f,
+                WorldScenarioId.S10_PersistentWorld => 28f,
+                _ => 30f
+            };
+        }
+
         public void StartScenario(WorldScenarioId id)
         {
             var hub = WorldEngineHub.Instance;

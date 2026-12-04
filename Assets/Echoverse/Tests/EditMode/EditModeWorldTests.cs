@@ -280,5 +280,138 @@ namespace Echoverse.Tests.EditMode
             Assert.Greater(lowRoad.Wetness, 0.5f, "Legacy Z03 Low Road wetness must still respond.");
             Assert.Greater(lowRoad.WaterLevel, 0.04f, "Legacy obstructed drainage must still accumulate water on Z03 Low Road.");
         }
+
+        [Test]
+        public void Integration_RainOnDryVsSaturatedSoil_ProducesHigherRunoffAndFloodOnSaturated()
+        {
+            var dryStart = new WorldSimulationCore();
+            dryStart.SetDrainageObstruction(true, "Test culvert");
+            dryStart.ApplyWeatherPreset(WeatherPreset.HeavyRain);
+            for (int i = 0; i < 60; i++) dryStart.Step(0.1f);
+
+            var preSaturated = new WorldSimulationCore();
+            preSaturated.SetDrainageObstruction(true, "Test culvert");
+            preSaturated.ApplyWeatherPreset(WeatherPreset.HeavyRain);
+            for (int i = 0; i < 120; i++) preSaturated.Step(0.1f);
+            float preWet = preSaturated.SurfaceWetness;
+            for (int i = 0; i < 60; i++) preSaturated.Step(0.1f);
+
+            Assert.Greater(preWet, 0.5f, "Pre-saturated terrain must start much wetter.");
+            Assert.Greater(preSaturated.RiverFlow, dryStart.RiverFlow,
+                "Rain falling on already saturated soil must generate higher river runoff than dry soil.");
+            Assert.Greater(preSaturated.RoadFloodDepthMeters, dryStart.RoadFloodDepthMeters,
+                "Rain on saturated ground with blocked drainage must accumulate deeper floodwater.");
+        }
+
+        [Test]
+        public void Integration_WarmingWithVsWithoutSnow_ProducesMeltInflowOnlyWithSnowpack()
+        {
+            var noSnow = new WorldSimulationCore();
+            noSnow.SetSeason(SeasonType.Spring);
+            noSnow.SetTemperatureOffset(10f);
+            noSnow.ApplyWeatherPreset(WeatherPreset.Clear);
+            for (int i = 0; i < 120; i++) noSnow.Step(0.1f);
+
+            var withSnow = new WorldSimulationCore();
+            withSnow.SetSeason(SeasonType.Winter);
+            withSnow.SetTemperatureOffset(-8f);
+            withSnow.ApplyWeatherPreset(WeatherPreset.Snowfall);
+            for (int i = 0; i < 120; i++) withSnow.Step(0.1f);
+            float accumulatedSnow = withSnow.SnowAccumulation;
+            Assert.Greater(accumulatedSnow, 0.15f);
+
+            withSnow.SetSeason(SeasonType.Spring);
+            withSnow.SetTemperatureOffset(10f);
+            withSnow.ApplyWeatherPreset(WeatherPreset.Clear);
+            for (int i = 0; i < 120; i++) withSnow.Step(0.1f);
+
+            Assert.Less(withSnow.SnowAccumulation, accumulatedSnow, "Warming must melt accumulated snow.");
+            Assert.Greater(withSnow.WaterBalance.TotalRainAndMeltInput, noSnow.WaterBalance.TotalRainAndMeltInput + 0.3f,
+                "Warming over snowpack must contribute meltwater inflow unlike snow-free warming.");
+        }
+
+        [Test]
+        public void Integration_OpenVsObstructedCulvert_DivergesRoadFloodUnderSameStorm()
+        {
+            var openCulvert = new WorldSimulationCore();
+            openCulvert.SetDrainageObstruction(false, string.Empty);
+            openCulvert.ApplyWeatherPreset(WeatherPreset.HeavyRain);
+
+            var blockedCulvert = new WorldSimulationCore();
+            blockedCulvert.SetDrainageObstruction(true, "Storm debris");
+            blockedCulvert.ApplyWeatherPreset(WeatherPreset.HeavyRain);
+
+            for (int i = 0; i < 150; i++)
+            {
+                openCulvert.Step(0.1f);
+                blockedCulvert.Step(0.1f);
+            }
+
+            Assert.Less(openCulvert.RoadFloodDepthMeters, 0.04f, "Open culvert should drain storm runoff cleanly.");
+            Assert.Greater(blockedCulvert.RoadFloodDepthMeters, openCulvert.RoadFloodDepthMeters + 0.05f,
+                "Blocked culvert must divert significantly more water onto Low Road under identical storm.");
+        }
+
+        [Test]
+        public void Failure_EmptyLakeAndZeroFlow_ClampSafelyWithoutNaN()
+        {
+            var core = new WorldSimulationCore();
+            core.SetWaterGateOpening(1f);
+            core.ApplyWeatherPreset(WeatherPreset.Clear);
+            core.SetSeason(SeasonType.Summer);
+            core.SetTemperatureOffset(12f);
+
+            for (int i = 0; i < 600; i++) core.Step(0.25f);
+
+            Assert.GreaterOrEqual(core.LakeVolume, 0f);
+            Assert.GreaterOrEqual(core.HighlandLakeLevel, 0f);
+            Assert.GreaterOrEqual(core.RiverFlow, 0f);
+            Assert.IsFalse(float.IsNaN(core.LakeVolume) || float.IsInfinity(core.LakeVolume));
+            Assert.IsFalse(float.IsNaN(core.WaterBalance.ResidualError));
+        }
+
+        [Test]
+        public void Failure_QualityPresetValidationAndAutoFramingToggle_HandleInvalidAndValidInputs()
+        {
+            var hubGo = new GameObject("TempQualityHub");
+            try
+            {
+                var hub = hubGo.AddComponent<WorldEngineHub>();
+                hub.InitializeIfNeeded();
+
+                var rBad = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = "UltraRaytrace" });
+                Assert.IsFalse(rBad.Success);
+                Assert.AreEqual("INVALID_OPTION", rBad.ErrorCode);
+
+                var rCinematic = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = "Cinematic" });
+                Assert.IsTrue(rCinematic.Success);
+                Assert.AreEqual(QualityPresetType.Cinematic, hub.Core.QualityPreset);
+
+                var rAutoOff = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "camera.set_auto_framing", Flag = false });
+                Assert.IsTrue(rAutoOff.Success);
+                Assert.IsFalse(hub.Core.AutoEventFramingEnabled);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(hubGo);
+            }
+        }
+
+        [Test]
+        public void Failure_ConflictingRapidActions_KeepSimulationDeterministicAndStable()
+        {
+            var core = new WorldSimulationCore();
+            for (int i = 0; i < 20; i++)
+            {
+                core.ApplyWeatherPreset(i % 2 == 0 ? WeatherPreset.Thunderstorm : WeatherPreset.Snowfall, gradual: true);
+                core.SetWaterGateOpening(i % 2 == 0 ? 1f : 0f);
+                core.SetExposedCampfire(i % 2 == 0);
+                core.Step(0.05f);
+            }
+
+            Assert.IsFalse(float.IsNaN(core.RainIntensity) || float.IsNaN(core.SnowIntensity));
+            Assert.IsFalse(float.IsNaN(core.AmbientTempC) || float.IsNaN(core.WindmillRpm));
+            Assert.Less(Mathf.Abs(core.WaterBalance.ResidualError), 0.05f);
+        }
     }
 }

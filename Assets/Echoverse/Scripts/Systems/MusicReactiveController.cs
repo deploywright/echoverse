@@ -38,6 +38,7 @@ namespace Echoverse.Systems
             var hub = WorldEngineHub.Instance;
             if (hub != null)
             {
+                hub.TrackValidator = HasTrack;
                 hub.OnMusicPlayRequested += HandlePlayTrack;
                 hub.OnMusicPauseRequested += HandlePause;
                 hub.OnMusicStopRequested += HandleStop;
@@ -60,6 +61,7 @@ namespace Echoverse.Systems
             var hub = WorldEngineHub.Instance;
             if (hub != null)
             {
+                if (hub.TrackValidator == HasTrack) hub.TrackValidator = null;
                 hub.OnMusicPlayRequested -= HandlePlayTrack;
                 hub.OnMusicPauseRequested -= HandlePause;
                 hub.OnMusicStopRequested -= HandleStop;
@@ -154,6 +156,17 @@ namespace Echoverse.Systems
                 float s = 1f + scale * 0.18f * Mathf.Sin(Time.time * 6f + i);
                 p.localScale = new Vector3(1f, s, 1f);
             }
+        }
+
+        public bool HasTrack(string trackId)
+        {
+            if (string.IsNullOrEmpty(trackId) || tracks == null) return false;
+            for (int i = 0; i < tracks.Count; i++)
+            {
+                if (tracks[i] != null && string.Equals(tracks[i].TrackId, trackId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
 
         private void HandlePlayTrack(string trackId)

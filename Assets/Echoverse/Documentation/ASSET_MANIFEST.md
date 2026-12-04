@@ -124,9 +124,53 @@ License file: `Assets/ThirdParty/CC0Audio/LICENSE.txt`
 - `Assets/ThirdParty/CC0Audio/Mysterious_Aquarium.mp3` — "Aquarium" (Mysterious ambient reactive track)
 - `Assets/ThirdParty/CC0Audio/Celebration_Bavarian_Seascape.mp3` — "Bavarian Seascape" (Celebration reactive track)
 
-### Environmental & Event SFX (`Assets/ThirdParty/CC0Audio/`)
-- `SFX_Bell.mp3` — Bell tower toll / chime event
-- `SFX_WindChimes.wav` — Wind chimes reactive to wind speed
-- `SFX_Rain.wav` — Continuous rain ambience
-- `SFX_Water.wav` — River & waterfall continuous ambience
-- `SFX_Firework.mp3` — Festival firework launch & burst
+### Environmental & Event SFX (`Assets/ThirdParty/CC0Audio/` & `Assets/Echoverse/Audio/Procedural/`)
+- `Assets/ThirdParty/CC0Audio/SFX_Bell.mp3` — Bell tower toll / chime event (CC0)
+- `Assets/ThirdParty/CC0Audio/SFX_WindChimes.wav` — Wind chimes reactive to wind speed (CC0)
+- `Assets/ThirdParty/CC0Audio/SFX_Rain.wav` — Continuous rain ambience (CC0)
+- `Assets/ThirdParty/CC0Audio/SFX_Water.wav` — River & waterfall continuous ambience (CC0)
+- `Assets/ThirdParty/CC0Audio/SFX_Firework.mp3` — Festival firework launch & burst (CC0)
+- `Assets/ThirdParty/CC0Audio/SFX_Wind.wav` — Wikimedia Commons CC0 `Howling wind.ogg` transcoded to 44.1kHz WAV (CC0 1.0)
+- `Assets/ThirdParty/CC0Audio/SFX_Thunder.wav` — Wikimedia Commons CC0 `Thunder crack 2B.wav` transcoded to 44.1kHz WAV (CC0 1.0)
+- `Assets/ThirdParty/CC0Audio/SFX_FireCrackle.wav` — Wikimedia Commons CC0 `Dry grass burning in open fireplace.ogg` transcoded to 44.1kHz WAV (CC0 1.0)
+- `Assets/Echoverse/Audio/Procedural/SFX_Birds.wav` — Project-authored procedural woodland birdsong loop
+- `Assets/Echoverse/Audio/Procedural/SFX_ImpactHeavy.wav` — Project-authored procedural rockfall/treefall impact SFX
+- `Assets/Echoverse/Audio/Procedural/SFX_WoodCreak.wav` — Project-authored procedural timber/mill creak loop
+
+---
+
+## 9. riverfjs Semi-Realistic Trees (MIT License)
+
+Source: `https://github.com/riverfjs/stylized-tree` — License file: `Assets/ThirdParty/RiverfjsTrees/LICENSE.txt`
+
+- `Assets/ThirdParty/RiverfjsTrees/cedar/` (`trunk.glb`, `trunk_simple.glb`, `spawn.glb`, `leaf.png`) — Hero Alpine Cedar (`Tree_Cedar` + `Tree_Fallable`)
+- `Assets/ThirdParty/RiverfjsTrees/stone_pine/` — Alpine Stone Pine (`Tree_StonePine`)
+- `Assets/ThirdParty/RiverfjsTrees/cypress/` — Columnar Mountain Cypress (`Tree_Cypress`)
+- `Assets/ThirdParty/RiverfjsTrees/holm_oak/` — Broadleaf Valley Holm Oak (`Tree_HolmOak`)
+- `Assets/ThirdParty/RiverfjsTrees/plane/` — Broadleaf Spreading Maple/Plane (`Tree_Plane`)
+- Note: Replaces deprecated Quaternius cartoon icosphere/cone trees in the active valley scene (`ValleyVegetationController` & `EchoverseValleyBuilder`).
+
+---
+
+## 10. Overhaul Expansion — Poly Haven Foliage, Cliffs & Props (CC0 1.0) + ambientCG Architectural PBR
+
+### Additional Poly Haven CC0 Models (`Assets/ThirdParty/PolyHaven/Models/`)
+- Foliage & Ground Cover: `shrub_02`, `shrub_03`, `shrub_04`, `grass_medium_02`, `moss_01`, `nettle_plant`, `dandelion_01`, `flower_gazania`, `flower_ursinia`, `bark_debris_01`, `root_cluster_01`, `tree_stump_02`
+- Cliffs & Rocks: `mountainside`, `coastal_cliff_01`, `rock_moss_set_02`, `rock_09`, `stone_01`
+- Architecture & Camp Props: `street_lamp_01`, `Lantern_01`, `wooden_picnic_table`, `wooden_crate_02`, `wooden_axe`, `wooden_ladder`
+
+### Additional ambientCG 1K PBR Texture Sets (`Assets/ThirdParty/AmbientCG/`)
+- `Planks040` (`https://ambientcg.com/view?id=Planks040`) — Weathered timber bridges, sluice gate, beams & doors
+- `Bricks105` (`https://ambientcg.com/view?id=Bricks105`) — Stone bridge piers, sluice masonry & cottage stone plinths
+- `RoofingTiles013A` (`https://ambientcg.com/view?id=RoofingTiles013A`) — Terracotta/slate village roof tiles
+- `Plaster001` (`https://ambientcg.com/view?id=Plaster001`) — Rustic cottage plaster walls
+- `PavingStones150` (`https://ambientcg.com/view?id=PavingStones150`) — Settlement plaza cobbles & bridge decks
+- `Rock064` (`https://ambientcg.com/view?id=Rock064`) — Mossy gorge rock, sluice wing walls & river bridge abutments
+- `ScatteredLeaves009` (`https://ambientcg.com/view?id=ScatteredLeaves009`) — Forest humus & autumn leaf scatter
+
+---
+
+## 11. Project-Authored Custom Shaders, VFX Textures & Meshes
+- `Assets/Echoverse/Shaders/`: `EchoverseValleyTerrain.shader`, `EchoverseValleyWater.shader`, `EchoverseValleySky.shader`
+- `Assets/Echoverse/Textures/VFX/`: `VFX_RainStreak.png`, `VFX_SoftMistNoise.png`, `VFX_FireFlame.png`, `VFX_SparkEmber.png`, `VFX_Snowflake.png`, `VFX_AutumnLeaf.png`, `VFX_SplashDroplet.png`, `VFX_FireworkStar.png`
+- `Assets/Echoverse/Meshes/`: Analytical Valley Terrain Mesh, Parabolic Multi-Sheet Waterfall Meshes, River & Lake Meshes, Generated Leaf Card Clusters (`Assets/Echoverse/Meshes/Trees/`).

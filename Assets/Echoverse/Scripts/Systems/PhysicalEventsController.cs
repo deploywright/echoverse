@@ -15,6 +15,7 @@ namespace Echoverse.Systems
         public Transform drainageChuteOrigin;
         public ParticleSystem rockfallDustParticles;
         public ParticleSystem rockSplashParticles;
+        public AudioSource impactAudioSource;
 
         private readonly List<GameObject> _spawnedBoulders = new List<GameObject>();
 
@@ -63,12 +64,12 @@ namespace Echoverse.Systems
 
                 var rb = go.GetComponent<Rigidbody>();
                 if (rb == null) rb = go.AddComponent<Rigidbody>();
-                rb.mass = 180f * s;
-                rb.linearDamping = 0.2f;
-                rb.angularDamping = 0.4f;
+                rb.mass = 650f * s;
+                rb.linearDamping = 0.25f;
+                rb.angularDamping = 0.55f;
                 Vector3 kick = towardDrainage
-                    ? new Vector3(Random.Range(-1.5f, 2f), -1.5f, Random.Range(-10f, -6f))
-                    : new Vector3(Random.Range(2f, 5f), -1f, Random.Range(-12f, -7f));
+                    ? new Vector3(Random.Range(-1.2f, 1.6f), -1.8f, Random.Range(-11f, -7f))
+                    : new Vector3(Random.Range(2f, 4.5f), -1.5f, Random.Range(-12f, -7f));
                 rb.linearVelocity = kick;
 
                 var io = go.GetComponent<InteractableWorldObject>();
@@ -78,6 +79,12 @@ namespace Echoverse.Systems
                     "Dislodged mountain boulder resting on valley terrain.");
 
                 _spawnedBoulders.Add(go);
+            }
+
+            if (impactAudioSource != null && impactAudioSource.clip != null)
+            {
+                impactAudioSource.transform.position = spawnBase;
+                impactAudioSource.PlayOneShot(impactAudioSource.clip, 0.85f);
             }
 
             if (rockSplashParticles != null && !towardDrainage)

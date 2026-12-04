@@ -128,6 +128,8 @@ namespace Echoverse.World
         public WorldRegionId FocusedRegion { get; set; } = WorldRegionId.F_RiverBasin;
         public string SelectedObjectId { get; set; } = string.Empty;
         public bool PresentationMode { get; set; }
+        public bool AutoEventFramingEnabled { get; set; } = true;
+        public QualityPresetType QualityPreset { get; set; } = QualityPresetType.High;
 
         public bool FireworksActive { get; private set; }
         public float FireworksTimer { get; private set; }
@@ -1001,6 +1003,8 @@ namespace Echoverse.World
                 FocusedRegion = FocusedRegion,
                 SelectedObjectId = SelectedObjectId,
                 PresentationMode = PresentationMode,
+                AutoEventFramingEnabled = AutoEventFramingEnabled,
+                QualityPreset = QualityPreset,
                 FireworksActive = FireworksActive,
                 LanternsActive = LanternsActive,
                 CelebrationLightsActive = CelebrationLightsActive,

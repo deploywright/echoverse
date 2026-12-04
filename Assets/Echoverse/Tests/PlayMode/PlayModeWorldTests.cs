@@ -198,5 +198,68 @@ namespace Echoverse.Tests.PlayMode
             yield return new WaitForSeconds(0.3f);
             Assert.IsFalse(hub.Core.MusicPlaying);
         }
+
+        [UnityTest]
+        public IEnumerator PlayMode_QualityPresetsAndAutoFramingToggle_ApplyWithoutErrors()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var camDir = UnityEngine.Object.FindFirstObjectByType<ValleyCameraDirector>();
+
+            // Disable auto-event camera framing and focus a fixed region
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "camera.set_auto_framing", Flag = false });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "camera.focus_region", Option = "J_RuralSettlement" });
+            yield return null;
+            Assert.IsFalse(hub.Core.AutoEventFramingEnabled);
+
+            // Trigger competing lightning & rockfall events; auto-framing must NOT override user's focus
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.trigger_lightning" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "physics.trigger_rockfall", Flag = false });
+            yield return new WaitForSeconds(0.25f);
+            Assert.AreEqual(WorldRegionId.J_RuralSettlement, hub.Core.FocusedRegion);
+
+            // Cycle all 4 quality presets cleanly without shader/pipeline errors
+            foreach (QualityPresetType qp in Enum.GetValues(typeof(QualityPresetType)))
+            {
+                var r = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = qp.ToString() });
+                Assert.IsTrue(r.Success, $"Preset {qp} failed: {r.Message}");
+                Assert.AreEqual(qp, hub.Core.QualityPreset);
+                yield return null;
+            }
+
+            // Reset back to High & default state
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "graphics.set_quality", Option = "High" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+            yield return null;
+            Assert.IsNotNull(camDir);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayMode_MissingTargetAndNullAudioGuards_DoNotThrow()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var music = UnityEngine.Object.FindFirstObjectByType<MusicReactiveController>();
+
+            var rBadRegion = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "camera.focus_region", Option = "NonExistentRegion" });
+            Assert.IsFalse(rBadRegion.Success);
+
+            var rBadMech = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "mechanical.set_obstruction", TargetId = "nonexistent_machine", Flag = true });
+            Assert.IsFalse(rBadMech.Success);
+
+            var rBadTrack = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "music.set_track", TargetId = "missing_audio_file_12345", Option = "Calm" });
+            Assert.IsFalse(rBadTrack.Success);
+
+            // Temporarily clear audio clip on active AudioSource and verify music control does not throw
+            AudioSource savedSrc = music.musicAudioSource;
+            AudioClip savedClip = savedSrc != null ? savedSrc.clip : null;
+            if (savedSrc != null) savedSrc.clip = null;
+            var rPlayNoClip = hub.ExecuteAction(new WorldActionRequest { CapabilityId = "music.control", Option = "play", Value = 0.5f });
+            Assert.IsTrue(rPlayNoClip.Success);
+            yield return new WaitForSeconds(0.2f);
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "music.control", Option = "stop" });
+            if (savedSrc != null) savedSrc.clip = savedClip;
+            yield return null;
+        }
     }
 }

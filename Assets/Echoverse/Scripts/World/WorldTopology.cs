@@ -61,9 +61,19 @@ namespace Echoverse.World
 
         public static float GetTributaryCenterX(float z)
         {
-            // Runs from (+135, +155) down to confluence (+18, +42)
+            // Meanders cleanly west of Celebration Plaza from (+118, +155) down into river confluence (+18, +42)
             float t = Mathf.Clamp01((155f - z) / (155f - 42f));
-            return Mathf.Lerp(135f, 18f, t) + Mathf.Sin(t * Mathf.PI * 2f) * 7f;
+            return Mathf.Lerp(118f, 18f, t) - Mathf.Sin(t * Mathf.PI) * 14f + Mathf.Sin(t * Mathf.PI * 3f) * 3.5f;
+        }
+
+        public static float SampleLakeOrganicFactor(float x, float z)
+        {
+            float baseDist = Mathf.Sqrt(
+                Mathf.Pow((x - HighlandLakeCenter.x) / HighlandLakeRx, 2f) +
+                Mathf.Pow((z - HighlandLakeCenter.y) / HighlandLakeRz, 2f));
+            float warp = (Mathf.PerlinNoise(x * 0.028f + 5.1f, z * 0.028f + 8.3f) - 0.5f) * 0.34f
+                       + (Mathf.PerlinNoise(x * 0.072f + 19.7f, z * 0.072f + 3.4f) - 0.5f) * 0.14f;
+            return baseDist + warp;
         }
 
         /// <summary>
@@ -79,25 +89,29 @@ namespace Echoverse.World
             float absX = Mathf.Abs(x);
             h += Mathf.Pow(Mathf.Clamp01((absX - 65f) / 230f), 1.85f) * 32f;
 
-            // Gentle deterministic multi-octave rolling relief in valley floor
-            h += (Mathf.PerlinNoise(x * 0.0085f + 13.7f, z * 0.0085f + 29.3f) - 0.45f) * 7.5f;
-            h += (Mathf.PerlinNoise(x * 0.024f + 71.1f, z * 0.024f + 5.9f) - 0.5f) * 2.4f;
+            // Gentle deterministic multi-octave rolling valley relief & eroded foothills
+            h += (Mathf.PerlinNoise(x * 0.0085f + 13.7f, z * 0.0085f + 29.3f) - 0.45f) * 8.2f;
+            h += (Mathf.PerlinNoise(x * 0.026f + 71.1f, z * 0.026f + 5.9f) - 0.5f) * 2.9f;
+            h += (Mathf.PerlinNoise(x * 0.068f + 112.4f, z * 0.068f + 43.2f) - 0.5f) * 0.95f;
 
-            // 2. Northern Mountain Range & Highland Shelf (Z > +88)
-            float mountainRamp = SmoothStep(86f, 175f, z);
+            // 2. Northern Mountain Range & Highland Shelf (Z > +88) using ridged alpine fBM
+            float mountainRamp = SmoothStep(86f, 178f, z);
             float benchShelf = SmoothStep(84f, 108f, z) * 22.5f;
             h += benchShelf;
 
             if (mountainRamp > 0.001f)
             {
-                float ridgeNoise = Mathf.PerlinNoise(x * 0.011f + 4.2f, z * 0.011f + 9.1f);
-                float detailPeak = Mathf.PerlinNoise(x * 0.032f + 19.4f, z * 0.032f + 3.7f);
-                float peakA = Gaussian2D(x, z, -175f, 238f, 75f, 55f) * 64f;
-                float peakB = Gaussian2D(x, z, -5f, 265f, 88f, 58f) * 72f;
-                float peakC = Gaussian2D(x, z, 182f, 240f, 78f, 56f) * 66f;
-                float sideWest = Gaussian2D(x, z, -265f, 120f, 55f, 125f) * 44f;
-                float sideEast = Gaussian2D(x, z, 265f, 120f, 55f, 125f) * 42f;
-                float mountainHeight = (24f + ridgeNoise * 26f + detailPeak * 10f) * mountainRamp
+                float r1 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.011f + 4.2f, z * 0.011f + 9.1f) * 2f - 1f);
+                float r2 = 1f - Mathf.Abs(Mathf.PerlinNoise(x * 0.025f + 19.4f, z * 0.025f + 3.7f) * 2f - 1f);
+                float r3 = Mathf.PerlinNoise(x * 0.055f + 41.2f, z * 0.055f + 17.8f);
+                float ridgeComplex = (r1 * r1 * 28f + r2 * r2 * 13f + r3 * 6f);
+
+                float peakA = Gaussian2D(x, z, -175f, 238f, 82f, 58f) * 58f * (0.72f + 0.42f * r1);
+                float peakB = Gaussian2D(x, z, -5f, 265f, 94f, 62f) * 66f * (0.74f + 0.42f * r2);
+                float peakC = Gaussian2D(x, z, 182f, 240f, 84f, 60f) * 60f * (0.72f + 0.42f * r1);
+                float sideWest = Gaussian2D(x, z, -268f, 122f, 60f, 128f) * 40f * (0.78f + 0.35f * r2);
+                float sideEast = Gaussian2D(x, z, 268f, 122f, 60f, 128f) * 38f * (0.78f + 0.35f * r1);
+                float mountainHeight = (20f + ridgeComplex) * mountainRamp
                                        + peakA + peakB + peakC + sideWest + sideEast;
                 h += mountainHeight;
             }
@@ -107,14 +121,22 @@ namespace Echoverse.World
             float farEastRim = SmoothStep(195f, 298f, x) * 26f * SmoothStep(-295f, -120f, z);
             h += farWestRim + farEastRim;
 
-            // 3. Carve Highland Lake Basin & Spillway Gorge (Region B & C)
-            float lakeEllipse = Mathf.Sqrt(
-                Mathf.Pow((x - HighlandLakeCenter.x) / HighlandLakeRx, 2f) +
-                Mathf.Pow((z - HighlandLakeCenter.y) / HighlandLakeRz, 2f));
+            // 3. Flatten Hero Settlement, Windmill Hill, Watermill, Campsite, Meadow & Celebration Plateaus BEFORE Carving Water Channels
+            h = FlattenPlateau(h, x, z, SettlementCenter.x, SettlementCenter.y, 38f, 56f, 13.0f);
+            h = FlattenPlateau(h, x, z, WindmillHillCenter.x, WindmillHillCenter.y, 18f, 36f, 25.0f);
+            h = FlattenPlateau(h, x, z, WatermillCenter.x, WatermillCenter.y, 12f, 22f, 13.0f);
+            h = FlattenPlateau(h, x, z, CampsiteCenter.x, CampsiteCenter.y, 16f, 28f, 16.5f);
+            h = FlattenPlateau(h, x, z, CelebrationCenter.x, CelebrationCenter.y, 16f, 26f, 20.5f);
+
+            // Meadow gentle roll flattening near E center
+            h = FlattenPlateau(h, x, z, 115f, 25f, 24f, 55f, 15.8f, 0.50f);
+
+            // 4. Carve Organic Glacial Highland Lake Tarn & Spillway Gorge (Region B & C)
+            float lakeEllipse = SampleLakeOrganicFactor(x, z);
             if (lakeEllipse < 1.38f)
             {
-                float lakeMask = 1f - SmoothStep(0.70f, 1.35f, lakeEllipse);
-                h = Mathf.Lerp(h, 33.0f, lakeMask);
+                float lakeMask = 1f - SmoothStep(0.68f, 1.35f, lakeEllipse);
+                h = Mathf.Lerp(h, 32.8f, lakeMask);
             }
 
             // Spillway notch at (0, 92) cutting cleanly across lake rim
@@ -125,7 +147,7 @@ namespace Echoverse.World
                 h = Mathf.Lerp(h, 38.6f, notchMask * 0.92f);
             }
 
-            // Waterfall cliff drop & gorge (Z in [56, 91], X near 0)
+            // Waterfall cliff drop & stepped gorge (Z in [56, 91], X near 0)
             if (z >= 52f && z <= 91f)
             {
                 float gorgeHalfW = Mathf.Lerp(14f, 6.5f, Mathf.InverseLerp(54f, 90f, z));
@@ -134,13 +156,14 @@ namespace Echoverse.World
                 {
                     float gMask = 1f - SmoothStep(gorgeHalfW * 0.55f, gorgeHalfW + 9f, dX);
                     float tDrop = Mathf.InverseLerp(56f, 90f, z);
-                    // Concave bedrock chute
-                    float chuteY = Mathf.Lerp(10.6f, 38.5f, Mathf.Pow(tDrop, 1.65f));
+                    // Stepped rocky ledge contour + concave plunge amphitheater
+                    float ledge = Mathf.Sin(tDrop * Mathf.PI * 3f) * 0.65f * tDrop;
+                    float chuteY = Mathf.Lerp(10.6f, 38.5f, Mathf.Pow(tDrop, 1.60f)) + ledge;
                     h = Mathf.Lerp(h, chuteY, gMask);
                 }
             }
 
-            // 4. Carve Main River Channel (Z <= 62)
+            // 5. Carve Main River Channel (Z <= 62)
             if (z <= 64f)
             {
                 float rCenter = GetRiverCenterX(z);
@@ -151,36 +174,29 @@ namespace Echoverse.World
                     float zFade = z > 54f ? (1f - SmoothStep(54f, 64f, z)) : 1f;
                     float bedMask = (1f - SmoothStep(rHalf * 0.45f, rHalf + 16f, distR)) * zFade;
                     float bedY = GetRiverBedY(z);
-                    // Bank shelf near river edges (~bedY + 3.4) transitioning to channel center (bedY)
                     float bankProfile = SmoothStep(rHalf * 0.42f, rHalf + 6f, distR);
                     float channelProfile = Mathf.Lerp(bedY, bedY + 3.6f, bankProfile);
                     h = Mathf.Lerp(h, channelProfile, bedMask);
                 }
             }
 
-            // 5. Carve NE Tributary Stream (Z in [42, 155]) smoothly
-            if (z >= 40f && z <= 158f)
+            // 6. Carve NE Tributary Ravine & Creek Bed cleanly below water surface (Z in [38, 160])
+            if (z >= 36f && z <= 162f)
             {
                 float tx = GetTributaryCenterX(z);
                 float dt = Mathf.Abs(x - tx);
-                if (dt < 18f)
+                if (dt < 26f)
                 {
                     float tNorm = Mathf.InverseLerp(42f, 155f, z);
-                    float tribBed = Mathf.Lerp(11.4f, 38.5f, tNorm);
-                    float tMask = 1f - SmoothStep(4.0f, 17.5f, dt);
-                    h = Mathf.Lerp(h, tribBed, tMask * 0.74f);
+                    float tribWaterY = Mathf.Lerp(13.0f, 36.8f, tNorm);
+                    float bedFloor = tribWaterY - 1.35f;
+                    float bedCore = 1f - SmoothStep(2.2f, 7.2f, dt);
+                    float bankSlope = 1f - SmoothStep(6.0f, 24.0f, dt);
+                    float zFeather = SmoothStep(36f, 44f, z) * (1f - SmoothStep(150f, 162f, z));
+                    h = Mathf.Lerp(h, Mathf.Min(h, tribWaterY + 5.2f), bankSlope * 0.72f * zFeather);
+                    h = Mathf.Lerp(h, bedFloor, bedCore * 0.96f * zFeather);
                 }
             }
-
-            // 6. Flatten Hero Settlement, Windmill Hill, Watermill, Campsite, Meadow & Celebration Plateaus
-            h = FlattenPlateau(h, x, z, SettlementCenter.x, SettlementCenter.y, 38f, 56f, 13.0f);
-            h = FlattenPlateau(h, x, z, WindmillHillCenter.x, WindmillHillCenter.y, 18f, 36f, 25.0f);
-            h = FlattenPlateau(h, x, z, WatermillCenter.x, WatermillCenter.y, 12f, 22f, 13.0f);
-            h = FlattenPlateau(h, x, z, CampsiteCenter.x, CampsiteCenter.y, 16f, 28f, 16.5f);
-            h = FlattenPlateau(h, x, z, CelebrationCenter.x, CelebrationCenter.y, 20f, 34f, 20.5f);
-
-            // Meadow gentle roll flattening near E center
-            h = FlattenPlateau(h, x, z, 115f, 25f, 24f, 55f, 15.8f, 0.55f);
 
             // 7. Carve Low Flood-Prone Road Depression & Drainage Channel (Region G)
             float lowRoadDist = Vector2.Distance(new Vector2(x, z), LowRoadFloodCenter);
@@ -231,7 +247,10 @@ namespace Echoverse.World
         /// </summary>
         public static float GetRoadDistance(float x, float z)
         {
-            var p = new Vector2(x, z);
+            // Organic winding cart-track warp so dirt paths look hand-worn rather than ruler-straight
+            float rx = x + (Mathf.PerlinNoise(x * 0.032f + 3.1f, z * 0.032f + 7.4f) - 0.5f) * 3.4f;
+            float rz = z + (Mathf.PerlinNoise(x * 0.032f + 19.2f, z * 0.032f + 1.8f) - 0.5f) * 3.4f;
+            var p = new Vector2(rx, rz);
             float dMin = float.MaxValue;
 
             // Main West-to-East Road
@@ -274,10 +293,8 @@ namespace Echoverse.World
 
         public static bool IsInRiverOrLakeWater(float x, float z, out float waterSurfaceY)
         {
-            float lakeEllipse = Mathf.Sqrt(
-                Mathf.Pow((x - HighlandLakeCenter.x) / (HighlandLakeRx * 0.94f), 2f) +
-                Mathf.Pow((z - HighlandLakeCenter.y) / (HighlandLakeRz * 0.94f), 2f));
-            if (lakeEllipse < 1f)
+            float lakeEllipse = SampleLakeOrganicFactor(x, z);
+            if (lakeEllipse < 0.96f)
             {
                 waterSurfaceY = HighlandLakeBaseSurfaceY;
                 return true;
@@ -290,6 +307,17 @@ namespace Echoverse.World
                 if (Mathf.Abs(x - rCenter) < rHalf)
                 {
                     waterSurfaceY = GetRiverBaseSurfaceY(z);
+                    return true;
+                }
+            }
+
+            if (z >= 40f && z <= 156f)
+            {
+                float tx = GetTributaryCenterX(z);
+                if (Mathf.Abs(x - tx) < 4.5f)
+                {
+                    float tNorm = Mathf.InverseLerp(42f, 155f, z);
+                    waterSurfaceY = Mathf.Lerp(13.0f, 36.8f, tNorm);
                     return true;
                 }
             }

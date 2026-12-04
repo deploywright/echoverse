@@ -1,0 +1,57 @@
+{
+  "id": "plane",
+  "name": "东方悬铃木",
+  "name_en": "Oriental plane",
+  "latin": "Platanus orientalis",
+  "real_height": 28,
+  "target_height": 13.5,
+  "leaf_size": 0.48,
+  "density": 12,
+  "leaf_color": [
+    0.48,
+    0.65,
+    0.31
+  ],
+  "wood_color": [
+    0.61,
+    0.56,
+    0.43
+  ],
+  "dry_color": null,
+  "generated_triangles": 15194,
+  "stem_count": 46,
+  "spawn_triangles": 7935,
+  "spawn_removed": 7745,
+  "source_bounds": [
+    [
+      -5.796278476715088,
+      -5.917313098907471,
+      0.0
+    ],
+    [
+      3.9314372539520264,
+      5.30776309967041,
+      12.335386276245117
+    ]
+  ],
+  "trunk_triangles": 2799,
+  "trunk_simple_triangles": 699,
+  "trunk_bounds": [
+    [
+      -5.797369480133057,
+      -5.921168804168701,
+      -0.00030411165789701045
+    ],
+    [
+      3.9246368408203125,
+      5.290126323699951,
+      12.336599349975586
+    ]
+  ],
+  "tools": {
+    "blender": "5.2.2 LTS",
+    "modular_tree": "5.5.2"
+  },
+  "cards": [],
+  "dry_cards": []
+}

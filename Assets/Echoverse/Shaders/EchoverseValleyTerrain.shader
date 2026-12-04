@@ -2,15 +2,23 @@ Shader "Echoverse/ValleyTerrainDynamic"
 {
     Properties
     {
-        _Control  ("Control (RGBA)", 2D) = "red" {}
-        _GrassTex ("Grass (R)", 2D) = "white" {}
-        _SoilTex  ("Forest Soil (G)", 2D) = "white" {}
-        _RoadTex  ("Gravel Road (B)", 2D) = "white" {}
-        _RockTex  ("Cliff Rock (A)", 2D) = "white" {}
-        _MudTex   ("Mud Overlay", 2D) = "white" {}
-        _SnowTex  ("Snow Overlay", 2D) = "white" {}
-        _BurnTex  ("Burned Soil", 2D) = "black" {}
-        _TileScale ("Terrain Tile Scale", Float) = 0.065
+        _Control   ("Control (RGBA)", 2D) = "red" {}
+        _GrassTex  ("Grass (R)", 2D) = "white" {}
+        _GrassNorm ("Grass Normal", 2D) = "bump" {}
+        _SoilTex   ("Forest Soil (G)", 2D) = "white" {}
+        _SoilNorm  ("Forest Soil Normal", 2D) = "bump" {}
+        _RoadTex   ("Gravel Road (B)", 2D) = "white" {}
+        _RoadNorm  ("Gravel Road Normal", 2D) = "bump" {}
+        _RockTex   ("Cliff Rock (A)", 2D) = "white" {}
+        _RockNorm  ("Cliff Rock Normal", 2D) = "bump" {}
+        _MossTex   ("Moss Overlay", 2D) = "white" {}
+        _MudTex    ("Mud Overlay", 2D) = "white" {}
+        _MudNorm   ("Mud Normal", 2D) = "bump" {}
+        _SnowTex   ("Snow Overlay", 2D) = "white" {}
+        _SnowNorm  ("Snow Normal", 2D) = "bump" {}
+        _BurnTex   ("Burned Soil", 2D) = "black" {}
+        _TileScale ("Terrain Tile Scale", Float) = 0.095
+        _BumpStrength ("Normal Strength", Range(0.0, 2.0)) = 0.95
     }
     SubShader
     {
@@ -24,7 +32,7 @@ Shader "Echoverse/ValleyTerrainDynamic"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _SHADOWS_SOFT
+            #pragma multi_compile _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -46,17 +54,25 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 float  fogCoord    : TEXCOORD3;
             };
 
-            TEXTURE2D(_Control); SAMPLER(sampler_Control);
-            TEXTURE2D(_GrassTex); SAMPLER(sampler_GrassTex);
+            TEXTURE2D(_Control);   SAMPLER(sampler_Control);
+            TEXTURE2D(_GrassTex);  SAMPLER(sampler_GrassTex);
+            TEXTURE2D(_GrassNorm);
             TEXTURE2D(_SoilTex);
+            TEXTURE2D(_SoilNorm);
             TEXTURE2D(_RoadTex);
+            TEXTURE2D(_RoadNorm);
             TEXTURE2D(_RockTex);
+            TEXTURE2D(_RockNorm);
+            TEXTURE2D(_MossTex);
             TEXTURE2D(_MudTex);
+            TEXTURE2D(_MudNorm);
             TEXTURE2D(_SnowTex);
+            TEXTURE2D(_SnowNorm);
             TEXTURE2D(_BurnTex);
 
             CBUFFER_START(UnityPerMaterial)
                 float _TileScale;
+                float _BumpStrength;
             CBUFFER_END
 
             float _ValleyWetness;
@@ -89,11 +105,41 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
             }
 
-            half3 SampleMulti(TEXTURE2D_PARAM(tex, smp), float2 uv, float boost)
+            void SamplePlanarPBR(TEXTURE2D_PARAM(tex, smp), TEXTURE2D_PARAM(normTex, normSmp), float2 uv, half boost, float2 worldXZ, out half3 col, out half3 tNorm)
             {
+                // Anti-tiling dual-scale + rotated offset blend so terrain never tiles visibly from afar
+                float2 rotUv = float2(uv.x * 0.866 - uv.y * 0.5, uv.x * 0.5 + uv.y * 0.866) * 0.37 + float2(0.41, 0.73);
+                float tileNoise = vnoise(worldXZ * 0.045);
                 half3 cNear = SAMPLE_TEXTURE2D(tex, smp, uv).rgb;
-                half3 cFar  = SAMPLE_TEXTURE2D(tex, smp, uv * 0.21 + 0.37).rgb;
-                return lerp(cNear, cFar, 0.42h) * boost;
+                half3 cFar  = SAMPLE_TEXTURE2D(tex, smp, rotUv).rgb;
+                col = lerp(cNear, cFar, lerp(0.25h, 0.62h, tileNoise)) * boost;
+
+                half3 nNear = UnpackNormal(SAMPLE_TEXTURE2D(normTex, normSmp, uv));
+                half3 nFar  = UnpackNormal(SAMPLE_TEXTURE2D(normTex, normSmp, rotUv));
+                tNorm = normalize(half3((nNear.xy + nFar.xy * 0.45h) * _BumpStrength, 1.0h));
+            }
+
+            void SampleTriplanarRock(float3 posWS, float3 absN, out half3 col, out half3 worldN)
+            {
+                float3 blend = pow(absN, 4.0);
+                blend /= max(0.0001, blend.x + blend.y + blend.z);
+                float s = _TileScale * 0.42;
+
+                half3 cx = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.zy * s).rgb;
+                half3 cy = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.xz * s).rgb;
+                half3 cz = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.xy * s).rgb;
+                half3 cxFar = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.zy * s * 0.27 + 0.41).rgb;
+                half3 czFar = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.xy * s * 0.27 + 0.19).rgb;
+                col = lerp(cx, cxFar, 0.38h) * blend.x + cy * blend.y + lerp(cz, czFar, 0.38h) * blend.z;
+
+                half3 nx = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.zy * s));
+                half3 ny = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.xz * s));
+                half3 nz = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.xy * s));
+                // Whiteout-style world derivative perturbation
+                worldN = normalize(half3(
+                    nz.x * blend.z + ny.x * blend.y,
+                    nx.y * blend.x + nz.y * blend.z + blend.y,
+                    nx.x * blend.x + ny.y * blend.y));
             }
 
             Varyings vert(Attributes IN)
@@ -111,74 +157,107 @@ Shader "Echoverse/ValleyTerrainDynamic"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                // Blend geometric screen derivatives cleanly if vertex normal is flat
-                float3 dPdx = ddx(IN.posWS);
-                float3 dPdy = ddy(IN.posWS);
-                float3 geoN = cross(dPdy, dPdx);
-                float geoLen = length(geoN);
-                float3 N = normalize(lerp(IN.normalWS, geoLen > 1e-5 ? normalize(geoN) : IN.normalWS, 0.55));
-                if (N.y < 0) N = -N;
+                float3 geoN = normalize(cross(ddx(IN.posWS), ddy(IN.posWS)));
+                float3 baseN = normalize(lerp(IN.normalWS, geoN, 0.30));
+                if (baseN.y < 0) baseN = -baseN;
 
-                // Map world XZ (-300..+300) cleanly to [0..1] splat UV regardless of Unity Terrain UV quirks
                 float2 splatUv = saturate((IN.posWS.xz + 300.0) / 600.0);
                 half4 splat = SAMPLE_TEXTURE2D(_Control, sampler_Control, splatUv);
+
+                // Break up splat boundaries with organic high-frequency soil/grass noise
+                float edgeJitter = (vnoise(IN.posWS.xz * 0.38) - 0.5) * 0.22 + (vnoise(IN.posWS.xz * 1.4) - 0.5) * 0.08;
+                splat.r = saturate(splat.r + edgeJitter * (1.0 - splat.b * 0.6));
+                splat.g = saturate(splat.g - edgeJitter * 0.5);
                 float splatSum = max(0.001h, splat.r + splat.g + splat.b + splat.a);
                 splat /= splatSum;
 
                 float2 wuv = IN.posWS.xz * _TileScale;
-                half3 cGrass = SampleMulti(TEXTURE2D_ARGS(_GrassTex, sampler_GrassTex), wuv, 0.96h);
-                half3 cSoil  = SampleMulti(TEXTURE2D_ARGS(_SoilTex,  sampler_GrassTex), wuv, 0.90h);
-                half3 cRoad  = SampleMulti(TEXTURE2D_ARGS(_RoadTex,  sampler_GrassTex), wuv * 1.45, 0.72h) * half3(0.96, 0.86, 0.70);
-                half3 cRock  = SampleMulti(TEXTURE2D_ARGS(_RockTex,  sampler_GrassTex), wuv * 0.55, 0.92h);
-                half3 cMud   = SampleMulti(TEXTURE2D_ARGS(_MudTex,   sampler_GrassTex), wuv * 1.15, 0.88h);
-                half3 cSnow  = SampleMulti(TEXTURE2D_ARGS(_SnowTex,  sampler_GrassTex), wuv * 0.72, 0.84h);
-                half3 cBurn  = SAMPLE_TEXTURE2D(_BurnTex, sampler_GrassTex, wuv * 1.4).rgb;
+                half3 cGrass, nGrass;
+                half3 cSoil,  nSoil;
+                half3 cRoad,  nRoad;
+                half3 cMud,   nMud;
+                half3 cSnow,  nSnow;
 
-                // Multi-scale organic terrain texture detail across both close-up and 200m overview
-                float macroPatch = vnoise(IN.posWS.xz * 0.022);
-                float midPatch   = vnoise(IN.posWS.xz * 0.095 + 11.4);
-                float microVar   = lerp(0.84, 1.16, midPatch);
-                cGrass *= lerp(half3(0.84, 0.92, 0.72), half3(1.16, 1.12, 0.82), macroPatch) * microVar;
-                cSoil  *= lerp(0.86h, 1.14h, midPatch);
-                cRock  *= lerp(0.80h, 1.20h, vnoise(IN.posWS.xz * 0.12 + IN.posWS.y * 0.18));
+                SamplePlanarPBR(TEXTURE2D_ARGS(_GrassTex, sampler_GrassTex), TEXTURE2D_ARGS(_GrassNorm, sampler_GrassTex), wuv * 1.15, 0.86h, IN.posWS.xz, cGrass, nGrass);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_SoilTex,  sampler_GrassTex), TEXTURE2D_ARGS(_SoilNorm,  sampler_GrassTex), wuv * 1.05, 0.84h, IN.posWS.xz, cSoil, nSoil);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_RoadTex,  sampler_GrassTex), TEXTURE2D_ARGS(_RoadNorm,  sampler_GrassTex), wuv * 1.55, 0.78h, IN.posWS.xz, cRoad, nRoad);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_MudTex,   sampler_GrassTex), TEXTURE2D_ARGS(_MudNorm,   sampler_GrassTex), wuv * 1.25, 0.78h, IN.posWS.xz, cMud, nMud);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_SnowTex,  sampler_GrassTex), TEXTURE2D_ARGS(_SnowNorm,  sampler_GrassTex), wuv * 0.85, 0.90h, IN.posWS.xz, cSnow, nSnow);
+
+                half3 cRock, rockPerturbN;
+                SampleTriplanarRock(IN.posWS, abs(baseN), cRock, rockPerturbN);
+                half3 cMoss = SAMPLE_TEXTURE2D(_MossTex, sampler_GrassTex, wuv * 0.85).rgb * 0.82h;
+                half3 cBurn = SAMPLE_TEXTURE2D(_BurnTex, sampler_GrassTex, wuv * 1.4).rgb;
+
+                // Macro variation for believable sweeping valley fields & strata
+                float macroPatch = vnoise(IN.posWS.xz * 0.020);
+                float midPatch   = vnoise(IN.posWS.xz * 0.085 + 11.4);
+                float microVar   = lerp(0.86, 1.14, midPatch);
+                cGrass *= lerp(half3(0.76, 0.86, 0.66), half3(1.06, 1.05, 0.78), macroPatch) * microVar;
+                cSoil  *= lerp(0.85h, 1.12h, midPatch);
+                half3 roadGravelMix = lerp(cRoad, cSoil * 0.82h, saturate(vnoise(IN.posWS.xz * 0.85) - 0.35) * 0.48h);
+                cRoad  = roadGravelMix * lerp(0.82h, 1.06h, vnoise(IN.posWS.xz * 0.42)) * half3(0.95, 0.89, 0.80);
+                float strataBand = 0.82 + 0.32 * sin(IN.posWS.y * 0.55 + vnoise(IN.posWS.xz * 0.06) * 4.0);
+                cRock  *= lerp(0.78h, 1.18h, vnoise(IN.posWS.xz * 0.14 + IN.posWS.y * 0.22)) * strataBand;
+
+                // Subtle moss clinging to damp/lower cliffs and shaded slopes
+                float mossMask = saturate(1.0 - (IN.posWS.y - 10.0) * 0.025) * saturate(vnoise(IN.posWS.xz * 0.16 + IN.posWS.y * 0.12) - 0.32) * 1.8 * saturate(baseN.z * -0.4 + 0.75);
+                cRock = lerp(cRock, cMoss, saturate(mossMask) * 0.58h);
 
                 half3 albedo = cGrass * splat.r + cSoil * splat.g + cRoad * splat.b + cRock * splat.a;
-                half smoothness = 0.12h * (splat.r + splat.g) + 0.18h * splat.b + 0.24h * splat.a;
+                half3 flatTS = nGrass * splat.r + nSoil * splat.g + nRoad * splat.b + half3(0, 0, 1) * splat.a;
+                half smoothness = 0.10h * splat.r + 0.11h * splat.g + 0.16h * splat.b + 0.22h * splat.a;
+                half ao = lerp(0.72h, 1.0h, saturate(dot(flatTS, half3(0, 0, 1))));
 
-                // Steep mountain slopes -> Rocky cliff strata
-                float steepness = saturate((0.86 - N.y) * 4.8);
-                albedo = lerp(albedo, cRock, steepness * 0.92h);
+                // Construct world-space perturbed normal for horizontal terrain (T=(1,0,0), B=(0,0,1))
+                float3 T = normalize(cross(float3(0, 0, 1), baseN));
+                float3 B = normalize(cross(baseN, T));
+                float3 Nflat = normalize(T * flatTS.x + B * flatTS.y + baseN * flatTS.z);
+                float3 Nrock = normalize(lerp(baseN, rockPerturbN, 0.78));
 
-                // Autumn fallen leaves scatter over grass & soil
-                float leafMask = vnoise(IN.posWS.xz * 0.22) * vnoise(IN.posWS.xz * 0.85);
-                float vegGround = saturate(splat.r + splat.g);
-                float leavesFactor = saturate((leafMask - 0.16) * 2.8) * _ValleyAutumnLeaves * vegGround * N.y;
-                albedo = lerp(albedo, half3(0.68, 0.32, 0.10), leavesFactor * 0.78h);
+                // Steep mountain cliffs & bedrock chutes -> triplanar rock
+                float steepness = saturate((0.87 - baseN.y) * 5.2);
+                albedo = lerp(albedo, cRock, steepness * 0.94h);
+                float3 N = normalize(lerp(Nflat, Nrock, max(steepness, splat.a)));
 
-                // Dryness dust tint
-                albedo = lerp(albedo, albedo * half3(1.08, 1.02, 0.90) + half3(0.11, 0.09, 0.05), _ValleyDust * saturate(splat.b + splat.r * 0.5) * 0.55h);
+                // Autumn fallen leaves carpet grass & forest soil naturally
+                float leafMask = vnoise(IN.posWS.xz * 0.19) * vnoise(IN.posWS.xz * 0.75);
+                float vegGround = saturate(splat.r + splat.g) * (1.0 - steepness);
+                float leavesFactor = saturate((leafMask - 0.14) * 2.9) * _ValleyAutumnLeaves * vegGround;
+                albedo = lerp(albedo, half3(0.58, 0.25, 0.08), leavesFactor * 0.80h);
 
-                // Wetness darkening + mud
-                float mudMask = _ValleyMud * saturate(splat.g * 0.9 + splat.b * 1.0 + splat.r * 0.35) * saturate((N.y - 0.55) * 2.2);
-                albedo = lerp(albedo, cMud * 0.78h, mudMask * 0.84h);
-                albedo *= lerp(1.0h, 0.54h, _ValleyWetness * (1.0h - mudMask * 0.3h));
-                smoothness = lerp(smoothness, 0.80h, _ValleyWetness);
+                // Dry dust over roads & sunlit meadows
+                albedo = lerp(albedo, albedo * half3(1.06, 1.00, 0.88) + half3(0.08, 0.07, 0.04), _ValleyDust * saturate(splat.b + splat.r * 0.45) * 0.50h);
 
-                // Flat puddles
-                float puddlePatch = vnoise(IN.posWS.xz * 0.14);
-                float puddleMask = saturate((puddlePatch - (1.0 - _ValleyPuddles * 0.85)) * 5.0) * saturate((N.y - 0.92) * 14.0);
-                albedo = lerp(albedo, half3(0.09, 0.12, 0.16), puddleMask * 0.60h);
-                smoothness = lerp(smoothness, 0.95h, puddleMask);
+                // Controlled wetness & organic mud (never flat plastic mirror!)
+                float mudNoise = vnoise(IN.posWS.xz * 0.28 + 3.1);
+                float mudMask = _ValleyMud * saturate(splat.g * 0.9 + splat.b * 1.05 + splat.r * 0.28) * saturate((baseN.y - 0.58) * 2.4) * lerp(0.55, 1.15, mudNoise);
+                mudMask = saturate(mudMask);
+                albedo = lerp(albedo, cMud * 0.72h, mudMask * 0.82h);
+                float dampSpecMask = _ValleyWetness * (1.0 - steepness * 0.35);
+                albedo *= lerp(1.0h, 0.54h, dampSpecMask * (1.0h - mudMask * 0.25h));
+                smoothness = lerp(smoothness, 0.62h, dampSpecMask);
+                smoothness = lerp(smoothness, 0.72h, mudMask * 0.75h);
 
-                // Frost & Winter/Alpine Snow
+                // Standing puddles in low flat areas (true specular mirror reflection pools)
+                float puddlePatch = vnoise(IN.posWS.xz * 0.15) * 0.7 + vnoise(IN.posWS.xz * 0.52) * 0.3;
+                float puddleMask = saturate((puddlePatch - (0.94 - _ValleyPuddles * 0.62)) * 6.5) * saturate((baseN.y - 0.94) * 16.0);
+                albedo = lerp(albedo, half3(0.06, 0.08, 0.10), puddleMask * 0.72h);
+                smoothness = lerp(smoothness, 0.94h, puddleMask);
+                N = normalize(lerp(N, float3(0, 1, 0), puddleMask * 0.85));
+
+                // Alpine height snow + winter valley snowfall accumulation
                 float altSnow = saturate((IN.posWS.y - _ValleySnowLineY) * 0.085);
-                float snowFactor = saturate(max(_ValleySnow * 1.15, altSnow) * saturate((N.y - 0.32) * 2.5));
-                snowFactor = smoothstep(0.15, 0.66, snowFactor + (vnoise(IN.posWS.xz * 0.11) - 0.5) * 0.25);
+                float snowSlope = saturate((baseN.y - 0.34) * 2.6);
+                float snowNoise = (vnoise(IN.posWS.xz * 0.10) - 0.5) * 0.26;
+                float snowFactor = smoothstep(0.14, 0.62, saturate(max(_ValleySnow * 1.18, altSnow) * snowSlope) + snowNoise);
                 albedo = lerp(albedo, cSnow, snowFactor);
-                albedo = lerp(albedo, lerp(albedo, half3(0.84, 0.91, 0.97), 0.38h), _ValleyFrost * (1.0h - snowFactor));
-                smoothness = lerp(smoothness, 0.38h, snowFactor);
+                albedo = lerp(albedo, lerp(albedo, half3(0.84, 0.91, 0.98), 0.34h), _ValleyFrost * (1.0h - snowFactor));
+                float3 Nsnow = normalize(T * nSnow.x + B * nSnow.y + baseN * nSnow.z);
+                N = normalize(lerp(N, Nsnow, snowFactor * 0.75));
+                smoothness = lerp(smoothness, 0.34h, snowFactor);
 
-                // Burned spots
+                // Persistent charred burn spots with soft ash rim
                 float burnBlend = 0.0;
                 [unroll]
                 for (int i = 0; i < 4; i++)
@@ -186,13 +265,14 @@ Shader "Echoverse/ValleyTerrainDynamic"
                     float4 bs = _ValleyBurnSpots[i];
                     if (bs.z > 0.1 && bs.w > 0.01)
                     {
+                        float jitterR = bs.z * lerp(0.82, 1.15, vnoise(IN.posWS.xz * 0.45));
                         float d = distance(IN.posWS.xz, bs.xy);
-                        float m = (1.0 - smoothstep(bs.z * 0.35, bs.z, d)) * bs.w;
+                        float m = (1.0 - smoothstep(jitterR * 0.30, jitterR, d)) * bs.w;
                         burnBlend = max(burnBlend, m);
                     }
                 }
-                albedo = lerp(albedo, cBurn * 0.30h, burnBlend * 0.92h);
-                smoothness = lerp(smoothness, 0.08h, burnBlend);
+                albedo = lerp(albedo, cBurn * 0.24h, burnBlend * 0.94h);
+                smoothness = lerp(smoothness, 0.06h, burnBlend);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.posWS;
@@ -205,9 +285,9 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = albedo;
                 surfaceData.metallic = 0.0h;
-                surfaceData.specular = half3(0.2h, 0.2h, 0.2h);
+                surfaceData.specular = half3(0.18h, 0.18h, 0.18h);
                 surfaceData.smoothness = saturate(smoothness);
-                surfaceData.occlusion = 1.0h;
+                surfaceData.occlusion = ao;
                 surfaceData.alpha = 1.0h;
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
@@ -240,6 +320,19 @@ Shader "Echoverse/ValleyTerrainDynamic"
             #pragma fragment DepthOnlyFragment
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
             ENDHLSL
         }
     }
