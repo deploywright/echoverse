@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using Echoverse.Exploration;
 using Echoverse.Systems;
 using Echoverse.World;
@@ -483,6 +484,25 @@ namespace Echoverse.Tests.PlayMode
                 Assert.AreEqual(persistentRain, hub.Core.RainIntensity, 0.05f, $"Mode transition {mode} must share persistent WorldEngineHub state.");
             }
             hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+        }
+
+        [UnityTest]
+        public IEnumerator DevFootage_RecorderUniquePaths_AudioListener_AndNoUiConflict()
+        {
+            yield return LoadValleyScene();
+            var mgr = ExperienceModeManager.Instance;
+            var al = UnityEngine.Object.FindFirstObjectByType<AudioListener>();
+            Assert.IsNotNull(al, "Main scene must retain active AudioListener for game audio capture.");
+
+            var rec = Echoverse.Tools.DevFootageRecorder.EnsureInstance();
+            rec.enableHotkeys = false;
+            string unique1 = rec.BuildUniqueFilePath("01_Bloopers", "NonOverwriteProbe.png");
+            string existingCsv = Path.Combine("DevelopmentFootage", "FOOTAGE_INDEX.csv");
+            Assert.IsTrue(File.Exists(existingCsv));
+            string nonOverwrite = rec.BuildUniqueFilePath(".", "FOOTAGE_INDEX.csv");
+            Assert.AreNotEqual(Path.GetFullPath(existingCsv), Path.GetFullPath(nonOverwrite), "BuildUniqueFilePath must never return an existing file path.");
+            Assert.IsFalse(mgr.IsWorldControlOpen || mgr.IsDevInspectorOpen || mgr.IsScenarioDrawerOpen);
+            yield return null;
         }
     }
 }

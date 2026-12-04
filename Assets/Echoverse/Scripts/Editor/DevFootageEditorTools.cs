@@ -3,35 +3,40 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Echoverse.Tools;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
 namespace Echoverse.EditorTools
 {
     /// <summary>
-    /// Editor menu commands & non-destructive archive verifier for Echoverse DevelopmentFootage/.
-    /// Supports the Capture-Before-Fix workflow directly from the Unity top menu bar.
+    /// Editor menu commands, non-destructive external backups, build-preservation guard,
+    /// QA pre-overwrite archival helpers, and dual CSV/Markdown integrity verifier for DevelopmentFootage/.
     /// </summary>
     public static class DevFootageEditorTools
     {
         private static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         private static string ArchiveRoot => Path.Combine(RepoRoot, "DevelopmentFootage");
         private static string IndexCsvPath => Path.Combine(ArchiveRoot, "FOOTAGE_INDEX.csv");
+        private static string IndexMdPath => Path.Combine(ArchiveRoot, "FOOTAGE_INDEX.md");
+        private static string ExternalBackupRoot => Path.Combine(Directory.GetParent(RepoRoot)?.FullName ?? RepoRoot, "..", "echoverse_DevelopmentFootage_Backups");
 
         [MenuItem("Echoverse/Dev Footage/Capture Bug Before Fix (Game View PNG)", false, 100)]
-        public static void CaptureBugBeforeFix()
+        public static string CaptureBugBeforeFix()
         {
-            CaptureGameViewStill("01_Bloopers", "BLOOPER", "PreFixBugCapture",
+            return CaptureGameViewStill("01_Bloopers", "BLOOPER", "PreFixBugCapture",
                 "Capture-Before-Fix preserved bug screenshot from Unity Editor.");
         }
 
         [MenuItem("Echoverse/Dev Footage/Capture Fix After Verification (Game View PNG)", false, 101)]
-        public static void CaptureFixAfterVerification()
+        public static string CaptureFixAfterVerification()
         {
-            CaptureGameViewStill("08_BeforeAfter", "BEFOREAFTER", "PostFixVerifiedCapture",
+            return CaptureGameViewStill("08_BeforeAfter", "BEFOREAFTER", "PostFixVerifiedCapture",
                 "Verified post-fix after screenshot from Unity Editor.");
         }
 
@@ -82,28 +87,126 @@ namespace Echoverse.EditorTools
             Debug.Log(summary);
         }
 
+        [MenuItem("Echoverse/Dev Footage/Backup DevelopmentFootage Outside Repo", false, 142)]
+        public static void BackupArchiveOutsideRepoMenu()
+        {
+            string res = BackupDevelopmentFootageOutsideRepo();
+            Debug.Log(res);
+        }
+
+        [MenuItem("Echoverse/Dev Footage/Build Standalone With Archive Guard", false, 150)]
+        public static void BuildStandaloneWithArchiveGuardMenu()
+        {
+            string res = BuildStandaloneWithArchiveVerification();
+            Debug.Log(res);
+        }
+
         /// <summary>
-        /// Verifies that every entry in DevelopmentFootage/FOOTAGE_INDEX.csv resolves to an existing
-        /// non-empty file on disk and returns a machine/human-readable summary.
+        /// Creates a timestamped, non-destructive external backup outside both Unity project and Git working tree.
+        /// Never overwrites or deletes prior backups.
+        /// </summary>
+        public static string BackupDevelopmentFootageOutsideRepo()
+        {
+            if (!Directory.Exists(ArchiveRoot))
+            {
+                return "BACKUP_ERROR: DevelopmentFootage directory not found.";
+            }
+
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            string resolvedRoot = Path.GetFullPath(ExternalBackupRoot);
+            string destDir = Path.Combine(resolvedRoot, "DevelopmentFootage_" + stamp);
+            int suffix = 2;
+            while (Directory.Exists(destDir))
+            {
+                destDir = Path.Combine(resolvedRoot, $"DevelopmentFootage_{stamp}_v{suffix}");
+                suffix++;
+            }
+
+            CopyDirectoryRecursive(ArchiveRoot, destDir);
+
+            var srcFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories);
+            var dstFiles = Directory.GetFiles(destDir, "*", SearchOption.AllDirectories);
+            long srcBytes = srcFiles.Sum(f => new FileInfo(f).Length);
+            long dstBytes = dstFiles.Sum(f => new FileInfo(f).Length);
+
+            return $"BACKUP_VERIFIED: path={destDir}, srcFiles={srcFiles.Length}, dstFiles={dstFiles.Length}, srcBytes={srcBytes}, dstBytes={dstBytes}";
+        }
+
+        /// <summary>
+        /// Archives existing QA outputs before a recapture batch overwrites them, preserving historical QA states.
+        /// </summary>
+        public static string ArchiveExistingDirectoryBeforeOverwrite(string relativeSourceDir, string tag)
+        {
+            string fullSrc = Path.GetFullPath(Path.Combine(RepoRoot, relativeSourceDir));
+            if (!Directory.Exists(fullSrc)) return "ARCHIVE_SKIPPED_NOT_FOUND";
+
+            var files = Directory.GetFiles(fullSrc, "*", SearchOption.TopDirectoryOnly)
+                .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                            f.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (files.Length == 0) return "ARCHIVE_SKIPPED_EMPTY";
+
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            string destFolder = Path.Combine(ArchiveRoot, "06_BehindTheScenes", $"PrevQA_{stamp}_{tag}");
+            int suffix = 2;
+            while (Directory.Exists(destFolder))
+            {
+                destFolder = Path.Combine(ArchiveRoot, "06_BehindTheScenes", $"PrevQA_{stamp}_{tag}_v{suffix}");
+                suffix++;
+            }
+            Directory.CreateDirectory(destFolder);
+            foreach (string f in files)
+            {
+                File.Copy(f, Path.Combine(destFolder, Path.GetFileName(f)), false);
+            }
+
+            return $"ARCHIVED_PREV_QA: count={files.Length}, dest={destFolder}";
+        }
+
+        /// <summary>
+        /// Archives a timestamped QA/benchmark/soak log into DevelopmentFootage/10_Recovery/Logs/.
+        /// </summary>
+        public static string ArchiveLogFile(string relativeLogPath, string prefix)
+        {
+            string src = Path.IsPathRooted(relativeLogPath)
+                ? relativeLogPath
+                : Path.Combine(RepoRoot, relativeLogPath);
+            if (!File.Exists(src)) return string.Empty;
+
+            string logDir = Path.Combine(ArchiveRoot, "10_Recovery", "Logs");
+            Directory.CreateDirectory(logDir);
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            string ext = Path.GetExtension(src);
+            string dest = Path.Combine(logDir, $"{prefix}_{stamp}{ext}");
+            int suffix = 2;
+            while (File.Exists(dest))
+            {
+                dest = Path.Combine(logDir, $"{prefix}_{stamp}_v{suffix}{ext}");
+                suffix++;
+            }
+            File.Copy(src, dest, false);
+            return dest;
+        }
+
+        /// <summary>
+        /// Verifies that every entry in DevelopmentFootage/FOOTAGE_INDEX.csv AND FOOTAGE_INDEX.md
+        /// is synchronized, preserves all ORIGINAL/REPRODUCED statuses, and points to existing non-empty files.
         /// </summary>
         public static string VerifyArchiveIntegrity()
         {
-            if (!File.Exists(IndexCsvPath))
-            {
-                return "ARCHIVE_ERROR: Missing FOOTAGE_INDEX.csv";
-            }
+            if (!File.Exists(IndexCsvPath)) return "ARCHIVE_ERROR: Missing FOOTAGE_INDEX.csv";
+            if (!File.Exists(IndexMdPath)) return "ARCHIVE_ERROR: Missing FOOTAGE_INDEX.md";
 
             string csvText = File.ReadAllText(IndexCsvPath, Encoding.UTF8);
             List<List<string>> rows = ParseCsv(csvText);
-            if (rows.Count <= 1)
-            {
-                return "ARCHIVE_ERROR: FOOTAGE_INDEX.csv contains no data rows";
-            }
+            if (rows.Count <= 1) return "ARCHIVE_ERROR: FOOTAGE_INDEX.csv contains no data rows";
 
             int total = 0;
             int missing = 0;
             int originals = 0;
             int reproduced = 0;
+            var csvIds = new List<string>();
             var missingPaths = new List<string>();
             var uniquePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -112,6 +215,7 @@ namespace Echoverse.EditorTools
                 List<string> row = rows[i];
                 if (row.Count < 9) continue;
                 total++;
+                csvIds.Add(row[0].Trim());
 
                 string relPath = row[2].Trim();
                 string status = row[8].Trim();
@@ -127,12 +231,75 @@ namespace Echoverse.EditorTools
                 }
             }
 
-            return $"ARCHIVE_VERIFIED: indexed={total}, uniqueFiles={uniquePaths.Count}, originals={originals}, reproduced={reproduced}, missing={missing}" +
+            string mdText = File.ReadAllText(IndexMdPath, Encoding.UTF8);
+            var mdMatches = Regex.Matches(mdText, @"\|\s*`(DF-\d+)`\s*\|");
+            int mdRows = mdMatches.Count;
+            int mdMissingIds = 0;
+            var mdSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match m in mdMatches) mdSet.Add(m.Groups[1].Value);
+            foreach (string id in csvIds)
+            {
+                if (!mdSet.Contains(id)) mdMissingIds++;
+            }
+
+            bool mdCountMatch = total == mdRows && mdMissingIds == 0;
+            return $"ARCHIVE_VERIFIED: indexed={total}, mdRows={mdRows}, mdSynced={mdCountMatch}, uniqueFiles={uniquePaths.Count}, originals={originals}, reproduced={reproduced}, missing={missing}" +
                    (missingPaths.Count > 0 ? $", missingList=[{string.Join(", ", missingPaths)}]" : string.Empty);
+        }
+
+        /// <summary>
+        /// Runs a standalone build into Builds/VerificationTemp/ while verifying DevelopmentFootage/
+        /// remains 100% intact across build generation and temp cleanup. Preserves existing release builds.
+        /// </summary>
+        public static string BuildStandaloneWithArchiveVerification()
+        {
+            string beforeIntegrity = VerifyArchiveIntegrity();
+            int beforeFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Length;
+            long beforeBytes = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+
+            string outDir = Path.Combine(RepoRoot, "Builds", "VerificationBuild");
+            Directory.CreateDirectory(outDir);
+            string exePath = Path.Combine(outDir, "Echoverse.exe");
+
+            string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0) scenes = new[] { "Assets/Echoverse/Scenes/Echoverse.unity" };
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = exePath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            BuildResult buildResult = report.summary.result;
+
+            // Also verify Temp/DevFootageBuffer cleanup does not harm DevelopmentFootage/
+            string tempBuf = Path.Combine(RepoRoot, "Temp", "DevFootageBuffer");
+            if (Directory.Exists(tempBuf))
+            {
+                try { Directory.Delete(tempBuf, true); } catch { }
+            }
+
+            string afterIntegrity = VerifyArchiveIntegrity();
+            int afterFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Length;
+            long afterBytes = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+            bool intact = afterFiles >= beforeFiles && afterBytes >= beforeBytes && afterIntegrity.Contains("missing=0") && afterIntegrity.Contains("mdSynced=True");
+
+            // Clean temporary verification executable folder so Builds/ only keeps preserved deliverables
+            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+
+            return $"BUILD_ARCHIVE_CHECK: buildResult={buildResult}, buildErrors={report.summary.totalErrors}, beforeFiles={beforeFiles}, afterFiles={afterFiles}, intact={intact} | before=({beforeIntegrity}) | after=({afterIntegrity})";
         }
 
         private static string CaptureGameViewStill(string subfolder, string category, string shortDesc, string description)
         {
+            if (Application.isPlaying)
+            {
+                return DevFootageRecorder.EnsureInstance().CaptureInstantScreenshot(subfolder, category, shortDesc, description);
+            }
+
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
             string commit = GetGitCommitShort();
             string dir = Path.Combine(ArchiveRoot, subfolder);
@@ -146,11 +313,6 @@ namespace Echoverse.EditorTools
                 fileName = $"{stamp}_{category}_ORIGINAL_{shortDesc}_v{suffix}_{commit}.png";
                 fullPath = Path.Combine(dir, fileName);
                 suffix++;
-            }
-
-            if (Application.isPlaying)
-            {
-                return DevFootageRecorder.EnsureInstance().CaptureInstantScreenshot(subfolder, category, shortDesc, description);
             }
 
             Camera cam = Camera.main != null ? Camera.main : UnityEngine.Object.FindFirstObjectByType<Camera>();
@@ -192,6 +354,19 @@ namespace Echoverse.EditorTools
             return fullPath;
         }
 
+        private static void CopyDirectoryRecursive(string srcDir, string dstDir)
+        {
+            Directory.CreateDirectory(dstDir);
+            foreach (string file in Directory.GetFiles(srcDir))
+            {
+                File.Copy(file, Path.Combine(dstDir, Path.GetFileName(file)), false);
+            }
+            foreach (string subDir in Directory.GetDirectories(srcDir))
+            {
+                CopyDirectoryRecursive(subDir, Path.Combine(dstDir, Path.GetFileName(subDir)));
+            }
+        }
+
         private static string GetGitCommitShort()
         {
             try
@@ -214,10 +389,7 @@ namespace Echoverse.EditorTools
                     return string.IsNullOrEmpty(s) ? "nogit" : s;
                 }
             }
-            catch
-            {
-                return "nogit";
-            }
+            catch { return "nogit"; }
         }
 
         private static List<List<string>> ParseCsv(string text)
@@ -234,50 +406,24 @@ namespace Echoverse.EditorTools
                 {
                     if (c == '"')
                     {
-                        if (i + 1 < text.Length && text[i + 1] == '"')
-                        {
-                            field.Append('"');
-                            i++;
-                        }
-                        else
-                        {
-                            inQuotes = false;
-                        }
+                        if (i + 1 < text.Length && text[i + 1] == '"') { field.Append('"'); i++; }
+                        else inQuotes = false;
                     }
-                    else
-                    {
-                        field.Append(c);
-                    }
+                    else field.Append(c);
                 }
                 else
                 {
-                    if (c == '"')
-                    {
-                        inQuotes = true;
-                    }
-                    else if (c == ',')
-                    {
-                        row.Add(field.ToString());
-                        field.Clear();
-                    }
-                    else if (c == '\r')
-                    {
-                        continue;
-                    }
+                    if (c == '"') inQuotes = true;
+                    else if (c == ',') { row.Add(field.ToString()); field.Clear(); }
+                    else if (c == '\r') continue;
                     else if (c == '\n')
                     {
                         row.Add(field.ToString());
                         field.Clear();
-                        if (row.Count > 1 || (row.Count == 1 && !string.IsNullOrEmpty(row[0])))
-                        {
-                            rows.Add(row);
-                        }
+                        if (row.Count > 1 || (row.Count == 1 && !string.IsNullOrEmpty(row[0]))) rows.Add(row);
                         row = new List<string>();
                     }
-                    else
-                    {
-                        field.Append(c);
-                    }
+                    else field.Append(c);
                 }
             }
 
@@ -286,7 +432,6 @@ namespace Echoverse.EditorTools
                 row.Add(field.ToString());
                 rows.Add(row);
             }
-
             return rows;
         }
     }

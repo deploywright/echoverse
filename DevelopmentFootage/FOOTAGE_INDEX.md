@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **64** (`60` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **69** (`65` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -68,3 +68,8 @@ Total Indexed Items: **64** (`60` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-062` | `Before_14_Settlement.png` | BEFORE_AFTER | **ORIGINAL** | `1280x720` | `N/A (Still)` / `N/A (Still)` | `7a2edf7` | Stage 3 - Visual Overhaul Before/After | Yes | Camera-matched Stage 3 Before/After still: Before_14_Settlement.png |
 | `DF-063` | `Before_18_Meadow.png` | BEFORE_AFTER | **ORIGINAL** | `1280x720` | `N/A (Still)` / `N/A (Still)` | `7a2edf7` | Stage 3 - Visual Overhaul Before/After | Yes | Camera-matched Stage 3 Before/After still: Before_18_Meadow.png |
 | `DF-064` | `Before_18_Wildlife.png` | BEFORE_AFTER | **ORIGINAL** | `1280x720` | `N/A (Still)` / `N/A (Still)` | `7a2edf7` | Stage 3 - Visual Overhaul Before/After | Yes | Camera-matched Stage 3 Before/After still: Before_18_Wildlife.png |
+| `DF-065` | `20261204_192825_BLOOPER_ORIGINAL_InteractiveF10BugCapture_e63ea78.png` | BLOOPER | **ORIGINAL** | `2560x1440` | `N/A (Still)` / `N/A (Still)` | `e63ea78` | Stage 4+ - Active Development | Pending | Instant F10 capture during PlayMode. |
+| `DF-066` | `20261204_193250_BLOOPER_ORIGINAL_InteractiveF10BugCapture_e63ea78.png` | BLOOPER | **ORIGINAL** | `1920x1080` | `N/A (Still)` / `N/A (Still)` | `e63ea78` | Stage 4+ - Active Development | Pending | Instant F10 capture during PlayMode. |
+| `DF-067` | `20261204_193634_BLOOPER_ORIGINAL_InteractiveF10BugCapture_e63ea78.png` | BLOOPER | **ORIGINAL** | `1920x1080` | `N/A (Still)` / `N/A (Still)` | `e63ea78` | Stage 4+ - Active Development | Pending | Instant F10 capture during PlayMode. |
+| `DF-068` | `20261204_193638_BTS_ORIGINAL_InteractiveF8Session_e63ea78.mp4` | BTS | **ORIGINAL** | `1920x1080` | `4.6s` / `30 fps` | `e63ea78` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (InteractiveF8Session; audio: Captured (48000Hz/2ch peak=0.5929)). |
+| `DF-069` | `20261204_193654_BLOOPER_ORIGINAL_InteractiveF9RollingEvent_e63ea78.mp4` | BLOOPER | **ORIGINAL** | `1920x1080` | `15.1s` / `30 fps` | `e63ea78` | Stage 4+ - Active Development | Pending | Rolling 15.1s clip (pre+post event: InteractiveF9RollingEvent; audio: Captured (48000Hz/2ch peak=0.8143)). |

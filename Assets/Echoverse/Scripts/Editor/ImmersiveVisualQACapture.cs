@@ -199,6 +199,7 @@ namespace Echoverse.EditorTools
         public static string StartImmersiveVideos()
         {
             if (!EditorApplication.isPlaying) return "ERROR_NOT_PLAYING";
+            DevFootageEditorTools.ArchiveExistingDirectoryBeforeOverwrite("Screenshots/ImmersiveRealisticWorld/Videos", "ImmersiveVideos");
             _vidRunning = true;
             _vidClipIdx = 0;
             _vidFrame = -5; // 5 warmup frames per clip
@@ -442,6 +443,7 @@ namespace Echoverse.EditorTools
 
             Directory.CreateDirectory("Temp");
             File.WriteAllText("Temp/ImmersiveBenchmarkReport.txt", sb.ToString());
+            DevFootageEditorTools.ArchiveLogFile("Temp/ImmersiveBenchmarkReport.txt", "ImmersiveBenchmarkReport");
         }
 
         private static void PlaceActor(Component actor, Vector2 xz, float yawDeg)

@@ -38,6 +38,12 @@ Before modifying code, shaders, prefabs, or terrain to fix any observable runtim
 - **Authentic Low-Spec Preservation:** Never discard, upscale-replace, or edit-over genuine historical footage simply because its resolution/FPS was lower (e.g. `960x540 @ 6fps`). No memes, sound effects, music overlays, or editorial crops inside raw archived files.
 - **Original vs. Reproduced Honesty:** Historical issues recreated after the fact in isolated environments MUST be labeled **`REPRODUCED`**, never **`ORIGINAL`**.
 
+- **Pre/Post Context & Audio:** Rolling `[F9]` captures preserve ~15 seconds of pre-event gameplay plus a ~5-second post-event continuation tail showing the full outcome, and capture real `AudioListener` PCM game audio (`48000 Hz`, stereo AAC) whenever unmuted audio output is active.
+- **Pipeline Integration:** Automated visual QA (`EchoverseQARunner`, `ImmersiveVisualQACapture`), soak testing (`ImmersiveSoakHarness`), scenario testing (`WorldScenarioDirector`), and build verification (`DevFootageEditorTools.BuildStandaloneWithArchiveVerification`) automatically archive prior QA batches before overwriting, preserve runtime exceptions/anomalies, and validate zero loss across builds and Temp cleanup.
+- **External Non-Destructive Backups:** Periodic timestamped full copies of `DevelopmentFootage/` MUST be kept outside the Unity project and outside the Git working tree (`D:\app\deploywright\echoverse_DevelopmentFootage_Backups\DevelopmentFootage_YYYYMMDD_HHMMSS`). Never delete or overwrite older backups.
+- **Media Validation & Dual Index Sync:** New MP4 captures must pass `ffprobe` (H.264/AAC stream, duration, resolution, FPS) and playback/frame inspection, and every entry must synchronize both `FOOTAGE_INDEX.csv` and `FOOTAGE_INDEX.md` (`Verify Archive Integrity` must report `missing=0` and `mdSynced=True`).
+- **Reserved Hotkeys:** `[F8]`, `[F9]`, and `[F10]` are reserved globally for footage capture and must not conflict with gameplay, camera, or UI controls.
+
 ---
 
 ## 5. Archive Protection

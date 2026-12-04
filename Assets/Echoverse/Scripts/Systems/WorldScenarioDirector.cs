@@ -1,4 +1,5 @@
 using System;
+using Echoverse.Tools;
 using Echoverse.World;
 using UnityEngine;
 
@@ -72,6 +73,7 @@ namespace Echoverse.Systems
         public WorldScenarioId? ActiveScenario { get; private set; }
         public string ActiveScenarioTitle => ActiveScenario.HasValue ? Scenarios[(int)ActiveScenario.Value].Title : "Free Sandbox";
         public float ScenarioElapsedSeconds { get; private set; }
+        public bool autoPreserveMilestones = false;
         private int _phaseApplied;
 
         public float Progress01 => ActiveScenario.HasValue ? Mathf.Clamp01(ScenarioElapsedSeconds / GetScenarioDuration()) : 0f;
@@ -305,7 +307,15 @@ namespace Echoverse.Systems
             if (!ActiveScenario.HasValue || hub == null || hub.Core.LegacyEngine.Clock.IsPaused) return;
 
             ScenarioElapsedSeconds += Time.deltaTime * hub.Core.LegacyEngine.Clock.TimeScale;
+            int prevPhase = _phaseApplied;
             AdvanceMultiPhaseScenarios(hub);
+            if (_phaseApplied != prevPhase && autoPreserveMilestones && DevFootageRecorder.Instance != null)
+            {
+                DevFootageRecorder.Instance.CaptureInterestingEvent(
+                    "BTS",
+                    $"Scenario_{ActiveScenario}_{_phaseApplied}",
+                    $"Scenario phase transition captured automatically: {ActiveScenarioTitle} -> {ActiveStageSummary}");
+            }
         }
 
         private void AdvanceMultiPhaseScenarios(WorldEngineHub hub)

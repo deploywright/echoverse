@@ -139,6 +139,7 @@ namespace Echoverse.EditorTools
         public static string StartOverhaulScreenshotBatch()
         {
             if (!EditorApplication.isPlaying) return "ERROR_NOT_PLAYING";
+            DevFootageEditorTools.ArchiveExistingDirectoryBeforeOverwrite("Screenshots/Overhaul", "OverhaulShots");
             Directory.CreateDirectory("Screenshots/Overhaul");
             Directory.CreateDirectory("Screenshots/BeforeAfter");
             Directory.CreateDirectory("Temp");
@@ -160,6 +161,7 @@ namespace Echoverse.EditorTools
         public static string StartRealisticOverhaulBatch()
         {
             if (!EditorApplication.isPlaying) return "ERROR_NOT_PLAYING";
+            DevFootageEditorTools.ArchiveExistingDirectoryBeforeOverwrite("Screenshots/RealisticOverhaul", "RealisticOverhaulShots");
             Directory.CreateDirectory("Screenshots/RealisticOverhaul");
             Directory.CreateDirectory("Screenshots/RealisticOverhaul/BeforeAfter");
             Directory.CreateDirectory("Temp");
@@ -826,6 +828,7 @@ namespace Echoverse.EditorTools
 
             Directory.CreateDirectory("Temp");
             File.WriteAllText("Temp/PerfBenchmarkReport.txt", sb.ToString());
+            DevFootageEditorTools.ArchiveLogFile("Temp/PerfBenchmarkReport.txt", "PerfBenchmarkReport");
         }
 
         public static string CaptureSampleMetrics(string label)

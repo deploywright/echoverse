@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Echoverse.Exploration;
 using Echoverse.Systems;
@@ -497,6 +498,36 @@ namespace Echoverse.Tests.EditMode
             var hCtrl = horsePf.GetComponent<HorseController>();
             Assert.IsNotNull(hCtrl);
             Assert.IsNotNull(hCtrl.riderSeatAnchor, "Horse must expose RiderSeat anchor.");
+        }
+
+        [Test]
+        public void DevFootage_ArchiveIntegrity_NoHotkeyConflicts_AndUniqueNaming()
+        {
+            string integrity = Echoverse.EditorTools.DevFootageEditorTools.VerifyArchiveIntegrity();
+            Assert.IsTrue(integrity.Contains("missing=0"), $"Archive integrity failed: {integrity}");
+            Assert.IsTrue(integrity.Contains("mdSynced=True"), $"CSV/Markdown desync detected: {integrity}");
+            Assert.IsTrue(integrity.Contains("originals="), integrity);
+            Assert.IsTrue(integrity.Contains("reproduced=4"), $"REPRODUCED count must stay preserved cleanly: {integrity}");
+
+            string[] guardedScripts =
+            {
+                "Assets/Echoverse/Scripts/Exploration/ExperienceModeManager.cs",
+                "Assets/Echoverse/Scripts/UI/EchoverseHUDController.cs",
+                "Assets/Echoverse/Scripts/UI/EchoverseWorldHUDController.cs",
+                "Assets/Echoverse/Scripts/Exploration/PlayerCharacterController.cs",
+                "Assets/Echoverse/Scripts/Exploration/HorseController.cs",
+                "Assets/Echoverse/Scripts/Exploration/BoatController.cs",
+                "Assets/Echoverse/Scripts/Systems/ValleyCameraDirector.cs"
+            };
+            string[] forbiddenTokens = { ".f8Key", ".f9Key", ".f10Key", "KeyCode.F8", "KeyCode.F9", "KeyCode.F10" };
+            foreach (var relPath in guardedScripts)
+            {
+                string src = File.ReadAllText(relPath);
+                foreach (var token in forbiddenTokens)
+                {
+                    Assert.IsFalse(src.Contains(token), $"Hotkey conflict: {relPath} must not bind reserved key token '{token}'.");
+                }
+            }
         }
     }
 }

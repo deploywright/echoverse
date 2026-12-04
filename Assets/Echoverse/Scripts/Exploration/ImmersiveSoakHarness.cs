@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Echoverse.Systems;
+using Echoverse.Tools;
 using Echoverse.World;
 using UnityEngine;
 
@@ -66,6 +67,10 @@ namespace Echoverse.Exploration
             {
                 _uncaughtExceptions++;
                 _log.AppendLine($"[EXCEPTION t={Time.realtimeSinceStartup:F1}s] {condition}\n{stackTrace}");
+                DevFootageRecorder.Instance?.CaptureInterestingEvent(
+                    "BLOOPER",
+                    $"SoakException_{_uncaughtExceptions}",
+                    $"Uncaught runtime exception auto-preserved during soak test: {condition}");
             }
         }
 
@@ -86,6 +91,10 @@ namespace Echoverse.Exploration
             _logPath = Path.Combine(tempDir, "StandaloneSoakLog.txt");
 
             _log.AppendLine($"=== ECHOVERSE STANDALONE SOAK START ({DateTime.UtcNow:O}) duration={_durationSeconds:F0}s ===");
+            if (!Application.isBatchMode)
+            {
+                DevFootageRecorder.EnsureInstance().StartRollingBuffer();
+            }
             Screen.SetResolution(1920, 1080, FullScreenMode.Windowed);
             yield return new WaitForSeconds(1.0f);
 
@@ -256,6 +265,20 @@ namespace Echoverse.Exploration
             float totalDur = Time.realtimeSinceStartup - startTime;
             _log.AppendLine($"=== STANDALONE SOAK COMPLETE duration={totalDur:F1}s frames={_frames} avgFPS={finalAvg:F1} minFPS={_minFps:F1} exceptions={_uncaughtExceptions} ===");
             File.WriteAllText(_logPath, _log.ToString());
+
+            var rec = DevFootageRecorder.Instance;
+            if (rec != null)
+            {
+                rec.ArchiveExternalFile(_logPath, Path.Combine("10_Recovery", "Logs"), "BTS", "ORIGINAL",
+                    "SoakTelemetryLog", $"Archived standalone soak telemetry ({totalDur:F1}s, avgFPS={finalAvg:F1}, exceptions={_uncaughtExceptions}).");
+                string[] soakPngs = Directory.Exists(_shotDir) ? Directory.GetFiles(_shotDir, "*.png") : Array.Empty<string>();
+                if (soakPngs.Length > 0)
+                {
+                    rec.ArchiveExternalFile(soakPngs[0], "09_RawGameplay", "GAMEPLAY", "ORIGINAL",
+                        "SoakMilestoneStill", $"Auto-archived soak verification screenshot: {Path.GetFileName(soakPngs[0])}");
+                }
+                rec.WaitForPendingEncodes(15000);
+            }
 
             Application.Quit(_uncaughtExceptions == 0 ? 0 : 2);
         }

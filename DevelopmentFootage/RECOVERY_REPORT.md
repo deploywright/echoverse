@@ -2,7 +2,7 @@
 
 **Audit Date:** `2026-12-04`  
 **Active Repository Commit Preserved Unchanged:** `d63410c` (`immersive-realistic-world`)  
-**Total Archived Items Indexed:** `64` items in [FOOTAGE_INDEX.md](FOOTAGE_INDEX.md) and [FOOTAGE_INDEX.csv](FOOTAGE_INDEX.csv) (`60 ORIGINAL`, `4 REPRODUCED`)
+**Total Archived Items Indexed:** `69` items in [FOOTAGE_INDEX.md](FOOTAGE_INDEX.md) and [FOOTAGE_INDEX.csv](FOOTAGE_INDEX.csv) (`65 ORIGINAL`, `4 REPRODUCED`)
 
 ---
 
@@ -60,6 +60,8 @@ Recorded transiently in PlayMode RAM against `d63410c` with zero edits to tracke
 
 ---
 
-## 4. Recording & Continuous Capture Tools Installed
-1. **[DevFootageRecorder.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Tools/DevFootageRecorder.cs):** Lightweight opt-in runtime capture & `15s` rolling frame-buffer recorder (`[F8]` toggle continuous capture to `DevelopmentFootage/06_BehindTheScenes/`, `[F9]` start/save `15s` rolling buffer clip to `DevelopmentFootage/01_Bloopers/`, `[F10]` instant bug/blooper PNG capture, zero idle overhead when off).
-2. **[DevFootageEditorTools.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Editor/DevFootageEditorTools.cs):** Unity Editor menu tools (`Echoverse > Dev Footage > ...`) for **Capture Bug Before Fix (Game View PNG)**, **Capture Fix After Verification (Game View PNG)**, rolling buffer controls, archive verification, and automatic non-overwrite CSV indexing into `DevelopmentFootage/FOOTAGE_INDEX.csv`.
+## 4. Hardened Recording, Audio Tap, Backup & Pipeline Integration
+1. **[DevFootageRecorder.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Tools/DevFootageRecorder.cs):** Lightweight opt-in runtime capture (`[F8]` continuous video+audio MP4 to `DevelopmentFootage/06_BehindTheScenes/`, `[F9]` 15s pre-event rolling buffer + 5s post-event outcome MP4 to `DevelopmentFootage/01_Bloopers/`, `[F10]` instant unique PNG to `DevelopmentFootage/01_Bloopers/`). Uses background TGA frame writes + wall-clock `ffconcat` timing so PlayMode stays fluid and both `FOOTAGE_INDEX.csv` & `FOOTAGE_INDEX.md` stay synchronized (`DF-065`–`DF-069` verified).
+2. **[DevFootageAudioTap.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Tools/DevFootageAudioTap.cs):** Dynamically attaches to `AudioListener` during capture/buffering and captures real `48000 Hz` stereo PCM audio via `OnAudioFilterRead` (`[F8]` mean `-19.6 dB` / max `-4.5 dB`; `[F9]` mean `-19.5 dB` / max `-1.9 dB`). Falls back cleanly to video-only (`SilentOrUnavailable`) in headless `-batchmode` or muted audio environments.
+3. **[DevFootageEditorTools.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Editor/DevFootageEditorTools.cs):** Provides `Echoverse > Dev Footage` menu commands, dual CSV/Markdown integrity verification (`VerifyArchiveIntegrity()`), non-destructive external backups (`D:\app\deploywright\echoverse_DevelopmentFootage_Backups\`), QA pre-overwrite guards (`ArchiveExistingDirectoryBeforeOverwrite`), and `BuildStandaloneWithArchiveVerification()`.
+4. **Pipeline Integrations:** Wired into [ImmersiveVisualQACapture.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Editor/ImmersiveVisualQACapture.cs), [EchoverseQARunner.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Editor/EchoverseQARunner.cs), [WorldScenarioDirector.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Systems/WorldScenarioDirector.cs), and [ImmersiveSoakHarness.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/Exploration/ImmersiveSoakHarness.cs). Legacy `[F9]` conflict in [EchoverseHUDController.cs](file:///d:/app/deploywright/echoverse/echoverse/Assets/Echoverse/Scripts/UI/EchoverseHUDController.cs) moved cleanly to `[F6]`.

@@ -211,7 +211,8 @@ namespace Echoverse.UI
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.f9Key.wasPressedThisFrame)
+            // Use F6 for legacy Presentation toggle so F8/F9/F10 stay conflict-free for DevFootageRecorder.
+            if (kb != null && kb.f6Key.wasPressedThisFrame)
             {
                 SetPresentationMode(!IsPresentationMode);
             }
