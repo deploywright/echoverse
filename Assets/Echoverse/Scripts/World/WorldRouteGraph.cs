@@ -97,8 +97,10 @@ namespace Echoverse.World
                     new Vector2(WorldTopology.GetRiverCenterX(-72f) - 14.5f, -72f),
                     new Vector2(-50f, -72f),
                     new Vector2(-78f, -58f),
-                    new Vector2(-106f, -102f),
-                    WorldTopology.WindmillHillCenter + new Vector2(8f, 8f)
+                    new Vector2(-95f, -79f),
+                    new Vector2(-111f, -101f),
+                    new Vector2(-121f, -116f),
+                    WorldTopology.WindmillHillCenter + new Vector2(8f, 6f)
                 }
             },
             new WorldRouteDefinition
@@ -132,6 +134,7 @@ namespace Echoverse.World
                 {
                     new Vector2(72f, -64f),
                     new Vector2(45f, -52f),
+                    new Vector2(22f, -43f),
                     WorldTopology.RiverDockEntryXZ
                 }
             }
@@ -157,8 +160,18 @@ namespace Echoverse.World
             // Bridge deck surfaces span cleanly over the carved river channel at Z=22, Z=-72, and Z=-122
             if (Mathf.Abs(xz.y - 22f) < 5.0f && Mathf.Abs(xz.x - WorldTopology.GetRiverCenterX(22f)) <= 16.5f)
                 return new Vector3(xz.x, WorldTopology.GetRiverBaseSurfaceY(22f) + 1.05f, xz.y);
-            if (Mathf.Abs(xz.y + 72f) < 5.0f && Mathf.Abs(xz.x - WorldTopology.GetRiverCenterX(-72f)) <= 14.8f)
-                return new Vector3(xz.x, WorldTopology.GetRiverBaseSurfaceY(-72f) + 0.70f, xz.y);
+            if (Mathf.Abs(xz.y + 72f) < 5.0f)
+            {
+                float distBridge = Mathf.Abs(xz.x - WorldTopology.GetRiverCenterX(-72f));
+                float bridgeY = WorldTopology.GetRiverBaseSurfaceY(-72f) + 0.70f;
+                if (distBridge <= 14.5f)
+                    return new Vector3(xz.x, bridgeY, xz.y);
+                if (distBridge < 20.5f)
+                {
+                    float t = Mathf.SmoothStep(0f, 1f, (distBridge - 14.5f) / 6.0f);
+                    return new Vector3(xz.x, Mathf.Lerp(bridgeY, WorldTopology.SampleHeight(xz.x, xz.y), t), xz.y);
+                }
+            }
             if (Mathf.Abs(xz.y + 122f) < 5.0f && Mathf.Abs(xz.x - WorldTopology.GetRiverCenterX(-122f)) <= 17.5f)
                 return new Vector3(xz.x, WorldTopology.GetRiverBaseSurfaceY(-122f) + 0.95f, xz.y);
 

@@ -49,6 +49,7 @@ namespace Echoverse.Exploration
         private float _verticalVelocity;
         private bool _isCrouching;
         private float _footstepAccum;
+        private bool _rightFootNext;
         private float _yawDeg;
 
         // Programmatic physical locomotion driver for automated QA & soak tests
@@ -58,6 +59,7 @@ namespace Echoverse.Exploration
 
         public bool IsMounted { get; private set; }
         public bool IsBoating { get; private set; }
+        public bool IsCrouching => _isCrouching;
         public float CurrentHorizontalSpeed { get; private set; }
         public PlayerSurfaceType CurrentSurface { get; private set; }
         public float CurrentSpeedModifier { get; private set; } = 1f;
@@ -352,7 +354,7 @@ namespace Echoverse.Exploration
 
         private void StepFootstepAudio(float speed, float dt)
         {
-            if (footstepAudioSource == null || !_cc.isGrounded || speed < 0.35f)
+            if (!_cc.isGrounded || speed < 0.35f)
             {
                 _footstepAccum = 0f;
                 return;
@@ -361,6 +363,17 @@ namespace Echoverse.Exploration
             _footstepAccum += speed * dt;
             if (_footstepAccum < 1.55f) return;
             _footstepAccum = 0f;
+            _rightFootNext = !_rightFootNext;
+
+            if (CurrentSurface == PlayerSurfaceType.ShallowWater)
+            {
+                if (WorldTopology.IsInRiverOrLakeWater(transform.position.x, transform.position.z, out float wy))
+                    WaterAndWetnessFXSystem.EnsureExists().EmitWaterRipple(new Vector3(transform.position.x, wy, transform.position.z), 0.38f, 1.95f, 7);
+            }
+            else if (CurrentSurface != PlayerSurfaceType.WoodBridge)
+            {
+                GroundPrintTrailSystem.EnsureExists().EmitPrint(transform.position, transform.forward, GroundPrintKind.Footstep, _rightFootNext);
+            }
 
             AudioClip clip = CurrentSurface switch
             {
@@ -371,7 +384,7 @@ namespace Echoverse.Exploration
                 _ => clipStepGrass
             };
 
-            if (clip != null)
+            if (footstepAudioSource != null && clip != null)
             {
                 footstepAudioSource.pitch = Random.Range(0.92f, 1.08f);
                 footstepAudioSource.PlayOneShot(clip, Mathf.Clamp01(speed / sprintSpeed) * 0.65f + 0.15f);

@@ -44,11 +44,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MudNorm:
-        m_Texture: {fileID: 2800000, guid: 8f05dcd326c44764f96f3f95bee9e203, type: 3}
+        m_Texture: {fileID: 2800000, guid: 358e13bfc1f587e41b656b5298640d66, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MudTex:
-        m_Texture: {fileID: 2800000, guid: 98d87bc477350d94aa470cd69930306e, type: 3}
+        m_Texture: {fileID: 2800000, guid: fb4d177703a0e0c4ca0799ed9244d496, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RoadNorm:
@@ -76,17 +76,17 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SoilNorm:
-        m_Texture: {fileID: 2800000, guid: 7d948aaca76d38c499d7aca0fe4d2238, type: 3}
+        m_Texture: {fileID: 2800000, guid: a224823ed3b46d2408b9e403970bc2d8, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SoilTex:
-        m_Texture: {fileID: 2800000, guid: 8526c322f42335840a771ebd741b2126, type: 3}
+        m_Texture: {fileID: 2800000, guid: 5846fc66f38a76442a0be31fcabc1aaf, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpStrength: 1.15
-    - _TileScale: 0.11
+    - _BumpStrength: 1.25
+    - _TileScale: 0.12
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

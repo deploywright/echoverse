@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Echoverse.Exploration;
 using Echoverse.Systems;
+using Echoverse.UI;
 using Echoverse.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -458,7 +459,7 @@ namespace Echoverse.Tests.PlayMode
             yield return LoadValleyScene();
             var hub = WorldEngineHub.Instance;
             var mgr = ExperienceModeManager.Instance;
-
+            mgr.CloseAllDrawers();
             mgr.SetMode(ExperienceMode.ImmersiveExploration);
             Assert.IsFalse(mgr.IsUiBlockingGameplayInput);
 
@@ -503,6 +504,106 @@ namespace Echoverse.Tests.PlayMode
             Assert.AreNotEqual(Path.GetFullPath(existingCsv), Path.GetFullPath(nonOverwrite), "BuildUniqueFilePath must never return an existing file path.");
             Assert.IsFalse(mgr.IsWorldControlOpen || mgr.IsDevInspectorOpen || mgr.IsScenarioDrawerOpen);
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator LivingWorld_RegionHudTracksPlayer_PrintsAndRipplesEmit()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var mgr = ExperienceModeManager.Instance;
+            var hud = UnityEngine.Object.FindFirstObjectByType<EchoverseWorldHUDController>();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+
+            // Player starts at Settlement (Region J), NOT stuck on Region F!
+            yield return null;
+            Assert.IsNotNull(hud);
+            Assert.AreEqual(WorldRegionId.J_RuralSettlement, hud.ResolveLiveExplorerRegion(), "Player at Settlement must resolve live Region J instead of static Region F.");
+
+            // Ride horse physically north along East Valley Trail across Settlement->Meadow boundary into Region E
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var mountSys = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+            Assert.IsTrue(mountSys.Mount(player));
+            horse.SetAutoRide(new Vector3(0.22f, 0f, 0.98f).normalized, HorseGait.Gallop);
+            float rideEnd = Time.realtimeSinceStartup + 5.2f;
+            while (Time.realtimeSinceStartup < rideEnd && hud.ResolveLiveExplorerRegion() != WorldRegionId.E_Meadow)
+                yield return new WaitForSeconds(0.15f);
+            horse.ClearAutoRide();
+            Assert.AreEqual(WorldRegionId.E_Meadow, hud.ResolveLiveExplorerRegion(), "HUD region tracker must follow mounted Explorer physically into Region E.");
+            mountSys.Dismount();
+
+            // Mud/Rain Footprints & Hoofprints + Water Ripples
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "HeavyRain" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "clock.set_speed", Value = 20f });
+            float wetDeadline = Time.realtimeSinceStartup + 3.0f;
+            while (Time.realtimeSinceStartup < wetDeadline && hub.Core.SurfaceWetness < 0.16f)
+                yield return new WaitForSeconds(0.15f);
+            var printSys = GroundPrintTrailSystem.EnsureExists();
+            printSys.EmitPrint(player.transform.position, player.transform.forward, GroundPrintKind.Footstep, false);
+            printSys.EmitPrint(player.transform.position + player.transform.right * 1.2f, player.transform.forward, GroundPrintKind.Hoofstep, true);
+            Assert.GreaterOrEqual(printSys.ActivePrintCount, 2, "Footprints & hoofprints must instantiate cleanly on wet soil/mud.");
+
+            var fxSys = WaterAndWetnessFXSystem.EnsureExists();
+            fxSys.EmitWaterRipple(new Vector3(WorldTopology.RiverBoatSpawnXZ.x, WorldTopology.GetRiverBaseSurfaceY(WorldTopology.RiverBoatSpawnXZ.y), WorldTopology.RiverBoatSpawnXZ.y));
+            Assert.GreaterOrEqual(fxSys.ActiveRippleCount, 1, "Shallow-water & boat splash ripples must emit cleanly.");
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+        }
+
+        [UnityTest]
+        public IEnumerator LivingWorld_InteractiveMapAndWaypoint_DetectsFloodDetour()
+        {
+            yield return LoadValleyScene();
+            var hub = WorldEngineHub.Instance;
+            var mgr = ExperienceModeManager.Instance;
+            var scen = UnityEngine.Object.FindFirstObjectByType<WorldScenarioDirector>();
+            var mapCtrl = WorldMapOverlayController.EnsureExists();
+            yield return null;
+
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+            mgr.ToggleWorldMap();
+            yield return null;
+            Assert.IsTrue(mgr.IsMapOpen, "Toggling map must open map drawer.");
+            Assert.IsTrue(mgr.IsUiBlockingGameplayInput, "Open map must isolate gameplay movement input.");
+
+            mapCtrl.SetWaypoint(new Vector2(-50f, -72f), "Low Road Crossing");
+            Assert.IsTrue(mapCtrl.HasWaypoint);
+
+            // Trigger Low Road Flood Bypass scenario -> map advisory must automatically warn & point to Dry South Bypass
+            scen.StartScenario(WorldScenarioId.S17_F_LowRoadFloodBypass);
+            float deadline = Time.realtimeSinceStartup + 3.0f;
+            while (Time.realtimeSinceStartup < deadline && hub.Core.RoadFloodDepthMeters <= 0.08f)
+                yield return new WaitForSeconds(0.15f);
+            Assert.Greater(hub.Core.RoadFloodDepthMeters, 0.08f, "Flooding scenario must flood Low Road.");
+
+            mapCtrl.SetWaypoint(new Vector2(-50f, -72f), "Low Road Crossing");
+            Assert.IsTrue(mapCtrl.RouteAdvisory.StartsWith("DETOUR"), $"Expected flood detour warning, got: {mapCtrl.RouteAdvisory}");
+
+            mapCtrl.ClearWaypoint();
+            Assert.IsFalse(mapCtrl.HasWaypoint);
+            mgr.CloseAllDrawers();
+            Assert.IsFalse(mgr.IsMapOpen);
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+        }
+
+        [UnityTest]
+        public IEnumerator LivingWorld_RiverBoatRowing_MovesAndExitsAtDock()
+        {
+            yield return LoadValleyScene();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            BoatController riverBoat = null;
+            foreach (var b in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (!b.isHighlandLakeBoat) riverBoat = b;
+            Assert.IsNotNull(riverBoat, "Lower River Playable Rowboat must exist.");
+
+            Vector3 startPos = riverBoat.transform.position;
+            Assert.IsTrue(riverBoat.Board(player));
+            riverBoat.SetAutoControl(1f, 0.2f);
+            yield return new WaitForSeconds(1.5f);
+            float distMoved = Vector3.Distance(startPos, riverBoat.transform.position);
+            Assert.Greater(distMoved, 2.0f, "River boat must physically row downstream/across river.");
+            Assert.IsTrue(riverBoat.ExitBoat(), "Must safely disembark river boat onto shore/dock.");
+            Assert.IsFalse(player.IsBoating);
         }
     }
 }

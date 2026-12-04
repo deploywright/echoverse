@@ -40,6 +40,7 @@ namespace Echoverse.Exploration
         public bool IsDevInspectorOpen { get; private set; }
         public bool IsScenarioDrawerOpen { get; private set; }
         public bool IsSettingsOpen { get; private set; }
+        public bool IsMapOpen { get; private set; }
         public bool CursorOverInteractiveUi { get; set; }
         public bool OverrideLockGameplayInput { get; set; }
 
@@ -52,6 +53,7 @@ namespace Echoverse.Exploration
             IsDevInspectorOpen ||
             IsScenarioDrawerOpen ||
             IsSettingsOpen ||
+            IsMapOpen ||
             OverrideLockGameplayInput ||
             _currentMode == ExperienceMode.WorldDirectorMode;
 
@@ -102,9 +104,12 @@ namespace Echoverse.Exploration
             if (kb.f4Key.wasPressedThisFrame)
                 CycleExperienceMode();
 
+            if (kb.mKey.wasPressedThisFrame && !IsWorldControlOpen && !IsDevInspectorOpen && !IsScenarioDrawerOpen && !IsSettingsOpen)
+                ToggleWorldMap();
+
             if (kb.escapeKey.wasPressedThisFrame)
             {
-                if (IsWorldControlOpen || IsDevInspectorOpen || IsScenarioDrawerOpen)
+                if (IsWorldControlOpen || IsDevInspectorOpen || IsScenarioDrawerOpen || IsMapOpen)
                     CloseAllDrawers();
                 else
                     ToggleSettings();
@@ -214,12 +219,32 @@ namespace Echoverse.Exploration
             OnPanelsStateChanged?.Invoke();
         }
 
+        public void ToggleWorldMap()
+        {
+            SetMapOpen(!IsMapOpen);
+        }
+
+        public void SetMapOpen(bool open)
+        {
+            IsMapOpen = open;
+            if (open)
+            {
+                IsWorldControlOpen = false;
+                IsDevInspectorOpen = false;
+                IsScenarioDrawerOpen = false;
+                IsSettingsOpen = false;
+            }
+            SyncCursorState();
+            OnPanelsStateChanged?.Invoke();
+        }
+
         public void CloseAllDrawers()
         {
             IsWorldControlOpen = false;
             IsDevInspectorOpen = false;
             IsScenarioDrawerOpen = false;
             IsSettingsOpen = false;
+            IsMapOpen = false;
             SyncCursorState();
             OnPanelsStateChanged?.Invoke();
         }
@@ -266,6 +291,7 @@ namespace Echoverse.Exploration
                 IsDevInspectorOpen ||
                 IsScenarioDrawerOpen ||
                 IsSettingsOpen ||
+                IsMapOpen ||
                 _currentMode == ExperienceMode.WorldDirectorMode ||
                 Application.isBatchMode;
 

@@ -53,6 +53,38 @@ namespace Echoverse.UI
         private bool _suppressUiCallbacks;
         private float _fpsSmoothed = 60f;
         private float _uiRefreshTimer;
+        private PlayerCharacterController _cachedPlayer;
+
+        public WorldRegionId ResolveLiveExplorerRegion()
+        {
+            var hub = WorldEngineHub.Instance;
+            var mgr = ExperienceModeManager.Instance;
+            if (mgr != null && mgr.CurrentMode == ExperienceMode.WorldDirectorMode && hub?.Core != null)
+                return hub.Core.FocusedRegion;
+
+            if (_cachedPlayer == null)
+                _cachedPlayer = FindFirstObjectByType<PlayerCharacterController>();
+
+            Vector3 refPos = Vector3.zero;
+            if (_cachedPlayer != null && (mgr == null || !mgr.AllowsFreeCameraOrCreativeBypass))
+            {
+                refPos = _cachedPlayer.transform.position;
+            }
+            else if (Camera.main != null)
+            {
+                refPos = Camera.main.transform.position;
+            }
+            else if (_cachedPlayer != null)
+            {
+                refPos = _cachedPlayer.transform.position;
+            }
+            else if (hub?.Core != null)
+            {
+                return hub.Core.FocusedRegion;
+            }
+
+            return WorldRegionCatalog.FindNearest(refPos);
+        }
 
         private void OnEnable()
         {
@@ -444,7 +476,8 @@ namespace Echoverse.UI
             }
             if (_lblExploreStatus != null)
             {
-                var rInfo = WorldRegionCatalog.Get(s.FocusedRegion);
+                var liveRegionId = ResolveLiveExplorerRegion();
+                var rInfo = WorldRegionCatalog.Get(liveRegionId);
                 string travelState = mgr != null && mgr.IsBoating ? "Boating"
                     : (mgr != null && mgr.IsMounted ? "Mounted" : "On Foot");
                 _lblExploreStatus.text = $"{rInfo.Code} • {hh:00}:{mm:00} • {s.Season} • {s.AmbientTempC:0.0} C • {s.ActiveWeatherPreset} • {travelState} • {_fpsSmoothed:0} FPS";

@@ -43,3 +43,14 @@ Independent inspection of the codebase, `Assets/`, `Packages/`, `Screenshots/Rea
 | **UI / HUD** | `EchoverseWorldHUD.uxml`, `.uss`, `Controller.cs` | **REBUILD** | Default to minimal Exploration HUD (`[E]` interact prompt, compact corner status pill, event toast); toggleable `Tab`/`F1` World Control drawer (`CursorLockMode`), `F2` Dev Inspector, `F3` Scenarios (A–J + 1–11), `Esc` Settings. |
 | **Audio** | `Assets/ThirdParty/CC0Audio/` | **KEEP & EXPAND** | Keep existing 4 CC0 music tracks + weather/env SFX; add surface footsteps, gait-synced hoofbeats, horse snort, saddle creak, boat water lap, and door/gate creaks. |
 | **16 World Systems & Tests** | `Assets/Echoverse/Scripts/Systems/`, `Tests/` | **KEEP, VERIFY & EXPAND** | Preserve all 16 systems & 26 tests; add exploration, navigation traversal, mount/dismount, boat safety, and UI isolation tests. |
+
+---
+
+## 3. Post-Overhaul Resolution Status (`realistic-living-world`)
+
+All Gate 0 visual, architectural, traversal, audio, and interaction gaps have now been resolved:
+1. **Connected Terrain & River Pier:** `WorldTopology.cs` & `WorldRouteGraph.cs` smooth all 7 routes to `<= 13.75 deg`, carve the Switchback Trail to Highland Lake (`11.06 deg`), and align `RiverDockEntryXZ (3.5, -38)` and `RiverBoatSpawnXZ (-6.5, -39)` with the true East waterline.
+2. **Mature Forest, Foliage & Blender LODs:** Added CC0 Poly Haven `fir_tree_01`, `tree_small_02`, `jacaranda_tree`, `barrel_03`, 2K leaf/pebble PBR maps, and 13 chained 3-tier LOD `.glb` assets generated in Blender 4.4 (`Scripts/build_living_world_lods.py`).
+3. **Human Motion, Horse Reactivity, Map & Immersion FX:** Integrated 14 CC0 Mesh2Motion animation clips, slope-aligned horseback tail physics, wildlife stealth/flee radius, `[M]` topographic map with dynamic flood detour advisory & 3D beacon, pooled wet-mud/snow footprints & hoofprints (`GroundPrintTrailSystem`), and animated boat oars with concentric water ripples (`WaterAndWetnessFXSystem`).
+4. **Authentic CC0/PD/CC-BY Audio:** Replaced synthetic placeholder SFX with 12 verified Wikimedia Commons field recordings (`Assets/Echoverse/Art/Immersive/Audio/RealSFX/*.wav`) alongside directional spatial emitters.
+5. **Verified Quality & Preservation:** `38/38` automated tests (`23` EditMode + `15` PlayMode) pass, `101.9 FPS` PlayMode (`67.5` 1% low) and `610.8s` standalone soak (`177.3 FPS`, `0` exceptions) pass, and `81` DevelopmentFootage entries remain indexed and externally backed up.

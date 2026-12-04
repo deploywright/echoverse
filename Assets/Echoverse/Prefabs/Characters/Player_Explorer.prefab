@@ -246,11 +246,11 @@ MonoBehaviour:
   thirdPersonLookTarget: {fileID: 5507785766815675735}
   animator: {fileID: 4856711733736836584}
   footstepAudioSource: {fileID: 4452414596818447431}
-  clipStepGrass: {fileID: 8300000, guid: 65ad534ee5e38954b9ec60e4e1f66bfa, type: 3}
-  clipStepDirt: {fileID: 8300000, guid: ec4f8b5d4c2975a4db9a21c0a6ebdad2, type: 3}
+  clipStepGrass: {fileID: 8300000, guid: 7dd7fd130c2428b4c983fab4c85a16aa, type: 3}
+  clipStepDirt: {fileID: 8300000, guid: 6986072d24b8f55448ad4044be22bc12, type: 3}
   clipStepWood: {fileID: 8300000, guid: 6751061ed39bec144b579b9109de8cdf, type: 3}
   clipStepSnow: {fileID: 8300000, guid: afdb5d0d0b5d91b43a63369959a62d93, type: 3}
-  clipStepWater: {fileID: 8300000, guid: 793f87f89950a6746874ffe2341ec2e0, type: 3}
+  clipStepWater: {fileID: 8300000, guid: a447b6804f2acb74f92426bf19169c47, type: 3}
 --- !u!114 &8120180994643027282
 MonoBehaviour:
   m_ObjectHideFlags: 0

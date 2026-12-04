@@ -424,22 +424,24 @@ namespace Echoverse.Tests.EditMode
         {
             Assert.AreEqual(7, WorldRouteGraph.Routes.Length);
 
+            foreach (var r in WorldRouteGraph.Routes)
+            {
+                float maxSlope = WorldRouteGraph.ComputeRouteMaxSlopeDegrees(r, 2f);
+                Assert.LessOrEqual(maxSlope, 16.0f, $"Route '{r.RouteId}' exceeded max slope <= 16 deg: {maxSlope:F2} deg");
+            }
+
             var switchback = WorldRouteGraph.GetRoute("Mountain_Lake_Switchback_Trail");
             Assert.IsNotNull(switchback);
             Assert.Greater(WorldRouteGraph.ComputeRouteLengthMeters(switchback), 180f);
-            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(switchback, 2f), 16.0f,
-                "Mountain Lake Switchback Trail must remain cleanly walkable & horse-rideable <= 16 deg.");
-
-            var waterGateSpur = WorldRouteGraph.GetRoute("Highland_Lake_Shore_To_WaterGate");
-            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(waterGateSpur, 2f), 16.0f);
-
-            var bypass = WorldRouteGraph.GetRoute("Alternate_Flood_Bypass_South");
-            Assert.LessOrEqual(WorldRouteGraph.ComputeRouteMaxSlopeDegrees(bypass, 2f), 16.0f);
 
             Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeTrailheadXZ.x, WorldTopology.HighlandLakeTrailheadXZ.y, out _));
             Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeDockEntryXZ.x, WorldTopology.HighlandLakeDockEntryXZ.y, out _));
             Assert.IsTrue(WorldTopology.IsInRiverOrLakeWater(WorldTopology.HighlandLakeBoatSpawnXZ.x, WorldTopology.HighlandLakeBoatSpawnXZ.y, out float surfY));
             Assert.Greater(surfY, WorldTopology.SampleHeight(WorldTopology.HighlandLakeBoatSpawnXZ.x, WorldTopology.HighlandLakeBoatSpawnXZ.y) + 2f);
+
+            Assert.IsFalse(WorldTopology.IsInRiverOrLakeWater(WorldTopology.RiverDockEntryXZ.x, WorldTopology.RiverDockEntryXZ.y, out _), "RiverDockEntryXZ must sit dry on East bank shore.");
+            Assert.IsTrue(WorldTopology.IsInRiverOrLakeWater(WorldTopology.RiverBoatSpawnXZ.x, WorldTopology.RiverBoatSpawnXZ.y, out float rSurfY), "RiverBoatSpawnXZ must float inside river channel.");
+            Assert.Greater(rSurfY, WorldTopology.SampleHeight(WorldTopology.RiverBoatSpawnXZ.x, WorldTopology.RiverBoatSpawnXZ.y) + 1.2f);
         }
 
         [Test]
@@ -471,15 +473,32 @@ namespace Echoverse.Tests.EditMode
             {
                 "Assets/Echoverse/Prefabs/Nature/Tree_ConiferTall_A.prefab",
                 "Assets/Echoverse/Prefabs/Nature/Tree_Broadleaf_A.prefab",
-                "Assets/Echoverse/Prefabs/Rocks/Rock_AlpineCliff_A.prefab"
+                "Assets/Echoverse/Prefabs/Nature/Tree_MatureFir_B.prefab",
+                "Assets/Echoverse/Prefabs/Nature/Tree_MatureFir_C.prefab",
+                "Assets/Echoverse/Prefabs/Nature/Tree_MatureValley_A.prefab",
+                "Assets/Echoverse/Prefabs/Nature/Shrub_Searsia.prefab",
+                "Assets/Echoverse/Prefabs/Nature/Shrub.prefab",
+                "Assets/Echoverse/Prefabs/Nature/DeadTrunk_A.prefab",
+                "Assets/Echoverse/Prefabs/Rocks/Rock_AlpineCliff_A.prefab",
+                "Assets/Echoverse/Prefabs/Rocks/Rock_WaterfallCliff_A.prefab",
+                "Assets/Echoverse/Prefabs/Rocks/Rock_GorgeWall_A.prefab"
             };
             foreach (var p in realLods)
             {
                 var pf = AssetDatabase.LoadAssetAtPath<GameObject>(p);
                 Assert.IsNotNull(pf, $"Missing LOD prefab: {p}");
                 var lg = pf.GetComponentInChildren<LODGroup>(true);
-                Assert.IsNotNull(lg, $"{p} must have a real 3-level LODGroup.");
+                Assert.IsNotNull(lg, $"{p} must have a real LODGroup.");
                 Assert.GreaterOrEqual(lg.GetLODs().Length, 3, $"{p} must preserve LOD0/LOD1/LOD2.");
+            }
+
+            // Ensure shrubs & dead trunks were cleanly decimated below 8k tris per LOD0 (fixes 81.9M tri bottleneck)
+            foreach (var thinPath in new[] { "Assets/Echoverse/Prefabs/Nature/Shrub_Searsia.prefab", "Assets/Echoverse/Prefabs/Nature/DeadTrunk_A.prefab" })
+            {
+                var pf = AssetDatabase.LoadAssetAtPath<GameObject>(thinPath);
+                var mf = pf.GetComponentInChildren<LODGroup>(true).GetLODs()[0].renderers[0].GetComponent<MeshFilter>();
+                Assert.IsNotNull(mf?.sharedMesh);
+                Assert.Less(mf.sharedMesh.triangles.Length / 3, 6000, $"{thinPath} LOD0 exceeded decimated poly budget.");
             }
 
             var playerPf = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Echoverse/Prefabs/Characters/Player_Explorer.prefab");
@@ -490,6 +509,7 @@ namespace Echoverse.Tests.EditMode
                 {
                     Assert.IsNotNull(m, $"Null material on {r.name}");
                     Assert.IsNotNull(m.GetTexture("_BaseMap"), $"Untextured material slot {m.name} on {r.name}");
+                    Assert.AreEqual("Echoverse/RealisticSurfacePBR", m.shader.name, "Player material must support live rain wetness/snow frost.");
                 }
             }
 
@@ -498,6 +518,15 @@ namespace Echoverse.Tests.EditMode
             var hCtrl = horsePf.GetComponent<HorseController>();
             Assert.IsNotNull(hCtrl);
             Assert.IsNotNull(hCtrl.riderSeatAnchor, "Horse must expose RiderSeat anchor.");
+
+            foreach (var boatPath in new[] { "Assets/Echoverse/Prefabs/Props/Boat_PlayableLake.prefab", "Assets/Echoverse/Prefabs/Props/Boat_PlayableRiver.prefab" })
+            {
+                var bp = AssetDatabase.LoadAssetAtPath<GameObject>(boatPath);
+                var bc = bp.GetComponent<BoatController>();
+                Assert.IsNotNull(bc);
+                Assert.IsNotNull(bc.leftOarPivot, $"{boatPath} must include animated Left Oar.");
+                Assert.IsNotNull(bc.rightOarPivot, $"{boatPath} must include animated Right Oar.");
+            }
         }
 
         [Test]

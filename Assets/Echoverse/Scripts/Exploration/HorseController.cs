@@ -46,7 +46,10 @@ namespace Echoverse.Exploration
         private float _currentSpeed;
         private float _verticalVelocity;
         private float _hoofAccum;
+        private bool _rightHoofNext;
         private float _startleCooldown;
+        private Transform _tailBone;
+        private float _secondaryPhase;
         private int _lastLightningSeen = -1;
         private int _lastRockfallSeen = -1;
         private bool _isAutoRiding;
@@ -72,6 +75,7 @@ namespace Echoverse.Exploration
                 horseAnimator = GetComponentInChildren<Animator>(true);
             if (riderSeatAnchor == null)
                 riderSeatAnchor = FindDeepChild(transform, "RiderSeat") ?? FindDeepChild(transform, "spine_2") ?? transform;
+            _tailBone = FindDeepChild(transform, "tail_1") ?? FindDeepChild(transform, "tail_01") ?? FindDeepChild(transform, "tail");
         }
 
         private void Start()
@@ -375,12 +379,28 @@ namespace Echoverse.Exploration
         {
             if (Physics.Raycast(transform.position + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3.0f, ~0, QueryTriggerInteraction.Ignore))
             {
-                Vector3 fwdOnPlane = Vector3.ProjectOnPlane(transform.forward, hit.normal).normalized;
+                // Clamp terrain normal pitch/roll to <= 28 degrees so horse stays realistic across steep gullies
+                Vector3 clampedUp = hit.normal.normalized;
+                float tilt = Vector3.Angle(Vector3.up, clampedUp);
+                if (tilt > 28f)
+                    clampedUp = Vector3.Slerp(Vector3.up, clampedUp, 28f / tilt).normalized;
+
+                Vector3 fwdOnPlane = Vector3.ProjectOnPlane(transform.forward, clampedUp).normalized;
                 if (fwdOnPlane.sqrMagnitude > 0.01f)
                 {
-                    Quaternion desired = Quaternion.LookRotation(fwdOnPlane, hit.normal);
+                    Quaternion desired = Quaternion.LookRotation(fwdOnPlane, clampedUp);
                     transform.rotation = Quaternion.Slerp(transform.rotation, desired, dt * 8f);
                 }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_tailBone != null)
+            {
+                _secondaryPhase += Time.deltaTime * (1.8f + Mathf.Abs(_currentSpeed) * 0.65f);
+                float swish = Mathf.Sin(_secondaryPhase) * (6f + Mathf.Clamp01(Mathf.Abs(_currentSpeed) / gallopSpeed) * 14f);
+                _tailBone.localRotation *= Quaternion.Euler(0f, swish * 0.015f, 0f);
             }
         }
 
@@ -393,7 +413,7 @@ namespace Echoverse.Exploration
 
         private void StepHoofAudio(float dt)
         {
-            if (horseAudioSource == null || !_cc.isGrounded || Mathf.Abs(_currentSpeed) < 0.4f)
+            if (!_cc.isGrounded || Mathf.Abs(_currentSpeed) < 0.4f)
             {
                 _hoofAccum = 0f;
                 return;
@@ -403,10 +423,20 @@ namespace Echoverse.Exploration
             _hoofAccum += Mathf.Abs(_currentSpeed) * dt;
             if (_hoofAccum < strideMeters) return;
             _hoofAccum = 0f;
+            _rightHoofNext = !_rightHoofNext;
+
+            if (WorldTopology.IsInRiverOrLakeWater(transform.position.x, transform.position.z, out float wy) && wy - transform.position.y > -0.15f)
+            {
+                WaterAndWetnessFXSystem.EnsureExists().EmitWaterRipple(new Vector3(transform.position.x, wy, transform.position.z), 0.55f, 2.5f, 10);
+            }
+            else
+            {
+                GroundPrintTrailSystem.EnsureExists().EmitPrint(transform.position, transform.forward, GroundPrintKind.Hoofstep, _rightHoofNext);
+            }
 
             AudioClip clip = CurrentGait >= HorseGait.Canter ? clipHoofGallop
                            : (CurrentGait == HorseGait.Trot ? clipHoofTrot : clipHoofWalk);
-            if (clip != null)
+            if (horseAudioSource != null && clip != null)
             {
                 horseAudioSource.pitch = Random.Range(0.92f, 1.07f);
                 horseAudioSource.PlayOneShot(clip, CurrentGait >= HorseGait.Canter ? 0.80f : 0.55f);

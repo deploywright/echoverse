@@ -17,6 +17,8 @@ namespace Echoverse.Exploration
         public bool isHighlandLakeBoat = true;
         public Transform helmSeatAnchor;
         public Transform preferredDockExitAnchor;
+        public Transform leftOarPivot;
+        public Transform rightOarPivot;
 
         [Header("Hydrodynamics")]
         public float maxForwardSpeed = 5.4f;
@@ -33,6 +35,8 @@ namespace Echoverse.Exploration
         private float _forwardSpeed;
         private float _yawDeg;
         private float _bobPhase;
+        private float _oarPhase;
+        private float _wakeAccum;
         private bool _autoControl;
         private float _autoThrottle;
         private float _autoSteer;
@@ -56,6 +60,8 @@ namespace Echoverse.Exploration
                 anchorGo.transform.localPosition = new Vector3(0f, 0.42f, -0.15f);
                 helmSeatAnchor = anchorGo.transform;
             }
+            if (leftOarPivot == null) leftOarPivot = transform.Find("OarLeftPivot");
+            if (rightOarPivot == null) rightOarPivot = transform.Find("OarRightPivot");
         }
 
         private void OnEnable()
@@ -224,6 +230,33 @@ namespace Echoverse.Exploration
             float roll = Mathf.Cos(_bobPhase * 0.8f) * (2.2f + Mathf.Abs(steer) * 3.5f) * (1f - iceCov);
             float pitch = -Mathf.Clamp(_forwardSpeed / maxForwardSpeed, -1f, 1f) * 2.5f + Mathf.Sin(_bobPhase * 1.1f) * 1.4f * (1f - iceCov);
             transform.rotation = Quaternion.Euler(pitch, _yawDeg, roll);
+
+            // Animate wooden oars & emit bow/oar wake ripples while rowing
+            float activeEff = (!IsFrozenInIce && (Mathf.Abs(_forwardSpeed) > 0.25f || Mathf.Abs(steer) > 0.1f)) ? 1f : 0f;
+            if (activeEff > 0f)
+            {
+                _oarPhase += dt * (2.8f + Mathf.Clamp01(Mathf.Abs(_forwardSpeed) / maxForwardSpeed) * 3.4f);
+                float dirSign = _forwardSpeed >= -0.05f ? 1f : -1f;
+                float strokeL = Mathf.Sin(_oarPhase) * 26f * dirSign * (1f - Mathf.Clamp01(steer) * 0.45f);
+                float dipL = Mathf.Cos(_oarPhase) * 14f;
+                float strokeR = Mathf.Sin(_oarPhase) * 26f * dirSign * (1f - Mathf.Clamp01(-steer) * 0.45f);
+                float dipR = Mathf.Cos(_oarPhase) * 14f;
+                if (leftOarPivot != null) leftOarPivot.localRotation = Quaternion.Euler(dipL, -strokeL, 18f);
+                if (rightOarPivot != null) rightOarPivot.localRotation = Quaternion.Euler(dipR, strokeR, -18f);
+
+                _wakeAccum += dt * (Mathf.Abs(_forwardSpeed) + Mathf.Abs(steer) * 1.5f);
+                if (_wakeAccum > 0.55f)
+                {
+                    _wakeAccum = 0f;
+                    var fx = WaterAndWetnessFXSystem.EnsureExists();
+                    fx.EmitWaterRipple(new Vector3(nextPos.x, surfY, nextPos.z) + fwd * 1.8f, 0.65f, 3.2f, 5);
+                }
+            }
+            else
+            {
+                if (leftOarPivot != null) leftOarPivot.localRotation = Quaternion.Slerp(leftOarPivot.localRotation, Quaternion.Euler(6f, 0f, 16f), dt * 4f);
+                if (rightOarPivot != null) rightOarPivot.localRotation = Quaternion.Slerp(rightOarPivot.localRotation, Quaternion.Euler(6f, 0f, -16f), dt * 4f);
+            }
 
             if (waterLapAudioSource != null && clipWaterLap != null)
             {

@@ -131,28 +131,31 @@ Shader "Echoverse/ValleyWaterDynamic"
                     half3 nB = UnpackNormal(SAMPLE_TEXTURE2D(_RippleTex, sampler_RippleTex, uvB));
                     float3 N = normalize(IN.normalWS + half3(nA.xy + nB.xy, 0) * 0.35);
 
-                    float streakA = vnoise(float2(IN.uv.x * 16.0, IN.uv.y * 4.5 + _Time.y * speed * 3.4));
-                    float streakB = vnoise(float2(IN.uv.x * 28.0 + 4.2, IN.uv.y * 7.5 + _Time.y * speed * 4.6));
-                    float turbulent = saturate(streakA * 0.58 + streakB * 0.42 + abs(nA.x + nB.y) * 0.35);
+                    float streakA = vnoise(float2(IN.uv.x * 18.0, IN.uv.y * 4.2 + _Time.y * speed * 3.8));
+                    float streakB = vnoise(float2(IN.uv.x * 34.0 + 4.2, IN.uv.y * 8.5 + _Time.y * speed * 5.2));
+                    float dropletBreak = vnoise(float2(IN.uv.x * 46.0 - _Time.y * 0.4, IN.uv.y * 14.0 + _Time.y * speed * 6.4));
+                    float turbulent = saturate(streakA * 0.48 + streakB * 0.34 + dropletBreak * 0.28 + abs(nA.x + nB.y) * 0.32);
 
-                    // Top crest aeration + plunge churning foam + soft lateral feathered edges
-                    float crestBoost = smoothstep(0.75, 1.0, IN.uv.y) * 0.35;
-                    float plungeBoost = (1.0 - smoothstep(0.0, 0.28, IN.uv.y)) * 0.45;
-                    float sideFade = smoothstep(0.0, 0.16, IN.uv.x) * smoothstep(1.0, 0.84, IN.uv.x);
-                    float topBottomFade = smoothstep(0.0, 0.07, IN.uv.y) * smoothstep(1.0, 0.94, IN.uv.y);
+                    // Top lip break, mid-drop stepped aeration ledge, & roaring plunge pool froth
+                    float crestBoost = smoothstep(0.72, 1.0, IN.uv.y) * 0.42;
+                    float midStepLedge = exp(-pow((IN.uv.y - 0.52) / 0.08, 2.0)) * 0.38;
+                    float plungeBoost = (1.0 - smoothstep(0.0, 0.34, IN.uv.y)) * 0.55;
+                    float sideFade = smoothstep(0.0, 0.14, IN.uv.x) * smoothstep(1.0, 0.86, IN.uv.x);
+                    float edgeBreak = saturate(sideFade * (0.72 + streakB * 0.52));
+                    float topBottomFade = smoothstep(0.0, 0.05, IN.uv.y) * smoothstep(1.0, 0.96, IN.uv.y);
 
-                    float foamAmount = saturate((turbulent - 0.22) * 1.45 + crestBoost + plungeBoost);
-                    half3 coreAqua = lerp(_DeepColor.rgb, _ShallowColor.rgb, 0.58h) * (mainLight.color * 0.62h + SampleSH(N) * 0.55h);
-                    half3 foamLit = _FoamColor.rgb * (mainLight.color * 0.74h + SampleSH(N) * 0.48h);
+                    float foamAmount = saturate((turbulent - 0.28) * 1.58 + crestBoost + midStepLedge + plungeBoost);
+                    half3 coreAqua = lerp(_DeepColor.rgb * 0.85h, _ShallowColor.rgb, 0.65h) * (mainLight.color * 0.64h + SampleSH(N) * 0.58h);
+                    half3 foamLit = _FoamColor.rgb * (mainLight.color * 0.78h + SampleSH(N) * 0.52h);
                     half3 wfCol = lerp(coreAqua, foamLit, foamAmount);
 
                     // Subtle sunlight sparkle on falling whitewater
                     float3 H = normalize(mainLight.direction + V);
-                    float wfSpec = pow(saturate(dot(N, H)), 48.0) * 0.45;
+                    float wfSpec = pow(saturate(dot(N, H)), 56.0) * 0.52;
                     wfCol += mainLight.color * wfSpec;
 
                     wfCol = MixFog(wfCol, IN.fogCoord);
-                    half wfAlpha = saturate(lerp(0.58h, 0.92h, foamAmount)) * sideFade * topBottomFade;
+                    half wfAlpha = saturate(lerp(0.52h, 0.94h, foamAmount)) * edgeBreak * topBottomFade;
                     return half4(wfCol, wfAlpha);
                 }
 

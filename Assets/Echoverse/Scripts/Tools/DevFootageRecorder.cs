@@ -128,12 +128,12 @@ namespace Echoverse.Tools
             if (existing != null)
             {
                 Instance = existing;
-                DontDestroyOnLoad(existing.gameObject);
+                if (Application.isPlaying) DontDestroyOnLoad(existing.gameObject);
                 return existing;
             }
 
             var go = new GameObject("Echoverse_DevFootageRecorder");
-            DontDestroyOnLoad(go);
+            if (Application.isPlaying) DontDestroyOnLoad(go);
             Instance = go.AddComponent<DevFootageRecorder>();
             return Instance;
         }
@@ -142,11 +142,12 @@ namespace Echoverse.Tools
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                if (Application.isPlaying) Destroy(gameObject);
+                else DestroyImmediate(gameObject);
                 return;
             }
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if (Application.isPlaying) DontDestroyOnLoad(gameObject);
             _repoRootCache = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
             _gitBranchCache = RunGitShort("rev-parse --abbrev-ref HEAD", "unknown");
             _gitCommitCache = RunGitShort("rev-parse --short HEAD", "nogit");

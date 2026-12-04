@@ -39,7 +39,25 @@ All active assets verified in Unity 6000.3.29f1 (`URP 17.3.0`) with clean licens
 | Asset Path | Source / Attribution | License | Details |
 |---|---|---|---|
 | `Assets/Echoverse/Art/Immersive/Wildlife/Fox_Khronos.glb` | KhronosGroup glTF-Sample-Assets | **CC-BY 4.0** | Skeletal animated fox (`Run`, `Survey`, `Walk`) |
-| `Assets/Echoverse/Art/Immersive/Audio/SFX_*.wav` (12 files) | Synthesized 44.1kHz WAVs (`Scripts/download_immersive_assets.py`) | **CC0 / Project** | Footsteps (`Grass`, `Dirt`, `Wood`, `Snow`, `Water`), Hooves (`Walk`, `Trot`, `Gallop`), `Horse_Snort`, `Saddle_Leather`, `Boat_WaterLap`, `Door_Creak` |
+| `Assets/Echoverse/Art/Immersive/Audio/RealSFX/*.wav` (12 files) | Wikimedia Commons (`Gravity Sound`, `Cascade de Syratu`, `jackthemurray`, `Songbirds`, `Six_Horses_Galloping_By`, PD/CC0 field recordings) | **CC0 / PD / CC-BY 4.0** | Real recorded birds, night crickets, waterfall cascade, flowing stream, forest wind, gravel/grass footsteps, water splash, horse hooves & whinny, wooden creak, heavy thunder/rock impact |
+| `Assets/Echoverse/Art/Immersive/Audio/SFX_*.wav` (12 files) | Legacy fallback audio clips | **CC0 / Project** | Wood bridge step, snow crunch, horse snort, saddle leather, boat lap fallbacks |
+
+---
+
+## 1B. Gate 1–2 Realistic Living World Upgrades (`Assets/Echoverse/Art/LivingWorld/LODs/` & `Assets/ThirdParty/PolyHaven/`)
+| Asset Path | Source Asset | License | LOD Triangle Budget (`LOD0 / LOD1 / LOD2`) | Notes |
+|---|---|---|---|---|
+| `Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_B.glb` | Poly Haven `fir_tree_01` (`_b_LOD0`) | **CC0 1.0** | `18,000 / 6,200 / 4,702` (from `2.30M`) | Mature `16.5m` alpine fir |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_C.glb` | Poly Haven `fir_tree_01` (`_c_LOD0`) | **CC0 1.0** | `16,000 / 5,500 / 3,633` (from `505k`) | Mature `15.0m` alpine fir |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureValley_A.glb` | Poly Haven `tree_small_02` | **CC0 1.0** | `16,000 / 5,500 / 1,900` (from `2.06M`) | `7.8m` multi-branch valley tree |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureBroadleaf_A.glb` | Poly Haven `jacaranda_tree` | **CC0 1.0** | `68,674 / 57,728 / 57,386` (from `3.86M`) | Mature `12.0m` spreading broadleaf landmark tree |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Rock_WaterfallCliff_A.glb` | Poly Haven `coastal_cliff_04` | **CC0 1.0** | `16,000 / 5,499 / 1,799` (from `1.54M`) | `12.0m` rugged granite waterfall gorge cliff |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Rock_GorgeWall_A.glb` | Poly Haven `coastal_cliff_01` | **CC0 1.0** | `13,999 / 4,800 / 1,599` (from `461k`) | `11.0m` canyon rock wall |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Shrub_SearsiaLOD.glb` | Poly Haven `searsia_lucida` (`_a`) | **CC0 1.0** | `2,400 / 860 / 860` (from `377k` raw!) | Resolves Gate 0 58M-tri understory bottleneck |
+| `Assets/Echoverse/Art/LivingWorld/LODs/Shrub_ForestLOD.glb`, `Shrub_LowLOD.glb`, `DeadTrunk_A_LOD.glb`, `DeadTrunk_B_LOD.glb`, `TreeStump_A_LOD.glb`, `TreeStump_B_LOD.glb` | Poly Haven `shrub_01`, `shrub_04`, `dead_tree_trunk`, `dead_tree_trunk_02`, `tree_stump_01/02` | **CC0 1.0** | `1,800–2,400 / 620–860 / 220–733` | Multi-LOD forest floor shrubs, fallen deadwood, and stumps |
+| `Assets/ThirdParty/PolyHaven/Models/barrel_03/` | Poly Haven `barrel_03` | **CC0 1.0** | `1,473` tris (`0.93m`) | Oak coopered barrel (replaced red `Barrel_01`) |
+| `Assets/ThirdParty/PolyHaven/Textures/{forest_leaves_02,brown_mud_leaves_01,dry_river_pebbles}` | Poly Haven 2K Terrain PBR Sets | **CC0 1.0** | `2048x2048` JPG (Diffuse, NormalGL, Roughness) | Ground forest needle/leaf floor & muddy leaf litter |
+| `Assets/Echoverse/Art/External/Characters/M2MAnimations/*.glb` (14 files) | Mesh2Motion `static/assets/human/animations` | **CC0 1.0** | `idle-subtle`, `walk-relaxed`, `jog`, `sprint`, `crouch-*`, `jump-*`, `mount-idle`, `driving`, `interact` | Staged for Ranger skeletal pipeline |
 
 ---
 

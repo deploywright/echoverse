@@ -1,41 +1,24 @@
-# Echoverse — Art Direction & Visual Craft Standard
+# Echoverse — Art Direction & RDR2-Inspired Visual Reference Board
 
-## 1. Visual Identity & Genre Anchor
-**Target Style:** Grounded Realistic Outdoor Alpine Valley Sandbox (clean semi-realistic daylight, twilight, storm, and winter PBR aesthetics grounded in physical scale, natural atmospheric perspective, and coherent material response).
-
-**Comparable Visual Quality Benchmarks:**
-- *Red Dead Redemption 2* (grounded equestrian weight, mountain switchback trail readability, weathered timber/stone materials, layered atmospheric haze)
-- *theHunter: Call of the Wild* (real botanical conifer/broadleaf canopy silhouettes, ground cover density, readable footpath wear)
-- *Kingdom Come: Deliverance* (natural river valley framing, rustic stone bridges, millrace wood & masonry, crisp first/third-person outdoor lighting)
-
-**Explicit Anti-Patterns Rejected:**
-- Procedural low-poly cones, cylinders, or spheres masquerading as trees (`EchoverseRealisticTreeGenerator` primitive cylinder placement retired from active valley scene)
-- Unconnected diorama islands with cliffs blocking player/horse access to major water landmarks (Highland Lake)
-- Plastic specular sheen or saturated neon lighting (`Emission` or flat tint washes)
-- Oversized simulation HUD sidebars covering 30%+ of the viewport during default exploration
+**Target Direction:** Realistic, grounded, cohesive living wilderness inspired by *Red Dead Redemption 2* (Big Valley meadows, Ambarino alpine pines/rivers, Cumberland Falls gorge, Emerald Ranch rural homesteads).  
+**Important Rule:** Apply environmental composition, lighting, density, material response, and traversal naturalism principles using **100% legal CC0 / CC-BY / MIT resources** — never copying RDR2 proprietary assets or unrelated combat/survival mechanics.
 
 ---
 
-## 2. World Proportions & Human/Horse Scale Discipline
-Every environment prop, trail width, doorway, and water crossing is calibrated to **real physical character & equestrian proportions**:
-- **Player Character (`EchoverseRanger`):** `~1.78m` standing eye/crown height, capsule radius `0.34m`, ground-anchored boots (`minY == 0.0`).
-- **Rideable Horse (`EchoverseHorse` + `EchoverseSaddle`):** `~1.62m` withers height, `~2.35m` nose-to-tail length, capsule radius `0.55m`, rider seat anchored naturally in saddle seat pocket.
-- **Trails & Bridges:** Minimum `4.2m–6.0m` walkable/rideable width so horse turning and dismount clearance never snag on rocks or tree trunks; max walkable trail slope `<= 16°`.
-- **Alpine Conifers & Broadleafs:** Real Poly Haven photogrammetry specimens scaled cleanly between `4.2m` (young pines), `5.8–6.4m` (mid-fir), `7.6–8.8m` (broadleaf valley trees), and `10.2–13.0m` (mature conifers).
-- **Boats & Docks:** Rowboats (`~4.4m` length x `1.45m` beam) moored directly alongside step-onto timber docks (`height ~0.45m` above resting waterline).
+## 1. Visual Reference Board & Gate 0 Gap Analysis
 
----
-
-## 3. Biome Palette & Terrain Material Stratification
-Expanding the valley from `600m x 600m` to **`900m x 900m` (`MaxHeight = 145m`)** supports true foreground/midground/background layering across 6 physically grounded terrain layers:
-1. **Alpine Grass & Meadow Turf:** Subtle desaturated olive/sage-emerald (`AmbientCG Grass001` 2K), darkened cleanly with surface wetness and cooled under frost.
-2. **Valley Forest Soil & Trail Bed:** Warm umber/loam & packed gravel along carved `WorldRouteGraph` trails and wheel tracks.
-3. **Granite Cliff & Eroded Ridge Rock:** Cool slate/charcoal stratified rock (`AmbientCG Rock020` / `PolyHaven`), exposed dynamically wherever terrain slope exceeds `~26°` and along glacial cirques.
-4. **Riverbed & Cobble Gravel:** Smooth stone cobble & silt visible cleanly beneath shallow clear water refractions.
-5. **Winter & High-Elevation Snow:** Crisp diffuse alpine snowpack driven live by elevation + ambient temperature + snowfall channels.
-
----
-
-## 4. Water, Sky, Atmosphere & Post-Processing
-- **Atmosphere & Lighting:** Single coherent HDRI skybox pipeline per time-of-day (`PureSky 2K EXR`), directional sun/moon casting cascaded URP shadows (`4 cascades`, smooth bias), soft distance height-fog matching horizon tone, neutral ACES tonemapping, and zero unmotivated bloom halos.
-- **Water (`EchoverseValleyWater.shader`):** Dual scrolling ripple normals, Beer-Lambert depth absorption (`ShallowColor` -> `DeepColor`), shoreline/obstacle foam feathering, Gerstner micro-waves damped smoothly by ice coverage, sun/moon specular sparkle, luminance-attenuated sky IBL reflections (no bright blue reflection at midnight), and winter cracked ice freeze overlay.
+| Category | RDR2 Reference Characteristics | Confirmed Gate 0 Echoverse Gaps (`Screenshots/BeforeLivingWorld/`) | Living World Target Fix |
+|---|---|---|---|
+| **1. Forest Interior** | Towering mature conifers (`12–22m`), dappled sunlight, layered fern/shrub/deadwood understory, needle-covered dark humic soil (`forest_leaves`). | `02_GroundForest.png`: nearly empty flat lime-green lawn beside campsite with tiny 2–3m saplings; zero dense canopy or fallen-needle ground layer; shrubs cost `380k` tris each. | Acquire mature Poly Haven `fir_tree_01` & `pine_tree_01`, decimate `fern_02`/`dead_tree_trunk`/`rock_moss_set_02` LODs cleanly, sculpt dense clustered pine/fir groves + blend `forest_leaves_02` floor splat. |
+| **2. Mountain Landscape** | Craggy irregular cirques, rocky cliff escarpments breaking smooth dirt slopes, snow nestled naturally in ridges & gullies. | `01_WorldOverview.png` & `05_HighlandLake.png`: horizontal `+22m` shelf cut across `Z=84..108`; stretched blurry heightmap texture. | Domain-warp northern ridge shelf organically; ground `coastal_cliff_01` / `coastal_cliff_04` / `Rock_AlpineCliff_A` rock outcrops along rim & pass approaches. |
+| **3. Natural Trail & Road** | Winding dirt/gravel wagon tracks with grassy worn edges, gentle switchbacks `<= 15°`, flanked by stones & shrubs while keeping travel corridor clear. | `01_WorldOverview.png` & route audit: flat pale chalk bands painted on empty turf; `Settlement_To_LowRoad_And_Windmill` hits **`23.16°`**. | Re-carve Windmill approach corridor strictly **`<= 14.5°`** across all 7 routes; replace pale chalk road mask with gritty gravel/earth blending & verge grass/rocks. |
+| **4. Lake Shoreline** | Clear shallow edges fading to deep alpine blue-teal, reeds/boulders along banks, accessible low timber pier, gently swaying water reflection. | `05_HighlandLake.png`: sparse shoreline detail outside dock. | Enhance URP depth-feathered water shader, shoreline pebbles (`dry_river_pebbles`), mossy boulders, tall reeds (`grass_medium_01`), and wet shore bands. |
+| **5. River** | Meandering riverbanks with gravel/pebble shoals, boulder ripples, visible directional current, contact foam, zero dry bank clipping. | `01_WorldOverview.png` & `10_BoatAndRiverDock.png`: flat blue carpet ribbon; submerged `RiverDockEntryXZ` pit crater; missing/hidden `Boat_PlayableRiver`. | Relocate `RiverDockEntryXZ` & `RiverBoatSpawnXZ` accurately to real East waterline (`X ~ 0..4, Z=-38`), frame shoals with `dry_river_pebbles` & boulders, upgrade flow + shore foam shader. |
+| **6. Waterfall & Gorge** | Multi-tier stepped rock ledge waterfall, roaring broken foam plumes, wet glistening cliff walls, churning plunge-pool froth & rising mist. | `06_Waterfall.png`: smooth opaque white plastic chute tube + boxy mossy cubes + hovering explorer boots. | Frame gorge with real `coastal_cliff_01`/`04` crags, multi-tier broken aerated waterfall cascade + animated splash rings + mist plumes + masonry sluice integration. |
+| **7. Settlement** | Timber & stone rural cottages anchored to dirt courtyards with wooden barrels, buckets, wagons, lantern posts, garden fences & cozy chimney plumes. | `08_CharacterCloseUp.png` & `12_Night.png`: modern **red industrial hazard drum**, modern suburban picnic bench, large fog spheres floating near door. | Replace `Barrel_01` & suburban bench with CC0 Poly Haven oak `barrel_03`, `wine_barrel_01`, `wooden_bucket_01`, `wooden_picnic_table`; place chimney emitters cleanly on roof stacks. |
+| **8. Character** | Grounded human explorer (`~1.78m`) with matte leather/cloth response, foot planting, dynamic mud/rain coat darkening, smooth locomotion & transitions. | `08_CharacterCloseUp.png`: stiff arms, tiny ground shadow gap when posed, fixed dryness regardless of storm/ford crossings. | Integrate smooth `Mesh2Motion` CC0 crouch/jump/interact/rowing poses, wet cloth darkening (`Wetness` material property), dynamic foot grounding, and mud/snow footprints. |
+| **9. Horse Riding** | Glossy dark chestnut/bay coat reacting to rain/sweat, leather tack/saddlebags, distinct Walk/Trot/Canter/Gallop, dynamic tail/mane sway, no vertical cliff climbing. | `Horse_Rideable`: smooth coat specular regardless of rain, rigid tail posture, hoofprints/water splashes absent. | Add coat wetness sheen, subtle gait/wind tail & bridle sway motion, hoofprint decals on mud/snow, water splashes, and pitch clamping `<= 28°`. |
+| **10. Weather & Wetness** | Darkened storm clouds, diffused sun rays, soft rain droplets, glossy puddles, rain-soaked coats/terrain. | `11_Rain.png`: floating mid-air boulder above river bank, camera clipping bridge wall, un-dampened actor cloth/horse coat. | Fix floating boulder (`SampleHeight` check across all rocks), wet coat/terrain PBR response, directional rain streaks & puddle ripples. |
+| **11. Snow** | Wind-drifted snow settling on conifer boughs, boulders, roof eaves, and meadow trails, melting naturally into spring runoff & hoofprints. | Uniform white vertex threshold paint; no hoof/foot tracks in snow. | Tune snow slope/height masking + add crisp stamped footprints & hoofprints (`GroundPrintTrailSystem`) in snow (`>= 0.15`) and mud. |
+| **12. Nighttime Atmosphere** | Cool starlit moonlight preserving mountain silhouettes against glowing warm cottage windows, swinging lanterns, and crisp firelight. | `12_Night.png`: floating doorway smoke orbs & cool grey ambient light overpowering cottage warmth. | Fix chimney anchors, balance moonlit blue shadow contrast against warm tungsten lanterns & hearth glow, add real recorded night cricket ambience. |
+| **13. Environmental Density & Ecosystem** | Cohesive multi-layer ecology (canopy + shrubs + ferns/deadwood + biome-specific river pebbles/reeds) running cleanly at smooth FPS (`>= 60 FPS` High @ 1080p). | **`81.9M` tris / `7,177` batches** on Mountain Trail due to un-decimated `380k`-tri understory shrubs despite looking visually sparse. | Blender-decimate ALL flora/understory (`LOD0 1.2k–3.5k`, `LOD2 200–400`, shadows off on small ground plants), double canopy/shrub richness while cutting scene tris by **~85%**. |

@@ -84,11 +84,11 @@ namespace Echoverse.Exploration
                 if (Directory.Exists(Path.Combine(upTwo, "Assets"))) projectRoot = upTwo;
             }
 
-            _shotDir = Path.Combine(projectRoot, "Screenshots", "ImmersiveRealisticWorld", "Standalone");
+            _shotDir = Path.Combine(projectRoot, "Screenshots", "RealisticLivingWorld", "Standalone");
             Directory.CreateDirectory(_shotDir);
             string tempDir = Path.Combine(projectRoot, "Temp");
             Directory.CreateDirectory(tempDir);
-            _logPath = Path.Combine(tempDir, "StandaloneSoakLog.txt");
+            _logPath = Path.Combine(tempDir, "StandaloneSoakLog_LivingWorld.txt");
 
             _log.AppendLine($"=== ECHOVERSE STANDALONE SOAK START ({DateTime.UtcNow:O}) duration={_durationSeconds:F0}s ===");
             if (!Application.isBatchMode)
@@ -207,6 +207,32 @@ namespace Echoverse.Exploration
                     lakeBoat.ClearAutoControl();
                     lakeBoat.ExitBoat();
                 }
+
+                // 3b. Exercise River Boat rowing + Interactive [M] Map + Summer/Autumn/Storm/Rockfall
+                var mapOverlay = FindFirstObjectByType<WorldMapOverlayController>();
+                if (mgr != null && mapOverlay != null)
+                {
+                    mgr.SetMapOpen(true);
+                    mapOverlay.SetWaypoint(WorldTopology.HighlandLakeTrailheadXZ, "Highland Lake");
+                    yield return WaitClean(1.5f);
+                    mgr.SetMapOpen(false);
+                }
+                if (riverBoat != null && player != null)
+                {
+                    riverBoat.Board(player);
+                    riverBoat.SetAutoControl(0.85f, -0.15f);
+                    yield return WaitClean(4.5f);
+                    riverBoat.ClearAutoControl();
+                    riverBoat.ExitBoat();
+                }
+                if (hub != null)
+                {
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Summer" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "season.set", Option = "Autumn" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Storm", Flag = true });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "events.trigger", Option = "LandslideRockfall", Flag = true });
+                }
+                yield return WaitClean(3.5f);
 
                 if (Time.realtimeSinceStartup - startTime >= _durationSeconds) break;
 

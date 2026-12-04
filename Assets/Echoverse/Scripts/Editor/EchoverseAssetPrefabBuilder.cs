@@ -775,20 +775,24 @@ namespace Echoverse.EditorTools
             var shrubMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/shrub_01_Cutout.mat");
             var barkMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Bark012_Mat.mat");
 
-            // REAL POLY HAVEN 3D PHOTOGRAMMETRY MULTI-LOD TREES & SHRUBS (CC0 1.0)
+            // REAL POLY HAVEN 3D PHOTOGRAMMETRY MULTI-LOD TREES, MATURE CANOPIES & SHRUBS (CC0 1.0)
             var polyHavenTrees = new (string name, string glb, float trunkRadius, bool isTree)[]
             {
-                ("Tree_ConiferTall_A", "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_A.glb", 0.38f, true),
-                ("Tree_ConiferTall_B", "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_B.glb", 0.40f, true),
-                ("Tree_ConiferTall_C", "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_C.glb", 0.35f, true),
-                ("Tree_FirMid_A",      "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_FirMid_A.glb",      0.26f, true),
-                ("Tree_FirMid_B",      "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_FirMid_B.glb",      0.28f, true),
-                ("Tree_PineYoung_A",   "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_PineYoung_A.glb",   0.22f, true),
-                ("Tree_PineYoung_B",   "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_PineYoung_B.glb",   0.22f, true),
-                ("Tree_Broadleaf_A",   "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_Broadleaf_A.glb",   0.36f, true),
-                ("Tree_Broadleaf_B",   "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_Broadleaf_B.glb",   0.34f, true),
-                ("Shrub_Valley_A",     "Assets/Echoverse/Art/Immersive/TreesLOD/Shrub_Valley_A.glb",     0f,    false),
-                ("Shrub_Valley_B",     "Assets/Echoverse/Art/Immersive/TreesLOD/Shrub_Valley_B.glb",     0f,    false),
+                ("Tree_MatureFir_B",       "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_B.glb",       0.42f, true),
+                ("Tree_MatureFir_C",       "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_C.glb",       0.40f, true),
+                ("Tree_MatureValley_A",    "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureValley_A.glb",    0.34f, true),
+                ("Tree_MatureBroadleaf_A", "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureBroadleaf_A.glb", 0.38f, true),
+                ("Tree_ConiferTall_A",     "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_A.glb",   0.38f, true),
+                ("Tree_ConiferTall_B",     "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_B.glb",   0.40f, true),
+                ("Tree_ConiferTall_C",     "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_C.glb",   0.35f, true),
+                ("Tree_FirMid_A",          "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_FirMid_A.glb",        0.26f, true),
+                ("Tree_FirMid_B",          "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_FirMid_B.glb",        0.28f, true),
+                ("Tree_PineYoung_A",       "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_PineYoung_A.glb",     0.22f, true),
+                ("Tree_PineYoung_B",       "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_PineYoung_B.glb",     0.22f, true),
+                ("Tree_Broadleaf_A",       "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_Broadleaf_A.glb",     0.36f, true),
+                ("Tree_Broadleaf_B",       "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_Broadleaf_B.glb",     0.34f, true),
+                ("Shrub_Valley_A",         "Assets/Echoverse/Art/Immersive/TreesLOD/Shrub_Valley_A.glb",       0f,    false),
+                ("Shrub_Valley_B",         "Assets/Echoverse/Art/Immersive/TreesLOD/Shrub_Valley_B.glb",       0f,    false),
             };
             foreach (var (prefName, glb, rad, isTree) in polyHavenTrees)
                 built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/{prefName}.prefab", glb, rad, isTree));
@@ -796,36 +800,33 @@ namespace Echoverse.EditorTools
             // Dead weathered alpine pine (using 2K Bark014 PBR material)
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Tree_DeadPine.prefab", "Assets/ThirdParty/CC0Tree/SM_DeadPineTree.fbx", 1.85f, true, barkMat, addCapsuleCollider: true));
 
-            // Composite Fallable Realistic Alpine Spruce (Poly Haven stump + hinged Real Poly Haven Conifer crown)
+            // Composite Fallable Realistic Alpine Spruce (Decimated Poly Haven stump + Mature Fir crown)
             var fallRoot = new GameObject("Tree_Fallable");
-            InstantiateModelChild("Assets/Echoverse/Art/External/Nature/tree_stump_01/tree_stump_01.gltf", "Stump", fallRoot.transform, 1.45f, true);
+            InstantiateMultiLodChild("Assets/Echoverse/Art/LivingWorld/LODs/TreeStump_A_LOD.glb", "Stump", fallRoot.transform);
             var topplePivot = new GameObject("TopplePivot");
             topplePivot.transform.SetParent(fallRoot.transform, false);
-            topplePivot.transform.localPosition = new Vector3(0f, 0.48f, 0f);
-            var fallCrown = InstantiateMultiLodChild("Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_A.glb", "FallCrown_RealConifer", topplePivot.transform);
-            fallCrown.transform.localPosition = new Vector3(0f, -0.48f, 0f);
+            topplePivot.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+            var fallCrown = InstantiateMultiLodChild("Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_C.glb", "FallCrown_RealConifer", topplePivot.transform);
+            fallCrown.transform.localPosition = new Vector3(0f, -0.55f, 0f);
             var col = topplePivot.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 4.8f, 0f);
+            col.center = new Vector3(0f, 5.5f, 0f);
             col.radius = 0.42f;
-            col.height = 9.6f;
+            col.height = 11.0f;
             built.Add(SavePrefab(fallRoot, $"{PrefabRoot}/Nature/Tree_Fallable.prefab"));
 
-            // Forest detritus & new Poly Haven 3D wildflowers/shrubs
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_A.prefab", "Assets/ThirdParty/PolyHaven/Models/dead_tree_trunk/dead_tree_trunk.fbx", 1.45f, true, addBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DeadTrunk_B.prefab", "Assets/Echoverse/Art/External/Nature/dead_tree_trunk_02/dead_tree_trunk_02.gltf", 1.45f, true, addBoxCollider: true));
+            // Forest detritus & Blender-decimated LODs (eliminates raw 101k-377k mesh bottleneck!)
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/DeadTrunk_A.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/DeadTrunk_A_LOD.glb", 0f, false, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/DeadTrunk_B.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/DeadTrunk_B_LOD.glb", 0f, false, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/DryBranches.prefab", "Assets/ThirdParty/PolyHaven/Models/dry_branches_medium_01/dry_branches_medium_01.fbx", 1.25f, true, addBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/TreeStump.prefab", "Assets/Echoverse/Art/External/Nature/tree_stump_01/tree_stump_01.gltf", 1.35f, true, addBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/TreeStump_B.prefab", "Assets/ThirdParty/PolyHaven/Models/tree_stump_02/tree_stump_02.gltf", 1.35f, true, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/TreeStump.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/TreeStump_A_LOD.glb", 0f, false, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/TreeStump_B.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/TreeStump_B_LOD.glb", 0f, false, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/RootCluster.prefab", "Assets/ThirdParty/PolyHaven/Models/root_cluster_01/root_cluster_01.gltf", 0.95f, true));
             built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/BarkDebris.prefab", "Assets/ThirdParty/PolyHaven/Models/bark_debris_01/bark_debris_01.gltf", "bark_debris_01_d", 1.4f));
 
-            // Photo-realistic understory shrubs, ferns, grass, and wildflowers
+            // Photo-realistic understory shrubs, ferns, grass, and wildflowers (all LOD-decimated!)
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Fern.prefab", "Assets/ThirdParty/PolyHaven/Models/fern_02/fern_02.fbx", 1.35f, true, fernMat));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_01/shrub_01.fbx", 1.35f, true, shrubMat));
-            var searsiaRoot = new GameObject("Shrub_Searsia");
-            InstantiateModelChild("Assets/Echoverse/Art/External/Nature/searsia_lucida/searsia_lucida.gltf", "Visual", searsiaRoot.transform, 1.25f, true);
-            UpgradePolyHavenLodMaterials(searsiaRoot.GetComponentsInChildren<Renderer>(true));
-            built.Add(SavePrefab(searsiaRoot, $"{PrefabRoot}/Nature/Shrub_Searsia.prefab"));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/Shrub.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Shrub_ForestLOD.glb", 0f, false));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/Shrub_Searsia.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Shrub_SearsiaLOD.glb", 0f, false));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Grass_Bermuda.prefab", "Assets/Echoverse/Art/External/Nature/grass_bermuda_01/grass_bermuda_01.gltf", 1.65f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Flower_Celandine.prefab", "Assets/Echoverse/Art/External/Nature/celandine_01/celandine_01.gltf", 1.15f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub_Sorrel.prefab", "Assets/Echoverse/Art/External/Nature/shrub_sorrel_01/shrub_sorrel_01.gltf", 1.20f, true));
@@ -833,7 +834,7 @@ namespace Echoverse.EditorTools
             built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_LargeA.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_02/shrub_02.gltf", "shrub_02_b", 0.95f));
             built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_LargeB.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_02/shrub_02.gltf", "shrub_02_c", 0.85f));
             built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Shrub_Bank.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_03/shrub_03.gltf", "shrub_03_a", 2.4f));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/Shrub_Low.prefab", "Assets/ThirdParty/PolyHaven/Models/shrub_04/shrub_04.gltf", 2.1f, true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Nature/Shrub_Low.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Shrub_LowLOD.glb", 0f, false));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/GrassTuft.prefab", "Assets/ThirdParty/PolyHaven/Models/grass_medium_01/grass_medium_01.fbx", 1.05f, true));
             built.Add(SaveGroundedChildVariantPrefab($"{PrefabRoot}/Nature/Grass_Tall.prefab", "Assets/ThirdParty/PolyHaven/Models/grass_medium_02/grass_medium_02.gltf", "grass_medium_02_e", 1.55f));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Nature/MossPatch.prefab", "Assets/ThirdParty/PolyHaven/Models/moss_01/moss_01.gltf", 2.8f, true));
@@ -855,7 +856,9 @@ namespace Echoverse.EditorTools
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_02.prefab", "Assets/ThirdParty/PolyHaven/Models/rock_face_02/rock_face_02.fbx", 3.6f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_Mountain.prefab", "Assets/ThirdParty/PolyHaven/Models/namaqualand_cliff_01/namaqualand_cliff_01.fbx", 5.2f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_MountainSide.prefab", "Assets/ThirdParty/PolyHaven/Models/mountainside/mountainside.gltf", 2.4f, true, addBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_CoastalWall.prefab", "Assets/ThirdParty/PolyHaven/Models/coastal_cliff_01/coastal_cliff_01.gltf", 0.55f, true, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Rocks/Cliff_CoastalWall.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Rock_GorgeWall_A.glb", 0f, false, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Rocks/Rock_GorgeWall_A.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Rock_GorgeWall_A.glb", 0f, false, addBoxCollider: true));
+            built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Rocks/Rock_WaterfallCliff_A.prefab", "Assets/Echoverse/Art/LivingWorld/LODs/Rock_WaterfallCliff_A.glb", 0f, false, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Cliff_Namaqua.prefab", "Assets/Echoverse/Art/External/Rocks/namaqualand_cliff_02/namaqualand_cliff_02.gltf", 1.85f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Rocks/Rock_MossSet01.prefab", "Assets/Echoverse/Art/External/Rocks/rock_moss_set_01/rock_moss_set_01.gltf", 1.45f, true, addBoxCollider: true));
             built.Add(SaveMultiLodGlbPrefab($"{PrefabRoot}/Rocks/Rock_AlpineCliff_A.prefab", "Assets/Echoverse/Art/Immersive/RocksLOD/Rock_AlpineCliff_A.glb", 0f, false, addBoxCollider: true));
@@ -1103,11 +1106,31 @@ namespace Echoverse.EditorTools
 
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_WoodenLantern.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_lantern_01/wooden_lantern_01.fbx", 1.25f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_BrassLantern.prefab", "Assets/ThirdParty/PolyHaven/Models/Lantern_01/Lantern_01.gltf", 2.1f, true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Barrel.prefab", "Assets/Echoverse/Art/External/Props/Barrel_01/Barrel_01.gltf", 1.15f, true, addBoxCollider: true));
+            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Barrel.prefab", "Assets/ThirdParty/PolyHaven/Models/barrel_03/barrel_03.gltf", 1.10f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Crate.prefab", "Assets/Echoverse/Art/External/Props/wooden_crate_01/wooden_crate_01.gltf", 1.15f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bucket.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_bucket_01/wooden_bucket_01.fbx", 1.2f, true, addBoxCollider: true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Bench.prefab", "Assets/ThirdParty/PolyHaven/Models/painted_wooden_bench/painted_wooden_bench.fbx", 1.15f, true, addBoxCollider: true));
-            built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_PicnicTable.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_picnic_table/wooden_picnic_table.gltf", 1.05f, true, addBoxCollider: true));
+
+            // Authentic rustic weathered timber trestle table & twin benches (replaces modern painted blue picnic table!)
+            var tablePlanksMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Planks040_Mat.mat");
+            var tableIronMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat") ?? tablePlanksMat;
+            var tableRoot = new GameObject("Prop_PicnicTable");
+            CreateBoxPart("TableTop", tableRoot.transform, new Vector3(0f, 0.78f, 0f), new Vector3(2.15f, 0.10f, 0.96f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("LegWest", tableRoot.transform, new Vector3(-0.75f, 0.39f, 0f), new Vector3(0.14f, 0.78f, 0.74f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("LegEast", tableRoot.transform, new Vector3(0.75f, 0.39f, 0f), new Vector3(0.14f, 0.78f, 0.74f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("CrossBeam", tableRoot.transform, new Vector3(0f, 0.24f, 0f), new Vector3(1.55f, 0.10f, 0.12f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchNorth", tableRoot.transform, new Vector3(0f, 0.44f, 0.78f), new Vector3(2.05f, 0.08f, 0.34f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchSouth", tableRoot.transform, new Vector3(0f, 0.44f, -0.78f), new Vector3(2.05f, 0.08f, 0.34f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchSupportN", tableRoot.transform, new Vector3(-0.68f, 0.22f, 0.78f), new Vector3(0.10f, 0.44f, 0.26f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchSupportN2", tableRoot.transform, new Vector3(0.68f, 0.22f, 0.78f), new Vector3(0.10f, 0.44f, 0.26f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchSupportS", tableRoot.transform, new Vector3(-0.68f, 0.22f, -0.78f), new Vector3(0.10f, 0.44f, 0.26f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("BenchSupportS2", tableRoot.transform, new Vector3(0.68f, 0.22f, -0.78f), new Vector3(0.10f, 0.44f, 0.26f), Vector3.zero, tablePlanksMat);
+            CreateBoxPart("IronStrapL", tableRoot.transform, new Vector3(-0.75f, 0.78f, 0f), new Vector3(0.16f, 0.12f, 0.98f), Vector3.zero, tableIronMat);
+            CreateBoxPart("IronStrapR", tableRoot.transform, new Vector3(0.75f, 0.78f, 0f), new Vector3(0.16f, 0.12f, 0.98f), Vector3.zero, tableIronMat);
+            var tCol = tableRoot.AddComponent<BoxCollider>();
+            tCol.center = new Vector3(0f, 0.42f, 0f);
+            tCol.size = new Vector3(2.2f, 0.84f, 1.9f);
+            built.Add(SavePrefab(tableRoot, $"{PrefabRoot}/Props/Prop_PicnicTable.prefab"));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Axe.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_axe/wooden_axe.gltf", 1.2f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Ladder.prefab", "Assets/ThirdParty/PolyHaven/Models/wooden_ladder/wooden_ladder.gltf", 1.15f, true));
             built.Add(SaveGroundedModelPrefab($"{PrefabRoot}/Props/Prop_Cart.prefab", "Assets/ThirdParty/Quaternius/Village/Cart.glb", 1.85f, true, addBoxCollider: true));
@@ -1189,11 +1212,13 @@ namespace Echoverse.EditorTools
             var tUnmR = rsMRide.AddTransition(rsIdle); tUnmR.hasExitTime = false; tUnmR.duration = 0.16f; tUnmR.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted");
             EditorUtility.SetDirty(rCtrl);
 
-            // Explicit PBR materials for EchoverseRanger.fbx (resolves any missing slot bindings)
-            var rangerGearMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Gear.mat", urpLit,
+            var wetPbrShader = Shader.Find("Echoverse/RealisticSurfacePBR") ?? urpLit;
+
+            // Explicit PBR materials for EchoverseRanger.fbx (with live rain wetness & snow frost response!)
+            var rangerGearMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Gear.mat", wetPbrShader,
                 "Assets/Echoverse/Art/Immersive/Characters/T_Ranger_BaseColor.png",
                 "Assets/Echoverse/Art/Immersive/Characters/T_Ranger_Normal.png", 0.35f, Color.white);
-            var rangerSkinMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Skin.mat", urpLit,
+            var rangerSkinMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Skin.mat", wetPbrShader,
                 "Assets/Echoverse/Art/Immersive/Characters/T_Regular_Male_Dark_BaseColor.png",
                 "Assets/Echoverse/Art/Immersive/Characters/T_Regular_Male_Normal.png", 0.25f, Color.white);
 
@@ -1238,11 +1263,14 @@ namespace Echoverse.EditorTools
             pCtrl.thirdPersonLookTarget = lookTarget.transform;
             pCtrl.animator = rAnim;
             pCtrl.footstepAudioSource = pAudio;
-            pCtrl.clipStepGrass = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Grass.wav");
-            pCtrl.clipStepDirt = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Dirt.wav");
+            pCtrl.clipStepGrass = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Step_Grass_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Grass.wav");
+            pCtrl.clipStepDirt = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Step_Gravel_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Dirt.wav");
             pCtrl.clipStepWood = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Wood.wav");
             pCtrl.clipStepSnow = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Snow.wav");
-            pCtrl.clipStepWater = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Water.wav");
+            pCtrl.clipStepWater = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Splash_Water_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Step_Water.wav");
 
             var pInt = playerRoot.AddComponent<PlayerInteractionSystem>();
             pInt.player = pCtrl;
@@ -1289,9 +1317,9 @@ namespace Echoverse.EditorTools
             trRearExit.hasExitTime = true; trRearExit.exitTime = 0.85f; trRearExit.duration = 0.2f;
             EditorUtility.SetDirty(hCtrl);
 
-            // 4. Horse_Rideable.prefab (Horse + Tack Saddle/Stirrups/Reins anchored to spine_2 + RiderSeat)
-            var horseCoatMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseCoat.mat", urpLit, null, null, 0.28f, new Color(0.32f, 0.17f, 0.09f));
-            var saddleMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseSaddle.mat", urpLit, null, null, 0.34f, new Color(0.22f, 0.12f, 0.07f));
+            // 4. Horse_Rideable.prefab (Horse + Tack Saddle/Stirrups/Reins anchored to spine_2 + live Rain Wetness shader!)
+            var horseCoatMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseCoat.mat", wetPbrShader, null, null, 0.28f, new Color(0.32f, 0.17f, 0.09f));
+            var saddleMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseSaddle.mat", wetPbrShader, null, null, 0.34f, new Color(0.22f, 0.12f, 0.07f));
             var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat") ?? saddleMat;
 
             var horseRoot = new GameObject("Horse_Rideable");
@@ -1336,10 +1364,12 @@ namespace Echoverse.EditorTools
             hComp.riderSeatAnchor = riderSeat.transform;
             hComp.horseAnimator = hAnim;
             hComp.horseAudioSource = hAudio;
-            hComp.clipHoofWalk = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Walk.wav");
-            hComp.clipHoofTrot = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Trot.wav");
-            hComp.clipHoofGallop = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Gallop.wav");
-            hComp.clipSnort = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Horse_Snort.wav");
+            var realHoof = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Hoof_Step_Real.wav");
+            var realWhinny = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Horse_Whinny_Real.wav");
+            hComp.clipHoofWalk = realHoof ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Walk.wav");
+            hComp.clipHoofTrot = realHoof ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Trot.wav");
+            hComp.clipHoofGallop = realHoof ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Hoof_Gallop.wav");
+            hComp.clipSnort = realWhinny ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Horse_Snort.wav");
 
             var hMount = horseRoot.AddComponent<HorseMountSystem>();
             hMount.horse = hComp;
@@ -1369,14 +1399,56 @@ namespace Echoverse.EditorTools
                 var seat = new GameObject("HelmSeatAnchor");
                 seat.transform.SetParent(bRoot.transform, false);
                 seat.transform.localPosition = new Vector3(0f, -0.26f, -0.15f);
+
+                // Twin Articulated Timber Oars + Iron Oarlocks for authentic rowing immersion
+                Transform BuildOar(string sideName, float xSign)
+                {
+                    var lockGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    lockGo.name = $"OarLock_{sideName}";
+                    UnityEngine.Object.DestroyImmediate(lockGo.GetComponent<Collider>());
+                    lockGo.transform.SetParent(bRoot.transform, false);
+                    lockGo.transform.localPosition = new Vector3(xSign * 0.72f, 0.56f, 0.12f);
+                    lockGo.transform.localScale = new Vector3(0.08f, 0.08f, 0.08f);
+                    var lm = lockGo.GetComponent<MeshRenderer>(); if (lm != null) lm.sharedMaterial = ironMat;
+
+                    var pivot = new GameObject($"Oar{sideName}Pivot");
+                    pivot.transform.SetParent(bRoot.transform, false);
+                    pivot.transform.localPosition = new Vector3(xSign * 0.72f, 0.58f, 0.12f);
+                    pivot.transform.localRotation = Quaternion.Euler(6f, 0f, xSign > 0f ? -16f : 16f);
+
+                    var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    shaft.name = "OarShaft";
+                    UnityEngine.Object.DestroyImmediate(shaft.GetComponent<Collider>());
+                    shaft.transform.SetParent(pivot.transform, false);
+                    shaft.transform.localPosition = new Vector3(xSign * 0.78f, -0.16f, 0f);
+                    shaft.transform.localRotation = Quaternion.Euler(0f, 0f, 80f * xSign);
+                    shaft.transform.localScale = new Vector3(0.055f, 1.05f, 0.055f);
+                    var sm = shaft.GetComponent<MeshRenderer>(); if (sm != null) sm.sharedMaterial = boatWoodMat;
+
+                    var blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    blade.name = "OarBlade";
+                    UnityEngine.Object.DestroyImmediate(blade.GetComponent<Collider>());
+                    blade.transform.SetParent(pivot.transform, false);
+                    blade.transform.localPosition = new Vector3(xSign * 1.56f, -0.34f, 0f);
+                    blade.transform.localRotation = Quaternion.Euler(14f, 0f, -14f * xSign);
+                    blade.transform.localScale = new Vector3(0.62f, 0.03f, 0.18f);
+                    var bm = blade.GetComponent<MeshRenderer>(); if (bm != null) bm.sharedMaterial = boatWoodMat;
+                    return pivot.transform;
+                }
+                Transform oarL = BuildOar("Left", -1f);
+                Transform oarR = BuildOar("Right", 1f);
+
                 var bAudio = bRoot.AddComponent<AudioSource>();
                 bAudio.playOnAwake = false; bAudio.spatialBlend = 0.4f; bAudio.volume = 0.55f;
                 var bCtrl = bRoot.AddComponent<BoatController>();
                 bCtrl.boatId = boatId;
                 bCtrl.isHighlandLakeBoat = isLake;
                 bCtrl.helmSeatAnchor = seat.transform;
+                bCtrl.leftOarPivot = oarL;
+                bCtrl.rightOarPivot = oarR;
                 bCtrl.waterLapAudioSource = bAudio;
-                bCtrl.clipWaterLap = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Boat_WaterLap.wav");
+                bCtrl.clipWaterLap = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_River_Real.wav")
+                    ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Boat_WaterLap.wav");
                 built.Add(SavePrefab(bRoot, $"{PrefabRoot}/Props/{boatPrefabName}.prefab"));
             }
             CreatePlayableBoatPrefab("Boat_PlayableLake", "Boat_PlayableLake", true);
@@ -1602,18 +1674,21 @@ namespace Echoverse.EditorTools
                         if (rgbaTex != null) tex = rgbaTex;
                     }
 
-                    bool isCutoutFoliage = !string.IsNullOrEmpty(rgbaOverride);
-                    bool isFoliageSlot = isCutoutFoliage || lower.Contains("leaves") || lower.Contains("leaf") || lower.Contains("twig") || lower.Contains("bush");
+                    bool isCutoutFoliage = !string.IsNullOrEmpty(rgbaOverride)
+                        || (srcMat.HasProperty("_AlphaClip") && srcMat.GetFloat("_AlphaClip") > 0.5f)
+                        || srcMat.IsKeywordEnabled("_ALPHATEST_ON");
+                    bool isCliffOrRock = lower.Contains("cliff") || lower.Contains("rock") || lower.Contains("trunk") || lower.Contains("stump");
+                    bool isFoliageSlot = !isCliffOrRock && (isCutoutFoliage || lower.Contains("leaves") || lower.Contains("leaf") || lower.Contains("twig") || lower.Contains("bush") || lower.Contains("shrub"));
 
                     dst.SetFloat("_Surface", 0f); // Opaque
                     dst.SetFloat("_Metallic", 0f);
-                    dst.SetFloat("_Smoothness", isFoliageSlot ? 0.14f : 0.12f);
-                    dst.SetFloat("_Cull", isFoliageSlot ? 0f : 2f); // Double-sided leaves/twigs, back-culled trunks
+                    dst.SetFloat("_Smoothness", isFoliageSlot ? 0.14f : (isCliffOrRock ? 0.16f : 0.12f));
+                    dst.SetFloat("_Cull", isFoliageSlot ? 0f : 2f); // Double-sided leaves/twigs, back-culled trunks & cliffs
 
                     if (isCutoutFoliage)
                     {
                         dst.SetFloat("_AlphaClip", 1f);
-                        dst.SetFloat("_Cutoff", 0.15f);
+                        dst.SetFloat("_Cutoff", 0.22f);
                         dst.EnableKeyword("_ALPHATEST_ON");
                         dst.SetOverrideTag("RenderType", "TransparentCutout");
                         dst.renderQueue = (int)RenderQueue.AlphaTest;
@@ -1627,8 +1702,8 @@ namespace Echoverse.EditorTools
                     }
 
                     Color tint = isCutoutFoliage
-                        ? (lower.Contains("fir_sapling_medium") ? new Color(0.56f, 0.74f, 0.46f) : new Color(0.62f, 0.80f, 0.48f))
-                        : (isFoliageSlot ? new Color(0.56f, 0.74f, 0.46f) : new Color(0.76f, 0.72f, 0.68f));
+                        ? (lower.Contains("fir") ? new Color(0.62f, 0.78f, 0.52f) : new Color(0.66f, 0.82f, 0.54f))
+                        : (isFoliageSlot ? new Color(0.60f, 0.76f, 0.50f) : (isCliffOrRock ? new Color(0.84f, 0.82f, 0.80f) : new Color(0.76f, 0.72f, 0.68f)));
                     dst.SetColor("_BaseColor", tint);
 
                     if (tex != null) dst.SetTexture("_BaseMap", tex);
@@ -1856,6 +1931,15 @@ namespace Echoverse.EditorTools
             var bc = root.AddComponent<BoxCollider>();
             bc.center = b.center;
             bc.size = b.size;
+
+            // Grounded stone brick Chimney Stack rising flush from roof to ChimneyAnchor so smoke never floats
+            float flueH = Mathf.Max(2.2f, chimneyLocalOffset.y - 2.6f);
+            CreateBoxPart("ChimneyStack", root.transform,
+                new Vector3(chimneyLocalOffset.x, chimneyLocalOffset.y - flueH * 0.5f - 0.1f, chimneyLocalOffset.z),
+                new Vector3(0.78f, flueH, 0.78f), Vector3.zero, bricksMat);
+            CreateBoxPart("ChimneyCollar", root.transform,
+                new Vector3(chimneyLocalOffset.x, chimneyLocalOffset.y - 0.08f, chimneyLocalOffset.z),
+                new Vector3(0.96f, 0.22f, 0.96f), Vector3.zero, bricksMat);
 
             var chimneyAnchor = new GameObject("ChimneyAnchor");
             chimneyAnchor.transform.SetParent(root.transform, false);

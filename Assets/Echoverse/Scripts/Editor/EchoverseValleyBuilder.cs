@@ -54,6 +54,9 @@ namespace Echoverse.EditorTools
             var hub = engineRoot.AddComponent<WorldEngineHub>();
             engineRoot.AddComponent<ExperienceModeManager>();
             engineRoot.AddComponent<ValleyInteractableRegistrar>();
+            engineRoot.AddComponent<GroundPrintTrailSystem>();
+            engineRoot.AddComponent<WaterAndWetnessFXSystem>();
+            engineRoot.AddComponent<WorldMapOverlayController>();
             var qualityMgr = engineRoot.AddComponent<QualityPresetManager>();
             var scenDir = engineRoot.AddComponent<WorldScenarioDirector>();
             var envVisual = engineRoot.AddComponent<ValleyEnvironmentVisualController>();
@@ -69,7 +72,7 @@ namespace Echoverse.EditorTools
             var grassInstancer = engineRoot.AddComponent<ValleyGrassInstancer>();
             grassInstancer.grassClumpMesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Echoverse/Meshes/Valley/InstancedGrassClumpMesh.asset");
             grassInstancer.meadowGrassMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Echoverse/Materials/ThirdPartyFixed/Mat_MeadowGrass3D.mat");
-            grassInstancer.targetGrassClumps = 54000;
+            grassInstancer.targetGrassClumps = 68000;
 
             // Lighting, Reflection Probe, Volume & Lightning Bolt
             BuildLightingAndVolume(envVisual, skyMat);
@@ -265,20 +268,20 @@ namespace Echoverse.EditorTools
             var m = LoadOrCreateMaterial(p, Shader.Find("Echoverse/ValleyTerrainDynamic"));
             m.SetTexture("_GrassTex",  LoadTex($"{acg2k}/Grass007/Grass007_2K-JPG_Color.jpg"));
             m.SetTexture("_GrassNorm", LoadTex($"{acg2k}/Grass007/Grass007_2K-JPG_NormalGL.jpg"));
-            m.SetTexture("_SoilTex",   LoadTex($"{acg2k}/Ground085/Ground085_2K-JPG_Color.jpg"));
-            m.SetTexture("_SoilNorm",  LoadTex($"{acg2k}/Ground085/Ground085_2K-JPG_NormalGL.jpg"));
+            m.SetTexture("_SoilTex",   LoadTex("Assets/ThirdParty/PolyHaven/Textures/forest_leaves_02/forest_leaves_02_diffuse_2k.jpg") ?? LoadTex($"{acg2k}/Ground085/Ground085_2K-JPG_Color.jpg"));
+            m.SetTexture("_SoilNorm",  LoadTex("Assets/ThirdParty/PolyHaven/Textures/forest_leaves_02/forest_leaves_02_nor_gl_2k.jpg") ?? LoadTex($"{acg2k}/Ground085/Ground085_2K-JPG_NormalGL.jpg"));
             m.SetTexture("_RoadTex",   LoadTex("Assets/ThirdParty/AmbientCG/Gravel023/Gravel023_1K-JPG_Color.jpg"));
             m.SetTexture("_RoadNorm",  LoadTex("Assets/ThirdParty/AmbientCG/Gravel023/Gravel023_1K-JPG_NormalGL.jpg"));
             m.SetTexture("_RockTex",   LoadTex($"{acg2k}/Rock063/Rock063_2K-JPG_Color.jpg"));
             m.SetTexture("_RockNorm",  LoadTex($"{acg2k}/Rock063/Rock063_2K-JPG_NormalGL.jpg"));
             m.SetTexture("_MossTex",   LoadTex($"{acg2k}/Moss002/Moss002_2K-JPG_Color.jpg"));
-            m.SetTexture("_MudTex",    LoadTex($"{acg2k}/Ground109/Ground109_2K-JPG_Color.jpg"));
-            m.SetTexture("_MudNorm",   LoadTex($"{acg2k}/Ground109/Ground109_2K-JPG_NormalGL.jpg"));
+            m.SetTexture("_MudTex",    LoadTex("Assets/ThirdParty/PolyHaven/Textures/brown_mud_leaves_01/brown_mud_leaves_01_diffuse_2k.jpg") ?? LoadTex($"{acg2k}/Ground109/Ground109_2K-JPG_Color.jpg"));
+            m.SetTexture("_MudNorm",   LoadTex("Assets/ThirdParty/PolyHaven/Textures/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_2k.jpg") ?? LoadTex($"{acg2k}/Ground109/Ground109_2K-JPG_NormalGL.jpg"));
             m.SetTexture("_SnowTex",   LoadTex($"{acg2k}/Snow014/Snow014_2K-JPG_Color.jpg"));
             m.SetTexture("_SnowNorm",  LoadTex($"{acg2k}/Snow014/Snow014_2K-JPG_NormalGL.jpg"));
             m.SetTexture("_BurnTex",   LoadTex("Assets/ThirdParty/AmbientCG/Asphalt033/Asphalt033_1K-JPG_Color.jpg"));
-            m.SetFloat("_TileScale", 0.11f);
-            m.SetFloat("_BumpStrength", 1.15f);
+            m.SetFloat("_TileScale", 0.12f);
+            m.SetFloat("_BumpStrength", 1.25f);
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -511,8 +514,8 @@ namespace Echoverse.EditorTools
             };
             for (int i = 0; i < cliffPos.Length; i++)
             {
-                string pref = i % 4 == 0 ? "Rocks/Rock_AlpineCliff_A.prefab" : (i % 4 == 1 ? "Rocks/Cliff_MountainSide.prefab" : (i % 4 == 2 ? "Rocks/Cliff_01.prefab" : "Rocks/Cliff_02.prefab"));
-                SpawnGrounded(pref, p, cliffPos[i].x, cliffPos[i].y, i * 47f, 0.92f + (i % 2) * 0.22f, -4.5f);
+                string pref = i % 3 == 0 ? "Rocks/Boulder_NamaquaA.prefab" : (i % 3 == 1 ? "Rocks/Cliff_01.prefab" : "Rocks/Cliff_02.prefab");
+                SpawnGrounded(pref, p, cliffPos[i].x, cliffPos[i].y, i * 47f, 1.35f + (i % 2) * 0.25f, -3.5f);
             }
 
             // Grounded scree boulders along northern foothills (zero floating!)
@@ -541,7 +544,8 @@ namespace Echoverse.EditorTools
             var spMain = phys.rockSplashParticles.main; spMain.startSpeed = 7.5f; spMain.gravityModifier = 1.1f;
 
             var impactAs = p.gameObject.AddComponent<AudioSource>();
-            impactAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_ImpactHeavy.wav");
+            impactAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_ImpactHeavy_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_ImpactHeavy.wav");
             impactAs.spatialBlend = 0.5f; impactAs.playOnAwake = false;
             phys.impactAudioSource = impactAs;
         }
@@ -594,19 +598,24 @@ namespace Echoverse.EditorTools
             var mistV = env.mistParticles.velocityOverLifetime; mistV.enabled = true; mistV.y = 1.6f;
 
             // Crisp airborne plunge spray droplets using wispy mist material (zero square texture borders!)
-            env.waterfallSprayParticles = CreateEmitter("WaterfallSprayPS", p, new Vector3(0f, WorldTopology.PlungePoolBaseSurfaceY + 0.7f, 57f), mistMat, 260, 42f, 1.15f, 0.85f, new Color(0.94f, 0.98f, 1.0f, 0.48f), 4.0f);
-            var spM = env.waterfallSprayParticles.main; spM.startSpeed = 4.2f; spM.gravityModifier = 0.85f;
+            env.waterfallSprayParticles = CreateEmitter("WaterfallSprayPS", p, new Vector3(0f, WorldTopology.PlungePoolBaseSurfaceY + 0.7f, 57f), mistMat, 260, 46f, 1.15f, 0.92f, new Color(0.94f, 0.98f, 1.0f, 0.50f), 4.2f);
+            var spM = env.waterfallSprayParticles.main; spM.startSpeed = 4.6f; spM.gravityModifier = 0.85f;
 
-            // Stepped granite amphitheater ledges & single grounded boulders (zero multi-rock floaters!)
-            Vector2[] gorgeCliffs = { new Vector2(-13.5f, 75), new Vector2(13.5f, 75), new Vector2(-14f, 62), new Vector2(14f, 62) };
+            // Towering solid 3D rocky gorge cliffs framing both flanks of the cascade (zero one-sided planar cuts!)
+            Vector2[] gorgeWalls = { new Vector2(-16.0f, 80f), new Vector2(16.0f, 80f), new Vector2(-15.0f, 66f), new Vector2(15.0f, 66f) };
+            for (int i = 0; i < gorgeWalls.Length; i++)
+                SpawnGrounded(i % 2 == 0 ? "Rocks/Boulder_NamaquaA.prefab" : "Rocks/Boulder_NamaquaB.prefab", p, gorgeWalls[i].x, gorgeWalls[i].y, (i % 2 == 0 ? 15f : -15f) + i * 25f, 1.65f + (i % 2) * 0.2f, -2.4f);
+
+            // Stepped granite amphitheater ledges & grounded boulders framing cascade & plunge rim
+            Vector2[] gorgeCliffs = { new Vector2(-12.5f, 75f), new Vector2(12.5f, 75f), new Vector2(-13.5f, 61f), new Vector2(13.5f, 61f) };
             for (int i = 0; i < gorgeCliffs.Length; i++)
-                SpawnGrounded(i % 2 == 0 ? "Rocks/Boulder_NamaquaA.prefab" : "Rocks/Boulder_NamaquaB.prefab", p, gorgeCliffs[i].x, gorgeCliffs[i].y, i * 65f, 1.45f, -1.55f);
+                SpawnGrounded(i % 2 == 0 ? "Rocks/Boulder_NamaquaA.prefab" : "Rocks/Boulder_NamaquaB.prefab", p, gorgeCliffs[i].x, gorgeCliffs[i].y, i * 65f, 1.45f, -1.65f);
 
             // Wet boulders deeply embedded around flat plunge pool floor rim
             Vector2[] gorgeRocks = { new Vector2(-13f, 55f), new Vector2(13f, 55f), new Vector2(-14f, 49f), new Vector2(14f, 49f), new Vector2(-10f, 58f), new Vector2(10f, 58f) };
             for (int i = 0; i < gorgeRocks.Length; i++)
             {
-                SpawnGrounded(i % 2 == 0 ? "Rocks/Boulder_NamaquaB.prefab" : "Rocks/Boulder_01.prefab", p, gorgeRocks[i].x, gorgeRocks[i].y, i * 52f, 1.15f, -1.25f);
+                SpawnGrounded(i % 2 == 0 ? "Rocks/Rock_Moss.prefab" : "Rocks/Boulder_01.prefab", p, gorgeRocks[i].x, gorgeRocks[i].y, i * 52f, 1.25f, -1.35f);
                 SpawnGrounded("Nature/Fern.prefab", p, gorgeRocks[i].x + (i % 2 == 0 ? -1.4f : 1.4f), gorgeRocks[i].y - 1.2f, i * 35f, 1.35f, -0.1f);
             }
         }
@@ -615,7 +624,7 @@ namespace Echoverse.EditorTools
         {
             var p = new GameObject("RegionD_Forest").transform;
             var rand = new System.Random(2026);
-            // 100% REAL ARTIST-MODELED CC0 POLY HAVEN 3D LOD TREES (NO PROCEDURAL CYLINDER TREES!)
+            // 100% REAL ARTIST-MODELED CC0 POLY HAVEN 3D LOD TREES (DENSE GREEN MATURE CONIFERS & BROADLEAFS)
             string[] treeVars =
             {
                 "Nature/Tree_ConiferTall_A.prefab",
@@ -623,10 +632,10 @@ namespace Echoverse.EditorTools
                 "Nature/Tree_ConiferTall_C.prefab",
                 "Nature/Tree_FirMid_A.prefab",
                 "Nature/Tree_FirMid_B.prefab",
-                "Nature/Tree_PineYoung_A.prefab",
-                "Nature/Tree_PineYoung_B.prefab",
+                "Nature/Tree_ConiferTall_B.prefab",
                 "Nature/Tree_Broadleaf_A.prefab",
-                "Nature/Tree_Broadleaf_B.prefab"
+                "Nature/Tree_Broadleaf_B.prefab",
+                "Nature/Tree_MatureFir_C.prefab"
             };
             string[] understory =
             {
@@ -634,34 +643,40 @@ namespace Echoverse.EditorTools
                 "Nature/Shrub_Valley_B.prefab",
                 "Nature/Fern.prefab",
                 "Nature/Shrub_Searsia.prefab",
-                "Nature/Flower_Celandine.prefab",
+                "Nature/Shrub.prefab",
                 "Nature/MossPatch.prefab"
             };
 
             int placed = 0;
-            for (int i = 0; i < 1600 && placed < 460; i++)
+            for (int i = 0; i < 2400 && placed < 720; i++)
             {
-                float x = Mathf.Lerp(-365f, 365f, (float)rand.NextDouble());
-                float z = Mathf.Lerp(-340f, 235f, (float)rand.NextDouble());
+                // Concentrate lush core forest groves around Western Woodlands & Campsite while still framing outer valley
+                bool denseCore = (i % 3 != 0);
+                float x = denseCore
+                    ? Mathf.Lerp(-235f, 225f, (float)rand.NextDouble())
+                    : Mathf.Lerp(-365f, 365f, (float)rand.NextDouble());
+                float z = denseCore
+                    ? Mathf.Lerp(-215f, 165f, (float)rand.NextDouble())
+                    : Mathf.Lerp(-340f, 235f, (float)rand.NextDouble());
 
                 // Keep Settlement plateau, central Meadow, Docks, River, and Celebration Plaza clear
                 if (x > -24f && x < 145f && z < 112f && z > -134f) continue;
-                if (WorldTopology.GetRoadDistance(x, z) < 7.5f) continue;
+                if (WorldTopology.GetRoadDistance(x, z) < 7.2f) continue;
                 if (WorldTopology.IsInRiverOrLakeWater(x, z, out _)) continue;
                 if (Vector2.Distance(new Vector2(x, z), WorldTopology.WindmillHillCenter) < 28f) continue;
-                if (Vector2.Distance(new Vector2(x, z), WorldTopology.CampsiteCenter) < 16f) continue;
+                if (Vector2.Distance(new Vector2(x, z), WorldTopology.CampsiteCenter) < 17f) continue;
                 if (Vector2.Distance(new Vector2(x, z), WorldTopology.HighlandLakeTrailheadXZ) < 12f) continue;
 
                 // Ecological treeline & slope check
                 float y = WorldTopology.SampleHeight(x, z);
-                if (y > 46f) continue;
+                if (y > 48f) continue;
                 float ny = SampleSlopeY(x, z);
-                if (ny < 0.875f) continue;
+                if (ny < 0.86f) continue;
 
                 int speciesIdx = i % treeVars.Length;
-                bool isDecid = speciesIdx >= 7; // Tree_Broadleaf_A & B
-                float scale = 0.88f + (float)rand.NextDouble() * 0.38f;
-                var go = SpawnGrounded(treeVars[speciesIdx], p, x, z, (float)rand.NextDouble() * 360f, scale, -0.14f);
+                bool isDecid = speciesIdx == 6 || speciesIdx == 7;
+                float scale = (speciesIdx == 8 ? 0.92f : 1.24f) + (float)rand.NextDouble() * 0.42f;
+                var go = SpawnGrounded(treeVars[speciesIdx], p, x, z, (float)rand.NextDouble() * 360f, scale, -0.22f);
 
                 veg.trees.Add(new ManagedTreeEntry
                 {
@@ -679,15 +694,36 @@ namespace Echoverse.EditorTools
                     float ux = x + (float)(rand.NextDouble() * 6.5 - 3.25);
                     float uz = z + (float)(rand.NextDouble() * 6.5 - 3.25);
                     if (WorldTopology.GetRoadDistance(ux, uz) > 6.5f && !WorldTopology.IsInRiverOrLakeWater(ux, uz, out _))
-                        SpawnGrounded(understory[(placed + u) % understory.Length], p, ux, uz, (placed + u) * 41f, 1.15f + (float)rand.NextDouble() * 0.4f, -0.08f);
+                        SpawnGrounded(understory[(placed + u) % understory.Length], p, ux, uz, (placed + u) * 41f, 1.15f + (float)rand.NextDouble() * 0.4f, -0.10f);
                 }
-                if (placed % 8 == 0)
-                    SpawnGrounded("Nature/TreeStump_B.prefab", p, x - 2.4f, z + 1.9f, placed * 29f, 1.1f, -0.12f);
-                if (placed % 12 == 0)
-                    SpawnGrounded("Nature/DeadTrunk_A.prefab", p, x + 3.0f, z - 2.4f, placed * 53f, 0.95f, -0.22f);
+                if (placed % 7 == 0)
+                    SpawnGrounded("Nature/TreeStump_B.prefab", p, x - 2.4f, z + 1.9f, placed * 29f, 1.1f, -0.14f);
                 if (placed % 10 == 0)
-                    SpawnGrounded("Rocks/Rock_MossB.prefab", p, x - 2.8f, z - 2.0f, placed * 37f, 1.1f, -0.35f);
+                    SpawnGrounded("Nature/DeadTrunk_A.prefab", p, x + 3.0f, z - 2.4f, placed * 53f, 0.95f, -0.24f);
+                if (placed % 9 == 0)
+                    SpawnGrounded("Rocks/Rock_MossB.prefab", p, x - 2.8f, z - 2.0f, placed * 37f, 1.15f, -0.45f);
                 placed++;
+            }
+
+            // Woodland clearing ring around Campsite (-75, 35) so tents & campfire sit inside real pines & ferns
+            for (int cIdx = 0; cIdx < 16; cIdx++)
+            {
+                float ang = cIdx * Mathf.PI * 2f / 16f;
+                float rad = 20f + (cIdx % 3) * 5.5f;
+                float tx = WorldTopology.CampsiteCenter.x + Mathf.Cos(ang) * rad;
+                float tz = WorldTopology.CampsiteCenter.y + Mathf.Sin(ang) * rad;
+                if (WorldTopology.GetRoadDistance(tx, tz) < 5.8f || WorldTopology.IsInRiverOrLakeWater(tx, tz, out _)) continue;
+                var cg = SpawnGrounded(cIdx % 2 == 0 ? "Nature/Tree_MatureFir_C.prefab" : "Nature/Tree_MatureFir_B.prefab", p, tx, tz, cIdx * 47f, 1.0f + (cIdx % 3) * 0.14f, -0.18f);
+                veg.trees.Add(new ManagedTreeEntry
+                {
+                    TreeId = $"camp_ring_tree_{cIdx:D2}",
+                    Root = cg.transform,
+                    IsDeciduous = false,
+                    StandardVisual = cg,
+                    FoliageRenderers = cg.GetComponentsInChildren<Renderer>(true),
+                    WindPhase = cIdx * 0.8f
+                });
+                SpawnGrounded("Nature/Fern.prefab", p, tx + 1.5f, tz - 1.3f, cIdx * 31f, 1.25f, -0.10f);
             }
 
             // 3 Designated Fallable Trees (one overlooking drainage channel / low road!)
@@ -731,7 +767,8 @@ namespace Echoverse.EditorTools
 
             veg.fallingLeavesParticles = CreateEmitter("AutumnFallingLeavesPS", p, new Vector3(-85f, 24f, 10f), leafMat, 450, 0f, 0.72f, 1.5f, new Color(0.88f, 0.48f, 0.14f, 0.92f), 45f);
             var impactAs = p.gameObject.AddComponent<AudioSource>();
-            impactAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_ImpactHeavy.wav");
+            impactAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_ImpactHeavy_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_ImpactHeavy.wav");
             impactAs.spatialBlend = 0.55f; impactAs.playOnAwake = false;
             veg.treeImpactAudioSource = impactAs;
         }
@@ -768,26 +805,30 @@ namespace Echoverse.EditorTools
         {
             var p = new GameObject("RegionF_RiverBasin").transform;
 
-            // Natural riverbank mossy boulders, tall reeds & shore shrubs
+            // Natural riverbank mossy boulders, tall reeds & shore shrubs (keep bridges, river dock, and channel clear!)
             for (int ri = 0; ri < 24; ri++)
             {
                 float rz = 46f - ri * 12f;
+                if (Mathf.Abs(rz - WorldTopology.RiverDockEntryXZ.y) < 16f ||
+                    Mathf.Abs(rz - 22f) < 9f ||
+                    Mathf.Abs(rz + 72f) < 9f ||
+                    Mathf.Abs(rz + 122f) < 9f) continue;
                 float side = (ri % 2 == 0) ? -1f : 1f;
                 if (Mathf.Abs(rz - (-18f)) < 7.0f && side > 0f) continue;
-                float rx = WorldTopology.GetRiverCenterX(rz) + side * (WorldTopology.GetRiverHalfWidth(rz) + 1.2f);
-                SpawnGrounded(ri % 3 == 0 ? "Rocks/Rock_MossB.prefab" : "Rocks/Rock_Moss.prefab", p, rx, rz, ri * 47f, 1.15f, -0.55f);
+                float rx = WorldTopology.GetRiverCenterX(rz) + side * (WorldTopology.GetRiverHalfWidth(rz) + 3.2f);
+                SpawnGrounded(ri % 3 == 0 ? "Rocks/Rock_MossB.prefab" : "Rocks/Rock_Moss.prefab", p, rx, rz, ri * 47f, 0.72f, -0.95f);
                 if (ri % 2 == 0)
                     SpawnGrounded("Nature/Grass_Tall.prefab", p, rx + side * 0.9f, rz - 1.0f, ri * 31f, 1.25f, -0.08f);
             }
 
-            // Playable River Dock Pier & Rowboat anchored cleanly at RiverDockEntryXZ (21, -38)
+            // Playable River Dock Pier & Rowboat anchored cleanly at East waterline RiverDockEntryXZ (3.5, -38)
             float dockZ = WorldTopology.RiverDockEntryXZ.y;
             float dockY = WorldTopology.GetRiverBaseSurfaceY(dockZ);
             var riverDockExit = new GameObject("RiverDockExitAnchor");
             riverDockExit.transform.SetParent(p, false);
             riverDockExit.transform.position = new Vector3(WorldTopology.RiverDockEntryXZ.x, WorldTopology.SampleHeight(WorldTopology.RiverDockEntryXZ.x, dockZ) + 0.15f, dockZ);
 
-            SpawnPrefab("Structures/Dock_Small.prefab", p, new Vector3(17.5f, dockY + 0.28f, dockZ), Quaternion.identity, 1.0f);
+            SpawnPrefab("Structures/Dock_Small.prefab", p, new Vector3(0.0f, dockY + 0.25f, dockZ), Quaternion.identity, 1.0f);
             var rowboat = SpawnPrefab("Props/Boat_PlayableRiver.prefab", p, new Vector3(WorldTopology.RiverBoatSpawnXZ.x, dockY - 0.08f, WorldTopology.RiverBoatSpawnXZ.y), Quaternion.Euler(0f, 18f, 0f), 1.0f);
             TagInteractable(rowboat, "river_rowboat", "Lower River Playable Rowboat", WorldObjectCategory.WatercraftOrProp, WorldRegionId.F_RiverBasin, "Controllable wooden river rowboat moored at the East River Pier.");
             var rBoatCtrl = rowboat.GetComponent<BoatController>();
@@ -862,7 +903,8 @@ namespace Echoverse.EditorTools
             TagInteractable(wm, "windmill_main", "Highland Windmill", WorldObjectCategory.Mechanical, WorldRegionId.H_WindmillHill, "Wind-driven timber mill; rotor speed couples directly to valley wind speed and gusts.");
 
             var creakAs = wm.AddComponent<AudioSource>();
-            creakAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_WoodCreak.wav");
+            creakAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_WoodCreak_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_WoodCreak.wav");
             creakAs.loop = true; creakAs.spatialBlend = 0.65f; creakAs.playOnAwake = false;
             mech.millCreakAudioSource = creakAs;
 
@@ -1231,13 +1273,15 @@ namespace Echoverse.EditorTools
             env.rainAudioSource = rainAs;
 
             var windAs = p.gameObject.AddComponent<AudioSource>();
-            windAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/CC0Audio/SFX_Wind.wav");
+            windAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Wind_Forest_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/CC0Audio/SFX_Wind.wav");
             windAs.loop = true; windAs.volume = 0f; windAs.playOnAwake = false;
             env.windAudioSource = windAs;
 
             var birdsAs = p.gameObject.AddComponent<AudioSource>();
-            birdsAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_Birds.wav");
-            birdsAs.loop = true; birdsAs.volume = 0.22f; birdsAs.playOnAwake = false;
+            birdsAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Birds_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Audio/Procedural/SFX_Birds.wav");
+            birdsAs.loop = true; birdsAs.volume = 0.24f; birdsAs.playOnAwake = false;
             env.birdsAudioSource = birdsAs;
 
             var thunderAs = p.gameObject.AddComponent<AudioSource>();
@@ -1247,11 +1291,27 @@ namespace Echoverse.EditorTools
 
             var waterGo = new GameObject("WaterAmbienceAudio");
             waterGo.transform.SetParent(p, false);
-            waterGo.transform.position = new Vector3(0f, 16f, 48f);
+            waterGo.transform.position = new Vector3(0f, 16f, 54f);
             var waterAs = waterGo.AddComponent<AudioSource>();
-            waterAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/CC0Audio/SFX_Water.wav");
-            waterAs.loop = true; waterAs.volume = 0.22f; waterAs.spatialBlend = 0.45f; waterAs.playOnAwake = false;
+            waterAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Waterfall_Real.wav")
+                ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/CC0Audio/SFX_Water.wav");
+            waterAs.loop = true; waterAs.volume = 0.26f; waterAs.spatialBlend = 0.55f; waterAs.maxDistance = 120f; waterAs.playOnAwake = false;
             env.waterAudioSource = waterAs;
+
+            // Spatial Lower River flowing stream soundscape + Meadow spatial crickets loop
+            var riverSfxGo = new GameObject("LowerRiverAmbienceAudio");
+            riverSfxGo.transform.SetParent(p, false);
+            riverSfxGo.transform.position = new Vector3(WorldTopology.GetRiverCenterX(-35f), 11f, -35f);
+            var riverAs = riverSfxGo.AddComponent<AudioSource>();
+            riverAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_River_Real.wav");
+            riverAs.loop = true; riverAs.volume = 0.20f; riverAs.spatialBlend = 0.72f; riverAs.maxDistance = 85f; riverAs.playOnAwake = true;
+
+            var cricketsGo = new GameObject("MeadowCricketsAudio");
+            cricketsGo.transform.SetParent(p, false);
+            cricketsGo.transform.position = new Vector3(110f, 16f, 20f);
+            var cricketsAs = cricketsGo.AddComponent<AudioSource>();
+            cricketsAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Crickets_Night_Real.wav");
+            cricketsAs.loop = true; cricketsAs.volume = 0.14f; cricketsAs.spatialBlend = 0.65f; cricketsAs.maxDistance = 95f; cricketsAs.playOnAwake = true;
         }
 
         private static void ConfigureMusicTracksAndAudio(MusicReactiveController musicCtrl)
@@ -1377,8 +1437,17 @@ namespace Echoverse.EditorTools
 
         private static GameObject SpawnGrounded(string prefabRel, Transform parent, float x, float z, float yaw, float scale, float sinkY = 0f)
         {
-            float y = WorldTopology.SampleHeight(x, z) + sinkY;
-            return SpawnPrefab(prefabRel, parent, new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f), scale);
+            float y = WorldTopology.SampleHeight(x, z);
+            var hits = Physics.RaycastAll(new Vector3(x, 280f, z), Vector3.down, 360f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].collider != null && hits[i].collider.gameObject.name == "ValleyTerrain")
+                {
+                    y = hits[i].point.y;
+                    break;
+                }
+            }
+            return SpawnPrefab(prefabRel, parent, new Vector3(x, y + sinkY, z), Quaternion.Euler(0f, yaw, 0f), scale);
         }
 
         private static GameObject SpawnPrefab(string prefabRel, Transform parent, Vector3 pos, Quaternion rot, float scale)

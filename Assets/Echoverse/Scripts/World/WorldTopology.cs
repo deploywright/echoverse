@@ -40,8 +40,8 @@ namespace Echoverse.World
         public static readonly Vector2 HighlandLakeDockEntryXZ = new Vector2(38f, 122f);
         public static readonly Vector2 HighlandLakeBoatSpawnXZ = new Vector2(29f, 121.5f);
         public static readonly Vector2 WaterGateOverlookXZ = new Vector2(14f, 94f);
-        public static readonly Vector2 RiverDockEntryXZ = new Vector2(21f, -38f);
-        public static readonly Vector2 RiverBoatSpawnXZ = new Vector2(12f, -39f);
+        public static readonly Vector2 RiverDockEntryXZ = new Vector2(3.5f, -38f);
+        public static readonly Vector2 RiverBoatSpawnXZ = new Vector2(-6.5f, -39f);
         public static readonly Vector2 PlayerStartXZ = new Vector2(90f, -62f);
         public static readonly Vector2 HorseStartXZ = new Vector2(83f, -64f);
         public static readonly Vector2 SouthBypassBridgeCenterXZ = new Vector2(GetRiverCenterX(-122f), -122f);
@@ -58,15 +58,18 @@ namespace Echoverse.World
         private static readonly Vector3[] RiverDockSpurWaypoints =
         {
             new Vector3(72f, 13.0f, -64f),
-            new Vector3(45f, 12.2f, -52f),
-            new Vector3(21f, 11.4f, -38f)
+            new Vector3(45f, 12.1f, -52f),
+            new Vector3(22f, 11.4f, -43f),
+            new Vector3(3.5f, 10.75f, -38f)
         };
 
         private static readonly Vector3[] WindmillAndBypassWestWaypoints =
         {
             new Vector3(-78f,  10.8f,  -58f),
-            new Vector3(-106f, 17.5f, -102f),
-            new Vector3(-117f, 24.8f, -127f)
+            new Vector3(-95f,  13.8f,  -79f),
+            new Vector3(-111f, 17.6f, -101f),
+            new Vector3(-121f, 21.8f, -116f),
+            new Vector3(-117f, 25.0f, -129f)
         };
 
         private static readonly Vector3[] SouthBypassEastWaypoints =
@@ -201,9 +204,11 @@ namespace Echoverse.World
             float ridgeErode = 1f - Mathf.Abs(nMid * 2f - 1f);
             h += (nLow - 0.45f) * 9.5f + ridgeErode * 2.8f + (nFine - 0.5f) * 1.05f;
 
-            // 2. Northern Alpine Mountain Range & Highland Bench (Z > +84)
-            float mountainRamp = SmoothStep(86f, 225f, z);
-            float benchShelf = SmoothStep(84f, 108f, z) * 22.0f;
+            // 2. Northern Alpine Mountain Range & Highland Bench (Z > +84, naturally noise-warped outside lake spillway dam)
+            float outsideLakeWeight = SmoothStep(24f, 48f, Mathf.Abs(x + 6f));
+            float shelfWarp = ((nLow - 0.5f) * 38.0f + (nMid - 0.5f) * 16.0f) * outsideLakeWeight;
+            float mountainRamp = SmoothStep(86f, 225f, z + shelfWarp * 0.55f);
+            float benchShelf = SmoothStep(84f, 112f, z + shelfWarp) * 22.0f;
             h += benchShelf;
 
             if (mountainRamp > 0.001f)
@@ -338,8 +343,8 @@ namespace Echoverse.World
             }
             h = CarvePolylineCorridor(h, x, z, WaterGateSpurWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
             h = CarvePolylineCorridor(h, x, z, EastValleyTrailWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
-            h = CarvePolylineCorridor(h, x, z, RiverDockSpurWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
-            h = CarvePolylineCorridor(h, x, z, WindmillAndBypassWestWaypoints, innerWidth: 3.0f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, RiverDockSpurWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
+            h = CarvePolylineCorridor(h, x, z, WindmillAndBypassWestWaypoints, innerWidth: 4.0f, outerWidth: 10.5f);
             h = CarvePolylineCorridor(h, x, z, SouthBypassEastWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
             h = CarvePolylineCorridor(h, x, z, SouthBypassWestWaypoints, innerWidth: 3.2f, outerWidth: 8.5f);
             h = CarvePolylineCorridor(h, x, z, UpperCrossEastWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
@@ -347,12 +352,13 @@ namespace Echoverse.World
             h = CarvePolylineCorridor(h, x, z, LowRoadEastBridgeWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
             h = CarvePolylineCorridor(h, x, z, LowRoadWestBridgeWaypoints, innerWidth: 3.0f, outerWidth: 8.0f);
 
-            // Smooth Lower River Dock approach on East bank around RiverDockEntryXZ
+            // Smooth Lower River Dock approach on East bank around RiverDockEntryXZ (3.5, -38) without digging a bluff crater
             float dDock = Vector2.Distance(new Vector2(x, z), RiverDockEntryXZ);
-            if (dDock < 9f)
+            if (dDock < 7.5f && x >= -1.0f)
             {
-                float dockTargetY = GetRiverBaseSurfaceY(RiverDockEntryXZ.y) + 0.35f;
-                h = Mathf.Lerp(h, dockTargetY, (1f - SmoothStep(3.0f, 9f, dDock)) * 0.85f);
+                float dockTargetY = GetRiverBaseSurfaceY(RiverDockEntryXZ.y) + 0.48f;
+                float dockBlend = (1f - SmoothStep(2.2f, 7.5f, dDock)) * 0.72f;
+                h = Mathf.Lerp(h, Mathf.Max(h - 0.8f, dockTargetY), dockBlend);
             }
 
             // 9. Standard valley road smoothing outside riverbeds
@@ -402,7 +408,11 @@ namespace Echoverse.World
         private static float SampleRawRoadNeighbor(float x, float z, float centerH)
         {
             float dLow = Vector2.Distance(new Vector2(x, z), LowRoadFloodCenter);
-            if (dLow < 10.5f) return Mathf.Min(centerH, LowRoadFloodBedY + 0.15f);
+            if (dLow < 17.5f)
+            {
+                float smoothMask = 1f - SmoothStep(7.5f, 17.5f, dLow);
+                return Mathf.Lerp(centerH, Mathf.Min(centerH, LowRoadFloodBedY + 0.15f), smoothMask);
+            }
             return centerH;
         }
 

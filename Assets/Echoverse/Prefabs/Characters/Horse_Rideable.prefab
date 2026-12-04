@@ -215,10 +215,10 @@ MonoBehaviour:
   riderSeatAnchor: {fileID: 2011811162305157253}
   horseAnimator: {fileID: 2368907746287833541}
   horseAudioSource: {fileID: 3971630587565423459}
-  clipHoofWalk: {fileID: 8300000, guid: 508899056df422f4791371d884ec8400, type: 3}
-  clipHoofTrot: {fileID: 8300000, guid: 579cf04bbfb9cca43bf37c79d11125b4, type: 3}
-  clipHoofGallop: {fileID: 8300000, guid: e5d16f17cd081e745b92dadc2409cdb7, type: 3}
-  clipSnort: {fileID: 8300000, guid: 981da2271b3cb6f478806d6b4ef3614b, type: 3}
+  clipHoofWalk: {fileID: 8300000, guid: 3dc300a257c62e64fab3fce59db42bb0, type: 3}
+  clipHoofTrot: {fileID: 8300000, guid: 3dc300a257c62e64fab3fce59db42bb0, type: 3}
+  clipHoofGallop: {fileID: 8300000, guid: 3dc300a257c62e64fab3fce59db42bb0, type: 3}
+  clipSnort: {fileID: 8300000, guid: d08e2e83f4a442c43a4af4f1b60a042f, type: 3}
 --- !u!114 &8859385216024921460
 MonoBehaviour:
   m_ObjectHideFlags: 0

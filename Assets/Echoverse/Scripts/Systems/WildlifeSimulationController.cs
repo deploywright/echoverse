@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Echoverse.Exploration;
 using Echoverse.World;
 using UnityEngine;
 
@@ -49,6 +50,8 @@ namespace Echoverse.Systems
         private Vector3 _dangerOrigin;
         private WildlifeBehaviorState _manualDirective = WildlifeBehaviorState.Roam;
         private float _directiveTimer;
+        private PlayerCharacterController _cachedPlayer;
+        private HorseController _cachedHorse;
 
         private static readonly int AnimStateHash = Animator.StringToHash("State");
 
@@ -93,6 +96,13 @@ namespace Echoverse.Systems
             bool stormShelter = core.RainIntensity > 0.45f || core.HailIntensity > 0.25f || core.LightningFlash > 0.2f;
             bool isNight = core.TimeOfDayHours >= 20f || core.TimeOfDayHours <= 5.5f;
 
+            if (_cachedPlayer == null) _cachedPlayer = FindFirstObjectByType<PlayerCharacterController>();
+            if (_cachedHorse == null) _cachedHorse = FindFirstObjectByType<HorseController>();
+            Vector3 playerPos = _cachedPlayer != null ? _cachedPlayer.transform.position : new Vector3(9999f, 0f, 9999f);
+            bool playerCrouching = _cachedPlayer != null && _cachedPlayer.IsCrouching && !_cachedPlayer.IsMounted;
+            float horseSpeed = _cachedHorse != null ? Mathf.Abs(_cachedHorse.CurrentSpeedMetersPerSec) : 0f;
+            Vector3 horsePos = _cachedHorse != null ? _cachedHorse.transform.position : new Vector3(9999f, 0f, 9999f);
+
             int fleeing = 0;
             int sheltered = 0;
 
@@ -101,12 +111,30 @@ namespace Echoverse.Systems
                 var a = agents[i];
                 if (a.Transform == null) continue;
 
+                // Evaluate player/horse proximity startle radius for wild quadrupeds
+                bool proximitySpooked = false;
+                if (a.Kind == WildlifeKind.Deer || a.Kind == WildlifeKind.Stag || a.Kind == WildlifeKind.Fox || a.Kind == WildlifeKind.Wolf)
+                {
+                    float alertRadius = playerCrouching ? 7.5f : (horseSpeed > 5.0f ? 22f : 14f);
+                    float dPlayer = Vector3.Distance(a.Transform.position, playerPos);
+                    float dHorse = Vector3.Distance(a.Transform.position, horsePos);
+                    if (dPlayer < alertRadius || (horseSpeed > 2.0f && dHorse < alertRadius))
+                    {
+                        proximitySpooked = true;
+                        _dangerOrigin = dHorse < dPlayer ? horsePos : playerPos;
+                    }
+                    else if (a.State == WildlifeBehaviorState.Flee && Mathf.Min(dPlayer, dHorse) < 30f && _alertDangerTimer <= 0f)
+                    {
+                        proximitySpooked = true; // Keep fleeing until safe distance reached
+                    }
+                }
+
                 // Evaluate state transitions
                 if (_directiveTimer > 0f && (_manualDirective == WildlifeBehaviorState.Flee || _manualDirective == WildlifeBehaviorState.SeekShelter))
                 {
                     a.State = _manualDirective;
                 }
-                else if (_alertDangerTimer > 0f)
+                else if (_alertDangerTimer > 0f || proximitySpooked)
                 {
                     a.State = a.Kind == WildlifeKind.Fish ? WildlifeBehaviorState.Swim : WildlifeBehaviorState.Flee;
                 }

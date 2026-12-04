@@ -838,6 +838,7 @@ namespace Echoverse.World
             if (k.Contains("campsite")) { xz = WorldTopology.CampsiteCenter; return true; }
             if (k.Contains("windmill")) { xz = WorldTopology.WindmillHillCenter; return true; }
             if (k.Contains("river")) { xz = WorldTopology.RiverDockEntryXZ; return true; }
+            if (k.Contains("meadow")) { xz = new Vector2(114f, 22f); return true; }
             xz = Vector2.zero;
             return false;
         }
