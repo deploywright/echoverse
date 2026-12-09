@@ -325,7 +325,12 @@ namespace Echoverse.Systems
 
         private static Vector3 ClampAboveTerrain(Vector3 pos, float clearance)
         {
-            float floor = WorldTopology.SampleHeight(pos.x, pos.z) + clearance;
+            float floor = WorldTopology.SampleHeight(pos.x, pos.z);
+            if (Physics.Raycast(new Vector3(pos.x, pos.y + 80f, pos.z), Vector3.down, out RaycastHit hit, 180f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.point.y > floor) floor = hit.point.y;
+            }
+            floor += clearance;
             if (pos.y < floor) pos.y = floor;
             return pos;
         }

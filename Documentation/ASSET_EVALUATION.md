@@ -32,3 +32,33 @@ As required for complete engineering transparency:
 - **Large Wild Ungulates / Predators (Deer/Stag, Wolf):** No free CC0 skeletally animated `GLB/FBX` Deer/Stag or Wolf rig of realistic fur fidelity matched our strict runtime verification check without manual external download gates. Existing valley deer/stag/wolf prefabs stay honest and clearly documented; optional commercial upgrade: **Malbers Animal Controller / Polyperfect Realistic Wildlife** on Unity Asset Store.
 - **Photorealistic Equine Hair/Mane Grooming:** Mesh2Motion CC0 `EchoverseHorse.glb` provides clean anatomy, 56-bone skeleton, and 14 real skeletal animations; if future production requires card-based hair simulation or high-frequency sweat maps, **Horse Animset Pro (HAP) by Malbers Animations** (~$65 Unity Asset Store) drops cleanly onto Unity Animator workflows.
 - **High-Detail Modular Architectural Interiors:** Existing Poly Haven / Quaternius village cottages & mills support exterior framing and hinged doors/shutters; dense enterable tavern interiors would benefit from a dedicated Medieval Village modular interior pack.
+
+## Professional World environment shortlist — 2026-12-05
+
+| Candidate | Publisher evidence and disposition |
+|---|---|
+| [Mountain Environment – Dynamic Nature](https://assetstore.unity.com/packages/3d/vegetation/mountain-environment-dynamic-nature-191851) | Paid complete environment candidate with URP demo scenes, trees, understory, terrain materials and sample waterways. First paid environment candidate on the current editor family. The listing showed EUR 34.50 from EUR 69, URP compatibility on 6000.3.9f1 and the Standard Unity Asset Store EULA. |
+| [Forest 2 Environment – Dynamic Nature](https://assetstore.unity.com/packages/3d/vegetation/forest-2-environment-dynamic-nature-432946) | Publisher listing showed USD 40 from USD 80 and lists Unity 6000.5.10f1 for compatibility. The project uses 6000.3.29f1, so current-editor support is unverified. |
+| [3D Realistic Terrain Free](https://assetstore.unity.com/packages/3d/environments/landscapes/3d-realistic-terrain-free-182593) | Free URP terrain sample listing Unity 6.3.11f1 or newer. Candidate for a separate mountain study. Its terrain and maps alone do not supply a multilayer forest. |
+| [Fantasy Worlds Forest Free](https://assetstore.unity.com/packages/3d/environments/fantasy/fantasy-worlds-forest-free-stylized-forest-environment-open-worl-282610) | Set aside based on the publisher's intentionally stylized assets. |
+| [Poly Haven Pine Forest](https://polyhaven.com/collections/pine_forest) | Selected as a coherent CC0 model collection for a first Unity art benchmark. The complete source pine and fir glTFs downloaded to staging at roughly 958 MB and 487 MB respectively. They are excluded from direct scene use at that size. Retained existing reduced canopy prefabs for this pass, with newly acquired fern and moss-rock variants. |
+
+Store compatibility is based on publisher listings. The listed store packages have not been locally rendered in this project.
+
+
+### Additional candidates for riding and water
+
+- Horse Animset Pro by MalberS Animations. The Unity listing showed USD 37.49 from USD 74.99, URP compatibility on 6000.0.79f1, a realistic horse variant, saddle and reins, distinct gaits and rider clips. The package is a candidate for rig and animation evaluation with Echoverse ownership of gameplay state. [Publisher listing](https://assetstore.unity.com/packages/3d/characters/animals/horse-animset-pro-riding-system-79902)
+- R.A.M 3 by NatureManufacture. The Unity listing showed USD 30 from USD 60 and lists a Unity 6.3 URP support package. Spline geometry, flow maps and terrain carving are relevant to matching the visual shoreline with simulated water bodies. [Publisher listing](https://assetstore.unity.com/packages/tools/terrain/r-a-m-3-river-auto-material-3-287456)
+
+Both listings specify the Standard Unity Asset Store EULA. Neither package was acquired or exercised in Unity.
+
+For a separate mountain study, a public-domain USGS 3DEP GeoTIFF of the Teton foothills was staged outside the project. The projected 513 × 513 elevation samples are spaced approximately 4.87 m apart and range from 2,115.2 m to 2,984.6 m. The raster is a candidate source for ridge and drainage forms. It has yet to be integrated into a Unity scene. [USGS 3DEP products and services](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services)
+
+### Outdoor character candidates & Professional World Final Adoptions (Updated 2026-12-09)
+
+- **Grab3D Rigged Hiker (`EchoverseHiker.glb`) — ADOPTED:** Decimated from `410k` to `~28k` tris in Blender 4.4 (`Scripts/build_professional_assets.py`) preserving skinning and 2K PBR maps (`T_Hiker_*.png`), authored with 10 NLA clips (`Idle`, `Walk`, `Run`, `Crouch_Idle`, `Crouch_Walk`, `Jump`, `Mount_Idle`, `Mount_Ride`, `Boat_Sit_Idle`, `Boat_Row`), and integrated into `Player_Explorer.prefab` (`RangerLocomotion.controller`, `Mat_Hiker_Outfit.mat`). Replaces legacy `Male_Ranger` across all PlayMode tests and standalone builds.
+- **Smoothed Bay Horse, Contoured Saddle & Bridle (`EchoverseHorse_Pro.glb`, `EchoverseSaddle_Pro.glb`, `EchoverseBridle_Pro.glb`) — ADOPTED:** Upgraded Mesh2Motion horse with Catmull-Clark subdivision (`20,484` tris), 2K baked bay coat/normal/roughness maps, organically draped mane crest (`273` vertices softened to eliminate rigid bar silhouette), contoured leather `SaddlePad` + lifted seat fit (`localPosition.y = 1.54`, `RiderSeat.y = 0.72` — zero back clipping), and full bridle/bit/reins.
+- **Clinker Wooden Rowboat (`EchoverseRowboat.glb`) — ADOPTED:** Replaced untextured generic boat with parametric Blender 4.4 clinker-planked hull featuring a closed watertight stern transom, curved interior oak ribs (`0` protruding vertices), fitted benches/floorboards, iron rowlocks, and separately pivoted `Oar_Left`/`Oar_Right` animated by `BoatController.cs`.
+- **Lush Island-Preserving Conifers (`Tree_ProFir_A/B`) & 4-Quadrant Terrain — ADOPTED:** Rebuilt `fir_canopy_single.gltf` into 3-tier `Tree_ProFir_A/B` LODs preserving intact twig cards, paired with 4 stitched `513x513` terrain quadrants (`ValleyTerrain_{SW,SE,NW,NE}.asset`) and a `2048x2048` control splat map.
+- The tevy hiker GLBs include one skin, three LODs and idle, walk, wave and look-around clips. The publisher preview shows simplified facial and clothing detail. This candidate remains set aside. [Publisher preview and specifications](https://tevy.dev/models/hiker)

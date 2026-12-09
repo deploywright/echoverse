@@ -1,0 +1,8 @@
+﻿Unity 6.3.29f1 editor batch authoring failure in the isolated verification project.
+Base source: 7b77a40, uncommitted Professional World benchmark generator.
+Expected: create a new asset folder and save ForestTerrain.asset.
+Observed: GenerateUniqueAssetPath ran before the parent folder existed, leaving an empty path.
+Change: create and resolve the parent folder first. Resolve the created leaf folder GUID before writing.
+
+UnityException: Creating asset at path /ForestTerrain.asset failed.
+executeMethod method Echoverse.Editor.EchoverseArtBenchmark.Create threw exception.

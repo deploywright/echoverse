@@ -208,7 +208,7 @@ namespace Echoverse.Systems
             if (musicAudioSource != null)
             {
                 musicAudioSource.Stop();
-                musicAudioSource.time = 0f;
+                if (musicAudioSource.clip != null) musicAudioSource.time = 0f;
             }
         }
 

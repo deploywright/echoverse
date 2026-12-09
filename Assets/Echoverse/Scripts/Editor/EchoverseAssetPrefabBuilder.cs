@@ -69,8 +69,8 @@ namespace Echoverse.EditorTools
         {
             bool anyReimported = false;
 
-            // Configure newly acquired CC0 External textures (AmbientCG2K, Foliage atlases, PolyHaven glTF textures, and 2K PureSky EXR HDRIs)
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/ThirdParty/AmbientCG", "Assets/ThirdParty/PolyHaven", "Assets/Echoverse/Art/External" }))
+            // Configure newly acquired CC0 External & Professional hero textures
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/ThirdParty/AmbientCG", "Assets/ThirdParty/PolyHaven", "Assets/Echoverse/Art/External", "Assets/Echoverse/Art/Professional" }))
             {
                 string p = AssetDatabase.GUIDToAssetPath(guid);
                 var ti = AssetImporter.GetAtPath(p) as TextureImporter;
@@ -91,7 +91,7 @@ namespace Echoverse.EditorTools
                         changed = true;
                     }
                 }
-                else if (lower.Contains("normalgl") || lower.Contains("_nor_gl") || lower.EndsWith("_norm.png"))
+                else if (lower.Contains("normalgl") || lower.Contains("_nor_gl") || lower.EndsWith("_norm.png") || lower.EndsWith("_normal.png"))
                 {
                     if (ti.textureType != TextureImporterType.NormalMap)
                     {
@@ -100,7 +100,7 @@ namespace Echoverse.EditorTools
                         changed = true;
                     }
                 }
-                else if (lower.EndsWith("_diff.png"))
+                else if (lower.EndsWith("_diff.png") || lower.Contains("fir_tree_01_twig_diff"))
                 {
                     if (!ti.alphaIsTransparency || !ti.mipMapsPreserveCoverage || ti.wrapMode != TextureWrapMode.Clamp)
                     {
@@ -109,11 +109,11 @@ namespace Echoverse.EditorTools
                         ti.wrapMode = TextureWrapMode.Clamp;
                         ti.mipmapEnabled = true;
                         ti.mipMapsPreserveCoverage = true;
-                        ti.alphaTestReferenceValue = 0.36f;
+                        ti.alphaTestReferenceValue = 0.30f;
                         changed = true;
                     }
                 }
-                else if (lower.Contains("roughness") || lower.Contains("ambientocclusion") || lower.Contains("_rough") || lower.Contains("_arm") || lower.Contains("_alpha"))
+                else if (lower.Contains("roughness") || lower.Contains("ambientocclusion") || lower.EndsWith("_ao.png") || lower.Contains("_rough") || lower.Contains("_arm") || lower.Contains("_alpha"))
                 {
                     if (ti.sRGBTexture)
                     {
@@ -276,6 +276,10 @@ namespace Echoverse.EditorTools
             mat.SetTextureScale("_BaseMap", tiling);
             mat.SetTextureScale("_BumpMap", tiling);
             mat.SetVector("_Tiling", new Vector4(tiling.x, tiling.y, 0f, 0f));
+            bool useTriplanar = matName.StartsWith("Arch_", StringComparison.OrdinalIgnoreCase)
+                || matName.Contains("Sluice") || matName.Contains("Crag") || matName.Contains("Bark");
+            mat.SetFloat("_UseTriplanar", useTriplanar ? 1f : 0f);
+            mat.SetFloat("_TriplanarScale", matName.Contains("Roof") ? 0.55f : 0.42f);
             mat.SetColor("_BaseColor", tint);
             mat.SetFloat("_Metallic", 0f);
             mat.SetFloat("_Smoothness", smoothness);
@@ -336,11 +340,11 @@ namespace Echoverse.EditorTools
 
             gm.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Echoverse/Art/External/Textures/Foliage/GrassClump_Diff.png"));
             gm.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Echoverse/Art/External/Textures/Foliage/GrassClump_Norm.png"));
-            gm.SetColor("_BaseColor", new Color(1.45f, 1.56f, 1.15f));
-            gm.SetColor("_SubsurfaceColor", new Color(0.75f, 0.92f, 0.32f));
-            gm.SetFloat("_SubsurfaceStrength", 0.42f);
+            gm.SetColor("_BaseColor", new Color(0.96f, 0.92f, 0.68f));
+            gm.SetColor("_SubsurfaceColor", new Color(0.68f, 0.66f, 0.36f));
+            gm.SetFloat("_SubsurfaceStrength", 0.32f);
             gm.SetFloat("_Cutoff", 0.32f);
-            gm.SetFloat("_Smoothness", 0.16f);
+            gm.SetFloat("_Smoothness", 0.14f);
             gm.SetFloat("_WindAmplitude", 0.14f);
             gm.SetFloat("_WindFlutter", 0.03f);
             gm.SetFloat("_IsDeciduous", 1.0f);
@@ -752,9 +756,257 @@ namespace Echoverse.EditorTools
             return AssetDatabase.LoadAssetAtPath<AnimationClip>(outPath);
         }
 
+        private static void RelaxIdleArmPose(AnimationClip clip, string modelPath)
+        {
+            if (clip == null || string.IsNullOrEmpty(modelPath)) return;
+            var modelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (modelPrefab == null) return;
+
+            var inst = UnityEngine.Object.Instantiate(modelPrefab);
+            inst.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                inst.transform.position = Vector3.zero;
+                inst.transform.rotation = Quaternion.identity;
+
+                Transform FindBone(string name) => inst.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+                var lArm = FindBone("LeftArm");
+                var lFore = FindBone("LeftForeArm");
+                var rArm = FindBone("RightArm");
+                var rFore = FindBone("RightForeArm");
+                if (lArm == null || rArm == null) return;
+
+                var bindings = AnimationUtility.GetCurveBindings(clip);
+
+                // Apply clip curves manually from Armature downward so EditMode Sampling quirks never skip bone poses
+                void ApplyClipFrame0(Transform t)
+                {
+                    string rel = GetRelativePath(inst.transform, t);
+                    if (!string.IsNullOrEmpty(rel))
+                    {
+                        var bx = bindings.FirstOrDefault(b => b.path == rel && b.propertyName == "m_LocalRotation.x");
+                        var by = bindings.FirstOrDefault(b => b.path == rel && b.propertyName == "m_LocalRotation.y");
+                        var bz = bindings.FirstOrDefault(b => b.path == rel && b.propertyName == "m_LocalRotation.z");
+                        var bw = bindings.FirstOrDefault(b => b.path == rel && b.propertyName == "m_LocalRotation.w");
+                        if (!string.IsNullOrEmpty(bx.path) && !string.IsNullOrEmpty(bw.path))
+                        {
+                            var cx = AnimationUtility.GetEditorCurve(clip, bx);
+                            var cy = AnimationUtility.GetEditorCurve(clip, by);
+                            var cz = AnimationUtility.GetEditorCurve(clip, bz);
+                            var cw = AnimationUtility.GetEditorCurve(clip, bw);
+                            if (cx != null && cy != null && cz != null && cw != null)
+                                t.localRotation = new Quaternion(cx.Evaluate(0f), cy.Evaluate(0f), cz.Evaluate(0f), cw.Evaluate(0f)).normalized;
+                        }
+                    }
+                    for (int i = 0; i < t.childCount; i++) ApplyClipFrame0(t.GetChild(i));
+                }
+                ApplyClipFrame0(inst.transform);
+
+                void AlignBoneWorldDir(Transform bone, string boneName, Vector3 targetWorldDir)
+                {
+                    if (bone == null || bone.parent == null || bone.childCount == 0) return;
+                    var qx = bindings.FirstOrDefault(b => b.path.EndsWith("/" + boneName) && b.propertyName == "m_LocalRotation.x");
+                    var qy = bindings.FirstOrDefault(b => b.path.EndsWith("/" + boneName) && b.propertyName == "m_LocalRotation.y");
+                    var qz = bindings.FirstOrDefault(b => b.path.EndsWith("/" + boneName) && b.propertyName == "m_LocalRotation.z");
+                    var qw = bindings.FirstOrDefault(b => b.path.EndsWith("/" + boneName) && b.propertyName == "m_LocalRotation.w");
+                    if (string.IsNullOrEmpty(qx.path) || string.IsNullOrEmpty(qw.path)) return;
+
+                    var cx = AnimationUtility.GetEditorCurve(clip, qx);
+                    var cy = AnimationUtility.GetEditorCurve(clip, qy);
+                    var cz = AnimationUtility.GetEditorCurve(clip, qz);
+                    var cw = AnimationUtility.GetEditorCurve(clip, qw);
+                    if (cx == null || cy == null || cz == null || cw == null) return;
+
+                    Vector3 curDir = (bone.GetChild(0).position - bone.position).normalized;
+                    if (curDir.sqrMagnitude < 0.01f) return;
+                    Quaternion worldDelta = Quaternion.FromToRotation(curDir, targetWorldDir.normalized);
+                    Quaternion parentRot = bone.parent.rotation;
+                    Quaternion localDeltaLeft = Quaternion.Inverse(parentRot) * worldDelta * parentRot;
+                    bone.localRotation = (localDeltaLeft * bone.localRotation).normalized;
+
+                    var keys = cx.keys;
+                    var kx = new Keyframe[keys.Length];
+                    var ky = new Keyframe[keys.Length];
+                    var kz = new Keyframe[keys.Length];
+                    var kw = new Keyframe[keys.Length];
+                    for (int i = 0; i < keys.Length; i++)
+                    {
+                        float t = keys[i].time;
+                        Quaternion q = new Quaternion(cx.Evaluate(t), cy.Evaluate(t), cz.Evaluate(t), cw.Evaluate(t)).normalized;
+                        Quaternion adj = (localDeltaLeft * q).normalized;
+                        if (i > 0 && Quaternion.Dot(adj, new Quaternion(kx[i - 1].value, ky[i - 1].value, kz[i - 1].value, kw[i - 1].value)) < 0f)
+                            adj = new Quaternion(-adj.x, -adj.y, -adj.z, -adj.w);
+                        kx[i] = new Keyframe(t, adj.x);
+                        ky[i] = new Keyframe(t, adj.y);
+                        kz[i] = new Keyframe(t, adj.z);
+                        kw[i] = new Keyframe(t, adj.w);
+                    }
+                    AnimationUtility.SetEditorCurve(clip, qx, new AnimationCurve(kx));
+                    AnimationUtility.SetEditorCurve(clip, qy, new AnimationCurve(ky));
+                    AnimationUtility.SetEditorCurve(clip, qz, new AnimationCurve(kz));
+                    AnimationUtility.SetEditorCurve(clip, qw, new AnimationCurve(kw));
+                }
+
+                static string GetRelativePath(Transform root, Transform t)
+                {
+                    if (t == root) return string.Empty;
+                    string p = t.name;
+                    while (t.parent != null && t.parent != root) { t = t.parent; p = t.name + "/" + p; }
+                    return p;
+                }
+
+                // Relax arms cleanly to natural human standing posture (~9deg out from torso, slight forward elbow bend)
+                float sideSignL = lArm.position.x <= rArm.position.x ? -1f : 1f;
+                AlignBoneWorldDir(lArm, "LeftArm", (Vector3.down * 0.97f + Vector3.right * (sideSignL * 0.13f) + inst.transform.forward * 0.04f));
+                AlignBoneWorldDir(rArm, "RightArm", (Vector3.down * 0.97f + Vector3.right * (-sideSignL * 0.13f) + inst.transform.forward * 0.04f));
+                AlignBoneWorldDir(lFore, "LeftForeArm", (Vector3.down * 0.93f + Vector3.right * (sideSignL * 0.08f) + inst.transform.forward * 0.22f));
+                AlignBoneWorldDir(rFore, "RightForeArm", (Vector3.down * 0.93f + Vector3.right * (-sideSignL * 0.08f) + inst.transform.forward * 0.22f));
+                EditorUtility.SetDirty(clip);
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(inst);
+            }
+        }
+
+        public static void EnsureWalkableBridgeColliders(GameObject bridgeRoot, float lengthX, float widthZ, float deckTopY)
+        {
+            if (bridgeRoot == null) return;
+            foreach (var col in bridgeRoot.GetComponents<BoxCollider>())
+                UnityEngine.Object.DestroyImmediate(col);
+            for (int i = bridgeRoot.transform.childCount - 1; i >= 0; i--)
+            {
+                var ch = bridgeRoot.transform.GetChild(i);
+                if (ch.name.StartsWith("WalkRamp_"))
+                    UnityEngine.Object.DestroyImmediate(ch.gameObject);
+            }
+
+            // Walkable thin deck slab (entries at +/-X completely open!)
+            var deckCol = bridgeRoot.AddComponent<BoxCollider>();
+            deckCol.center = new Vector3(0f, deckTopY - 0.14f, 0f);
+            deckCol.size = new Vector3(lengthX, 0.28f, widthZ);
+
+            // Smooth sloped approach ramp colliders at both ends so Player & Horse step up effortlessly
+            float rampLen = 2.6f;
+            float dropY = Mathf.Max(0.25f, deckTopY + 0.15f);
+            float pitchDeg = Mathf.Atan2(dropY, rampLen) * Mathf.Rad2Deg;
+            foreach (float sign in new[] { -1f, 1f })
+            {
+                var rampGo = new GameObject(sign < 0 ? "WalkRamp_West" : "WalkRamp_East");
+                rampGo.transform.SetParent(bridgeRoot.transform, false);
+                rampGo.transform.localPosition = new Vector3(sign * (lengthX * 0.5f + rampLen * 0.42f), deckTopY - dropY * 0.5f - 0.08f, 0f);
+                rampGo.transform.localRotation = Quaternion.Euler(0f, 0f, sign * (-pitchDeg));
+                var rc = rampGo.AddComponent<BoxCollider>();
+                rc.size = new Vector3(rampLen, 0.28f, widthZ * 0.92f);
+            }
+
+            // Side safety rails outboard of walkable walkway
+            float halfW = Mathf.Max(1.6f, widthZ * 0.5f - 0.22f);
+            foreach (float sign in new[] { -1f, 1f })
+            {
+                var railCol = bridgeRoot.AddComponent<BoxCollider>();
+                railCol.center = new Vector3(0f, deckTopY + 0.52f, sign * halfW);
+                railCol.size = new Vector3(lengthX, 1.05f, 0.36f);
+            }
+        }
+
+        public static void UpgradeAllFoliageAndPlasterMaterials()
+        {
+            var foliageShader = Shader.Find("Echoverse/RealisticFoliage");
+            if (foliageShader != null)
+            {
+                string[] guids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/Echoverse/Materials/ThirdPartyFixed/Foliage" });
+                foreach (string g in guids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(g);
+                    var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (m == null) continue;
+                    string n = m.name.ToLowerInvariant();
+                    if (!n.Contains("twig") && !n.Contains("leaves") && !n.Contains("fern") && !n.Contains("shrub")) continue;
+
+                    Texture baseTex = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : (m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null);
+                    Texture normTex = m.HasProperty("_BumpMap") ? m.GetTexture("_BumpMap") : null;
+                    Color baseCol = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white;
+
+                    m.shader = foliageShader;
+                    if (baseTex != null) m.SetTexture("_MainTex", baseTex);
+                    if (normTex != null) m.SetTexture("_BumpMap", normTex);
+
+                    bool isDeciduous = n.Contains("island_tree") || n.Contains("jacaranda") || n.Contains("tree_small");
+                    if (n.Contains("fir_sapling_medium_twigs"))
+                    {
+                        // Brighten near-black fir_sapling_medium_twigs_rgba texture into sunlit alpine pine green
+                        m.SetColor("_BaseColor", new Color(1.85f, 2.10f, 1.48f, 1f));
+                        m.SetFloat("_Cutoff", 0.18f);
+                    }
+                    else if (n.Contains("fir_tree_01_twig") || n.Contains("pine_sapling") || n.Contains("fir_sapling_twigs"))
+                    {
+                        m.SetColor("_BaseColor", new Color(1.08f, 1.28f, 0.85f, 1f));
+                        m.SetFloat("_Cutoff", 0.16f);
+                    }
+                    else if (n.Contains("island_tree_01_leaves") || n.Contains("island_tree_02_leaves"))
+                    {
+                        m.SetColor("_BaseColor", new Color(1.95f, 2.28f, 1.38f, 1f));
+                        m.SetFloat("_Cutoff", 0.22f);
+                    }
+                    else
+                    {
+                        m.SetColor("_BaseColor", new Color(Mathf.Clamp(baseCol.r * 1.15f, 0.65f, 1.35f), Mathf.Clamp(baseCol.g * 1.18f, 0.72f, 1.45f), Mathf.Clamp(baseCol.b * 1.10f, 0.55f, 1.25f), 1f));
+                        m.SetFloat("_Cutoff", 0.24f);
+                    }
+                    m.SetFloat("_IsDeciduous", isDeciduous ? 1f : 0f);
+                    m.SetFloat("_SubsurfaceStrength", 0.62f);
+                    m.SetColor("_SubsurfaceColor", new Color(0.56f, 0.78f, 0.28f, 1f));
+                    m.SetFloat("_WindAmplitude", 0.14f);
+                    m.SetFloat("_WindFlutter", 0.045f);
+                    m.SetFloat("_GrassRootHeight", 0f);
+                    m.enableInstancing = true;
+                    EditorUtility.SetDirty(m);
+                }
+            }
+
+            // Warm cream limestone plaster tint for Village architecture (avoid cool shadow cast)
+            var plaster = AssetDatabase.LoadAssetAtPath<Material>("Assets/Echoverse/Materials/ThirdPartyFixed/Arch_Plaster001_Mat.mat");
+            if (plaster != null)
+            {
+                if (plaster.HasProperty("_BaseColor")) plaster.SetColor("_BaseColor", new Color(0.96f, 0.91f, 0.82f, 1f));
+                if (plaster.HasProperty("_Color")) plaster.SetColor("_Color", new Color(0.96f, 0.91f, 0.82f, 1f));
+                if (plaster.HasProperty("_BaseMap")) plaster.SetTextureScale("_BaseMap", new Vector2(3.2f, 3.2f));
+                if (plaster.HasProperty("_BumpMap")) plaster.SetTextureScale("_BumpMap", new Vector2(3.2f, 3.2f));
+                EditorUtility.SetDirty(plaster);
+            }
+
+            // Warm ochre-olive tint for Meadow Grass blending softly into valley floor
+            var grassMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Echoverse/Materials/ThirdPartyFixed/Mat_MeadowGrass3D.mat");
+            if (grassMat != null)
+            {
+                if (grassMat.HasProperty("_BaseColor")) grassMat.SetColor("_BaseColor", new Color(1.18f, 1.08f, 0.78f, 1f));
+                if (grassMat.HasProperty("_SubsurfaceColor")) grassMat.SetColor("_SubsurfaceColor", new Color(0.78f, 0.72f, 0.42f, 1f));
+                if (grassMat.HasProperty("_SubsurfaceStrength")) grassMat.SetFloat("_SubsurfaceStrength", 0.42f);
+                if (grassMat.HasProperty("_Smoothness")) grassMat.SetFloat("_Smoothness", 0.14f);
+                EditorUtility.SetDirty(grassMat);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         private static AnimatorController CreateOrResetController(string path)
         {
-            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null) AssetDatabase.DeleteAsset(path);
+            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (existing != null)
+            {
+                existing.parameters = new AnimatorControllerParameter[0];
+                if (existing.layers != null && existing.layers.Length > 0)
+                {
+                    var sm = existing.layers[0].stateMachine;
+                    foreach (var st in sm.states.ToArray()) sm.RemoveState(st.state);
+                    foreach (var tr in sm.anyStateTransitions.ToArray()) sm.RemoveAnyStateTransition(tr);
+                    foreach (var sub in sm.stateMachines.ToArray()) sm.RemoveStateMachine(sub.stateMachine);
+                    EditorUtility.SetDirty(sm);
+                }
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
             return AnimatorController.CreateAnimatorControllerAtPath(path);
         }
 
@@ -776,10 +1028,26 @@ namespace Echoverse.EditorTools
             var barkMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Bark012_Mat.mat");
 
             // REAL POLY HAVEN 3D PHOTOGRAMMETRY MULTI-LOD TREES, MATURE CANOPIES & SHRUBS (CC0 1.0)
+            // Use foliage-preserving ProFir conifers (intact twig card islands, zero collapsed sticks!)
+            built.Add(SaveSeparateLodGlbPrefab($"{PrefabRoot}/Nature/Tree_MatureFir_B.prefab",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD0.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD1.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD2.glb", 0.42f, true));
+            built.Add(SaveSeparateLodGlbPrefab($"{PrefabRoot}/Nature/Tree_MatureFir_C.prefab",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD0.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD1.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD2.glb", 0.40f, true));
+            built.Add(SaveSeparateLodGlbPrefab($"{PrefabRoot}/Nature/Tree_ProFir_A.prefab",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD0.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD1.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_A_LOD2.glb", 0.42f, true));
+            built.Add(SaveSeparateLodGlbPrefab($"{PrefabRoot}/Nature/Tree_ProFir_B.prefab",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD0.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD1.glb",
+                "Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_B_LOD2.glb", 0.40f, true));
+
             var polyHavenTrees = new (string name, string glb, float trunkRadius, bool isTree)[]
             {
-                ("Tree_MatureFir_B",       "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_B.glb",       0.42f, true),
-                ("Tree_MatureFir_C",       "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureFir_C.glb",       0.40f, true),
                 ("Tree_MatureValley_A",    "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureValley_A.glb",    0.34f, true),
                 ("Tree_MatureBroadleaf_A", "Assets/Echoverse/Art/LivingWorld/LODs/Tree_MatureBroadleaf_A.glb", 0.38f, true),
                 ("Tree_ConiferTall_A",     "Assets/Echoverse/Art/Immersive/TreesLOD/Tree_ConiferTall_A.glb",   0.38f, true),
@@ -918,9 +1186,7 @@ namespace Echoverse.EditorTools
                 for (float px = -7.0f; px <= 7.1f; px += 7.0f)
                     CreateBoxPart($"Post_{side}_{px}", stoneBridge.transform, new Vector3(px, 1.55f, z), new Vector3(0.68f, 1.45f, 0.68f), Vector3.zero, bricksMat);
             }
-            var sbCol = stoneBridge.AddComponent<BoxCollider>();
-            sbCol.center = new Vector3(0f, 0.8f, 0f);
-            sbCol.size = new Vector3(15.4f, 2.2f, 5.0f);
+            EnsureWalkableBridgeColliders(stoneBridge, 15.2f, 4.9f, 0.93f);
             built.Add(SavePrefab(stoneBridge, $"{PrefabRoot}/Structures/Bridge_Stone.prefab"));
 
             // Detailed Multi-Part Semi-Realistic TIMBER TRUSS BRIDGE (replaces Kenney block wood bridge!)
@@ -941,9 +1207,7 @@ namespace Echoverse.EditorTools
                 for (float px = -6.0f; px <= 6.1f; px += 3.0f)
                     CreateBoxPart($"Post_{side}_{px}", woodBridge.transform, new Vector3(px, 1.24f, z), new Vector3(0.24f, 1.25f, 0.24f), Vector3.zero, planksMat);
             }
-            var wbCol = woodBridge.AddComponent<BoxCollider>();
-            wbCol.center = new Vector3(0f, 0.7f, 0f);
-            wbCol.size = new Vector3(14.6f, 2.0f, 4.4f);
+            EnsureWalkableBridgeColliders(woodBridge, 14.4f, 4.2f, 0.79f);
             built.Add(SavePrefab(woodBridge, $"{PrefabRoot}/Structures/Bridge_Wood.prefab"));
 
             // Low-Profile Grounded PBR Timber Piers (deck at y=0, underwater pilings -3.4m, ZERO overhead trap)
@@ -1149,96 +1413,92 @@ namespace Echoverse.EditorTools
         {
             var urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
-            // 1. Ranger Locomotion Controller (Generic 1:1 directly from EchoverseRanger.fbx — zero Humanoid limb twist)
-            string rangerPath = "Assets/Echoverse/Art/Immersive/Characters/EchoverseRanger.fbx";
-            var rImp = AssetImporter.GetAtPath(rangerPath) as ModelImporter;
-            if (rImp != null)
-            {
-                bool impChanged = false;
-                if (rImp.animationType != ModelImporterAnimationType.Generic)
-                {
-                    rImp.animationType = ModelImporterAnimationType.Generic;
-                    impChanged = true;
-                }
-                var defs = rImp.clipAnimations != null && rImp.clipAnimations.Length > 0
-                    ? rImp.clipAnimations
-                    : rImp.defaultClipAnimations;
-                if (defs != null && defs.Length > 0)
-                {
-                    for (int i = 0; i < defs.Length; i++)
-                    {
-                        if (!defs[i].loopTime || !defs[i].loopPose)
-                        {
-                            defs[i].loopTime = true;
-                            defs[i].loopPose = true;
-                            impChanged = true;
-                        }
-                    }
-                    rImp.clipAnimations = defs;
-                }
-                if (impChanged)
-                {
-                    rImp.SaveAndReimport();
-                    AssetDatabase.Refresh();
-                }
-            }
-
-            var sClips = AssetDatabase.LoadAllAssetsAtPath(rangerPath).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
+            // 1. Hiker Explorer Locomotion Controller (EchoverseHiker.glb — 28.5k tris realistic scan, 10 distinct clips)
+            string hikerPath = "Assets/Echoverse/Art/Professional/Characters/EchoverseHiker.glb";
+            var sClips = AssetDatabase.LoadAllAssetsAtPath(hikerPath).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
             var cIdle = CloneLoopingClip(FindClip(sClips, "Idle") ?? sClips.FirstOrDefault(), $"{AnimRoot}/Ranger_Idle.anim");
+            RelaxIdleArmPose(cIdle, hikerPath);
             var cWalk = CloneLoopingClip(FindClip(sClips, "Walk") ?? cIdle, $"{AnimRoot}/Ranger_Walk.anim");
             var cRun = CloneLoopingClip(FindClip(sClips, "Run") ?? cWalk, $"{AnimRoot}/Ranger_Run.anim");
+            var cCIdle = CloneLoopingClip(FindClip(sClips, "Crouch_Idle") ?? cIdle, $"{AnimRoot}/Ranger_CrouchIdle.anim");
+            var cCWalk = CloneLoopingClip(FindClip(sClips, "Crouch_Walk") ?? cCIdle, $"{AnimRoot}/Ranger_CrouchWalk.anim");
+            var cJump = CloneLoopingClip(FindClip(sClips, "Jump") ?? cRun, $"{AnimRoot}/Ranger_Jump.anim");
             var cMIdle = CloneLoopingClip(FindClip(sClips, "Mount_Idle") ?? cIdle, $"{AnimRoot}/Ranger_MountIdle.anim");
             var cMRide = CloneLoopingClip(FindClip(sClips, "Mount_Ride") ?? cMIdle, $"{AnimRoot}/Ranger_MountRide.anim");
+            var cBIdle = CloneLoopingClip(FindClip(sClips, "Boat_Sit_Idle") ?? cIdle, $"{AnimRoot}/Ranger_BoatSitIdle.anim");
+            var cBRow = CloneLoopingClip(FindClip(sClips, "Boat_Row") ?? cBIdle, $"{AnimRoot}/Ranger_BoatRow.anim");
 
             var rCtrl = CreateOrResetController($"{AnimRoot}/RangerLocomotion.controller");
             rCtrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             rCtrl.AddParameter("Mounted", AnimatorControllerParameterType.Bool);
+            rCtrl.AddParameter("Boating", AnimatorControllerParameterType.Bool);
+            rCtrl.AddParameter("Crouching", AnimatorControllerParameterType.Bool);
+            rCtrl.AddParameter("RowSpeed", AnimatorControllerParameterType.Float);
             rCtrl.AddParameter("Grounded", AnimatorControllerParameterType.Bool);
             var rSm = rCtrl.layers[0].stateMachine;
             var rsIdle = rSm.AddState("Idle"); rsIdle.motion = cIdle;
             var rsWalk = rSm.AddState("Walk"); rsWalk.motion = cWalk;
             var rsRun = rSm.AddState("Run"); rsRun.motion = cRun;
+            var rsCIdle = rSm.AddState("Crouch_Idle"); rsCIdle.motion = cCIdle;
+            var rsCWalk = rSm.AddState("Crouch_Walk"); rsCWalk.motion = cCWalk;
+            var rsJump = rSm.AddState("Jump"); rsJump.motion = cJump;
             var rsMIdle = rSm.AddState("Mount_Idle"); rsMIdle.motion = cMIdle;
             var rsMRide = rSm.AddState("Mount_Ride"); rsMRide.motion = cMRide;
+            var rsBIdle = rSm.AddState("Boat_Sit_Idle"); rsBIdle.motion = cBIdle;
+            var rsBRow = rSm.AddState("Boat_Row"); rsBRow.motion = cBRow;
             rSm.defaultState = rsIdle;
 
-            var tIW = rsIdle.AddTransition(rsWalk); tIW.hasExitTime = false; tIW.duration = 0.14f; tIW.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed"); tIW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted");
+            var tIW = rsIdle.AddTransition(rsWalk); tIW.hasExitTime = false; tIW.duration = 0.14f; tIW.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed"); tIW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted"); tIW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating"); tIW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Crouching");
             var tWI = rsWalk.AddTransition(rsIdle); tWI.hasExitTime = false; tWI.duration = 0.16f; tWI.AddCondition(AnimatorConditionMode.Less, 0.08f, "Speed");
             var tWR = rsWalk.AddTransition(rsRun); tWR.hasExitTime = false; tWR.duration = 0.14f; tWR.AddCondition(AnimatorConditionMode.Greater, 0.72f, "Speed");
             var tRW = rsRun.AddTransition(rsWalk); tRW.hasExitTime = false; tRW.duration = 0.16f; tRW.AddCondition(AnimatorConditionMode.Less, 0.68f, "Speed");
+
+            // Crouch transitions
+            var tCI = rSm.AddAnyStateTransition(rsCIdle); tCI.hasExitTime = false; tCI.duration = 0.15f; tCI.canTransitionToSelf = false; tCI.AddCondition(AnimatorConditionMode.If, 0f, "Crouching"); tCI.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted"); tCI.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating"); tCI.AddCondition(AnimatorConditionMode.Less, 0.08f, "Speed");
+            var tCW = rSm.AddAnyStateTransition(rsCWalk); tCW.hasExitTime = false; tCW.duration = 0.15f; tCW.canTransitionToSelf = false; tCW.AddCondition(AnimatorConditionMode.If, 0f, "Crouching"); tCW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted"); tCW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating"); tCW.AddCondition(AnimatorConditionMode.Greater, 0.07f, "Speed");
+            var tUnc = rsCIdle.AddTransition(rsIdle); tUnc.hasExitTime = false; tUnc.duration = 0.15f; tUnc.AddCondition(AnimatorConditionMode.IfNot, 0f, "Crouching");
+            var tUncW = rsCWalk.AddTransition(rsWalk); tUncW.hasExitTime = false; tUncW.duration = 0.15f; tUncW.AddCondition(AnimatorConditionMode.IfNot, 0f, "Crouching");
+
+            // Jump transitions
+            var tJmp = rSm.AddAnyStateTransition(rsJump); tJmp.hasExitTime = false; tJmp.duration = 0.10f; tJmp.canTransitionToSelf = false; tJmp.AddCondition(AnimatorConditionMode.IfNot, 0f, "Grounded"); tJmp.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted"); tJmp.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating");
+            var tLand = rsJump.AddTransition(rsIdle); tLand.hasExitTime = false; tLand.duration = 0.12f; tLand.AddCondition(AnimatorConditionMode.If, 0f, "Grounded");
+
+            // Mounted horse transitions
             var tMI = rSm.AddAnyStateTransition(rsMIdle); tMI.hasExitTime = false; tMI.duration = 0.15f; tMI.canTransitionToSelf = false; tMI.AddCondition(AnimatorConditionMode.If, 0f, "Mounted"); tMI.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
             var tMR = rSm.AddAnyStateTransition(rsMRide); tMR.hasExitTime = false; tMR.duration = 0.15f; tMR.canTransitionToSelf = false; tMR.AddCondition(AnimatorConditionMode.If, 0f, "Mounted"); tMR.AddCondition(AnimatorConditionMode.Greater, 0.24f, "Speed");
             var tUnm = rsMIdle.AddTransition(rsIdle); tUnm.hasExitTime = false; tUnm.duration = 0.16f; tUnm.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted");
             var tUnmR = rsMRide.AddTransition(rsIdle); tUnmR.hasExitTime = false; tUnmR.duration = 0.16f; tUnmR.AddCondition(AnimatorConditionMode.IfNot, 0f, "Mounted");
+
+            // Seated Rowboat transitions (completely distinct from Mounted horseback!)
+            var tBI = rSm.AddAnyStateTransition(rsBIdle); tBI.hasExitTime = false; tBI.duration = 0.15f; tBI.canTransitionToSelf = false; tBI.AddCondition(AnimatorConditionMode.If, 0f, "Boating"); tBI.AddCondition(AnimatorConditionMode.Less, 0.14f, "RowSpeed");
+            var tBR = rSm.AddAnyStateTransition(rsBRow); tBR.hasExitTime = false; tBR.duration = 0.15f; tBR.canTransitionToSelf = false; tBR.AddCondition(AnimatorConditionMode.If, 0f, "Boating"); tBR.AddCondition(AnimatorConditionMode.Greater, 0.12f, "RowSpeed");
+            var tUnb = rsBIdle.AddTransition(rsIdle); tUnb.hasExitTime = false; tUnb.duration = 0.16f; tUnb.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating");
+            var tUnbR = rsBRow.AddTransition(rsIdle); tUnbR.hasExitTime = false; tUnbR.duration = 0.16f; tUnbR.AddCondition(AnimatorConditionMode.IfNot, 0f, "Boating");
             EditorUtility.SetDirty(rCtrl);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            var rCtrlAsset = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{AnimRoot}/RangerLocomotion.controller");
 
             var wetPbrShader = Shader.Find("Echoverse/RealisticSurfacePBR") ?? urpLit;
 
-            // Explicit PBR materials for EchoverseRanger.fbx (with live rain wetness & snow frost response!)
-            var rangerGearMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Gear.mat", wetPbrShader,
-                "Assets/Echoverse/Art/Immersive/Characters/T_Ranger_BaseColor.png",
-                "Assets/Echoverse/Art/Immersive/Characters/T_Ranger_Normal.png", 0.35f, Color.white);
-            var rangerSkinMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Ranger_Skin.mat", wetPbrShader,
-                "Assets/Echoverse/Art/Immersive/Characters/T_Regular_Male_Dark_BaseColor.png",
-                "Assets/Echoverse/Art/Immersive/Characters/T_Regular_Male_Normal.png", 0.25f, Color.white);
+            // 2K Realistic Hiker PBR material (with live rain wetness & snow frost!)
+            var hikerMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_Hiker_Outfit.mat", wetPbrShader,
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Hiker_BaseColor.png",
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Hiker_Normal.png", 0.34f, Color.white,
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Hiker_Roughness.png",
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Hiker_AO.png");
 
             // 2. Player_Explorer.prefab
             var playerRoot = new GameObject("Player_Explorer");
-            var rangerChild = InstantiateModelChild("Assets/Echoverse/Art/Immersive/Characters/EchoverseRanger.fbx", "RangerVisual", playerRoot.transform, 1.0f, true);
-            foreach (var r in rangerChild.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : string.Empty;
-                    mats[i] = mn.Contains("regular_male") || mn.Contains("skin") ? rangerSkinMat : rangerGearMat;
-                }
-                r.sharedMaterials = mats;
-            }
+            var rangerChild = InstantiateModelChild(hikerPath, "RangerVisual", playerRoot.transform, 1.0f, true, hikerMat);
+            if (PrefabUtility.IsPartOfPrefabInstance(rangerChild))
+                PrefabUtility.UnpackPrefabInstance(rangerChild, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             var rAnim = rangerChild.GetComponentInChildren<Animator>(true);
             if (rAnim == null) rAnim = rangerChild.AddComponent<Animator>();
-            rAnim.runtimeAnimatorController = rCtrl;
+            rAnim.runtimeAnimatorController = rCtrlAsset ?? rCtrl;
             rAnim.applyRootMotion = false;
+            rAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            EditorUtility.SetDirty(rAnim);
 
             var eyeAnchor = new GameObject("FirstPersonEyeAnchor");
             eyeAnchor.transform.SetParent(playerRoot.transform, false);
@@ -1276,8 +1536,8 @@ namespace Echoverse.EditorTools
             pInt.player = pCtrl;
             built.Add(SavePrefab(playerRoot, $"{PrefabRoot}/Characters/Player_Explorer.prefab"));
 
-            // 3. Horse Locomotion Controller (Mesh2Motion 56-bone armature, 14 real clips)
-            string horseGlb = "Assets/Echoverse/Art/Immersive/Horse/EchoverseHorse.glb";
+            // 3. Horse Locomotion Controller (EchoverseHorse_Pro — smoothed 20.4k tri chestnut bay + mane/hoof 2K maps)
+            string horseGlb = "Assets/Echoverse/Art/Professional/Characters/EchoverseHorse_Pro.glb";
             var hClips = AssetDatabase.LoadAllAssetsAtPath(horseGlb).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
             var hIdle = CloneLoopingClip(FindClip(hClips, "Idle"), $"{AnimRoot}/Horse_Idle.anim");
             var hWalk = CloneLoopingClip(FindClip(hClips, "Walk") ?? hIdle, $"{AnimRoot}/Horse_Walk.anim");
@@ -1316,24 +1576,34 @@ namespace Echoverse.EditorTools
             var trRearExit = hsRear.AddTransition(hsIdle);
             trRearExit.hasExitTime = true; trRearExit.exitTime = 0.85f; trRearExit.duration = 0.2f;
             EditorUtility.SetDirty(hCtrl);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
 
-            // 4. Horse_Rideable.prefab (Horse + Tack Saddle/Stirrups/Reins anchored to spine_2 + live Rain Wetness shader!)
-            var horseCoatMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseCoat.mat", wetPbrShader, null, null, 0.28f, new Color(0.32f, 0.17f, 0.09f));
-            var saddleMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseSaddle.mat", wetPbrShader, null, null, 0.34f, new Color(0.22f, 0.12f, 0.07f));
+            // 4. Horse_Rideable.prefab (Smoothed Bay Horse + Baked 2K Coat/Mane/Hoof + Saddle + Bridle/Bit/Reins + Front & Hind Hoof IK)
+            var horseCoatMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseCoat.mat", wetPbrShader,
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Horse_BaseColor.png",
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Horse_Normal.png", 0.36f, Color.white,
+                "Assets/Echoverse/Art/Professional/Characters/Textures/T_Horse_Roughness.png");
+            var saddleMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_HorseSaddle.mat", wetPbrShader,
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_Color.jpg",
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_NormalGL.jpg", 0.32f, new Color(0.46f, 0.24f, 0.13f),
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_Roughness.jpg");
             var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat") ?? saddleMat;
 
             var horseRoot = new GameObject("Horse_Rideable");
-            var horseVis = InstantiateModelChild(horseGlb, "HorseModel", horseRoot.transform, 1.0f, true);
-            foreach (var r in horseVis.GetComponentsInChildren<Renderer>(true))
-                r.sharedMaterial = horseCoatMat;
+            var horseVis = InstantiateModelChild(horseGlb, "HorseModel", horseRoot.transform, 1.0f, true, horseCoatMat);
+            if (PrefabUtility.IsPartOfPrefabInstance(horseVis))
+                PrefabUtility.UnpackPrefabInstance(horseVis, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             var hAnim = horseVis.GetComponentInChildren<Animator>(true);
             if (hAnim == null) hAnim = horseVis.AddComponent<Animator>();
-            hAnim.runtimeAnimatorController = hCtrl;
+            var hCtrlAsset = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{AnimRoot}/HorseLocomotion.controller");
+            hAnim.runtimeAnimatorController = hCtrlAsset ?? hCtrl;
             hAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            EditorUtility.SetDirty(hAnim);
 
-            // Parent Saddle & RiderSeat upright on Horse root (NEVER parent under rotated spine_2 bone!)
-            var saddleVis = InstantiateModelChild("Assets/Echoverse/Art/Immersive/Horse/EchoverseSaddle.glb", "HorseSaddle", horseRoot.transform, 0.88f, false);
-            saddleVis.transform.localPosition = new Vector3(0f, 1.38f, -0.02f);
+            // UV-mapped Saddle + SaddlePad + Stirrups seated cleanly OVER horse withers/back (no back clipping in idle or gallop)
+            var saddleVis = InstantiateModelChild("Assets/Echoverse/Art/Professional/Characters/EchoverseSaddle_Pro.glb", "HorseSaddle", horseRoot.transform, 0.94f, false);
+            saddleVis.transform.localPosition = new Vector3(0f, 1.54f, 0.02f);
             saddleVis.transform.localRotation = Quaternion.identity;
             foreach (var r in saddleVis.GetComponentsInChildren<Renderer>(true))
             {
@@ -1341,13 +1611,22 @@ namespace Echoverse.EditorTools
                 r.sharedMaterial = isMetal ? ironMat : saddleMat;
             }
 
-            // Reins / Bridle accent attached cleanly on horse head (no floating side sticks)
-            Transform headBone = horseVis.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.ToLowerInvariant().Contains("head")) ?? horseVis.transform;
-            CreateBoxPart("BridleNoseband", headBone, new Vector3(0f, 0.02f, 0.10f), new Vector3(0.14f, 0.03f, 0.18f), Vector3.zero, saddleMat);
+            // Full Bridle, Cheekstraps, Noseband, Steel Snaffle Bit & Dual Reins matching Horse head/muzzle cleanly
+            var bridleVis = InstantiateModelChild("Assets/Echoverse/Art/Professional/Characters/EchoverseBridle_Pro.glb", "HorseBridle", horseRoot.transform, 1.0f, false);
+            foreach (var r in bridleVis.GetComponentsInChildren<Renderer>(true))
+            {
+                var bmats = r.sharedMaterials;
+                for (int bi = 0; bi < bmats.Length; bi++)
+                {
+                    bool isBit = bmats[bi] != null && bmats[bi].name.ToLowerInvariant().Contains("iron");
+                    bmats[bi] = isBit ? ironMat : saddleMat;
+                }
+                r.sharedMaterials = bmats;
+            }
 
             var riderSeat = new GameObject("RiderSeat");
             riderSeat.transform.SetParent(horseRoot.transform, false);
-            riderSeat.transform.localPosition = new Vector3(0f, 0.44f, -0.02f);
+            riderSeat.transform.localPosition = new Vector3(0f, 0.72f, 0.02f);
             riderSeat.transform.localRotation = Quaternion.identity;
 
             var hCc = horseRoot.AddComponent<CharacterController>();
@@ -1363,6 +1642,8 @@ namespace Echoverse.EditorTools
             var hComp = horseRoot.AddComponent<HorseController>();
             hComp.riderSeatAnchor = riderSeat.transform;
             hComp.horseAnimator = hAnim;
+            hComp.alignFrontHooves = true;
+            hComp.alignHindHooves = true;
             hComp.horseAudioSource = hAudio;
             var realHoof = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Hoof_Step_Real.wav");
             var realWhinny = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Horse_Whinny_Real.wav");
@@ -1377,66 +1658,58 @@ namespace Echoverse.EditorTools
             hMount.clipSaddleLeather = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Saddle_Leather.wav");
             built.Add(SavePrefab(horseRoot, $"{PrefabRoot}/Characters/Horse_Rideable.prefab"));
 
-            // 5. Playable Lake & River Rowboats (open wooden rowboat — NO towering galleon masts!)
-            var boatWoodMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_RowboatWood.mat", urpLit,
-                "Assets/Echoverse/Art/External/Textures/AmbientCG2K/Planks040_2K_Color.jpg",
-                "Assets/Echoverse/Art/External/Textures/AmbientCG2K/Planks040_2K_NormalGL.jpg", 0.22f, new Color(0.76f, 0.58f, 0.42f));
+            // 5. Playable Clinker Wooden Rowboats (EchoverseRowboat.glb with planks UVs, oak ribs, thwart bench & pivoted oars!)
+            var boatHullMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_RowboatWood.mat", wetPbrShader,
+                "Assets/ThirdParty/AmbientCG/Planks040/Planks040_1K-JPG_Color.jpg",
+                "Assets/ThirdParty/AmbientCG/Planks040/Planks040_1K-JPG_NormalGL.jpg", 0.24f, new Color(0.84f, 0.72f, 0.58f),
+                "Assets/ThirdParty/AmbientCG/Planks040/Planks040_1K-JPG_Roughness.jpg",
+                "Assets/ThirdParty/AmbientCG/Planks040/Planks040_1K-JPG_AmbientOcclusion.jpg");
+            var boatTrimMat = CreatePbrCharacterMaterial($"{FixedMatRoot}/Mat_RowboatOak.mat", wetPbrShader,
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_Color.jpg",
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_NormalGL.jpg", 0.26f, new Color(0.76f, 0.62f, 0.48f),
+                "Assets/ThirdParty/AmbientCG/Wood049/Wood049_1K-JPG_Roughness.jpg");
 
             void CreatePlayableBoatPrefab(string boatPrefabName, string boatId, bool isLake)
             {
                 var bRoot = new GameObject(boatPrefabName);
-                var hull = InstantiateModelChild("Assets/ThirdParty/Quaternius/Props/Boat.glb", "BoatHull", bRoot.transform, 0.48f, true);
-                foreach (var r in hull.GetComponentsInChildren<Renderer>(true))
+                var boatVis = InstantiateModelChild("Assets/Echoverse/Art/Professional/Props/EchoverseRowboat.glb", "BoatHull", bRoot.transform, 1.0f, false);
+                if (PrefabUtility.IsPartOfPrefabInstance(boatVis))
+                    PrefabUtility.UnpackPrefabInstance(boatVis, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                foreach (var r in boatVis.GetComponentsInChildren<Renderer>(true))
                 {
                     var mats = r.sharedMaterials;
                     for (int i = 0; i < mats.Length; i++)
-                        mats[i] = boatWoodMat;
+                    {
+                        string mn = mats[i] != null ? mats[i].name.ToLowerInvariant() : string.Empty;
+                        if (mn.Contains("iron")) mats[i] = ironMat;
+                        else if (mn.Contains("oak") || r.name.Contains("Oar")) mats[i] = boatTrimMat;
+                        else mats[i] = boatHullMat;
+                    }
                     r.sharedMaterials = mats;
                 }
+
                 var bc = bRoot.AddComponent<BoxCollider>();
-                bc.center = new Vector3(0f, 0.45f, 0f);
-                bc.size = new Vector3(1.9f, 0.9f, 4.2f);
+                bc.center = new Vector3(0f, 0.26f, 0f);
+                bc.size = new Vector3(1.42f, 0.72f, 3.85f);
+
                 var seat = new GameObject("HelmSeatAnchor");
                 seat.transform.SetParent(bRoot.transform, false);
-                seat.transform.localPosition = new Vector3(0f, -0.26f, -0.15f);
+                seat.transform.localPosition = new Vector3(0f, -0.16f, -0.05f);
 
-                // Twin Articulated Timber Oars + Iron Oarlocks for authentic rowing immersion
-                Transform BuildOar(string sideName, float xSign)
-                {
-                    var lockGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    lockGo.name = $"OarLock_{sideName}";
-                    UnityEngine.Object.DestroyImmediate(lockGo.GetComponent<Collider>());
-                    lockGo.transform.SetParent(bRoot.transform, false);
-                    lockGo.transform.localPosition = new Vector3(xSign * 0.72f, 0.56f, 0.12f);
-                    lockGo.transform.localScale = new Vector3(0.08f, 0.08f, 0.08f);
-                    var lm = lockGo.GetComponent<MeshRenderer>(); if (lm != null) lm.sharedMaterial = ironMat;
+                // Reparent sculpted Blender oars under cleanly aligned rowlock pivot nodes
+                Transform FindNamed(string token) => boatVis.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0);
+                Transform oarMeshL = FindNamed("Oar_Left");
+                Transform oarMeshR = FindNamed("Oar_Right");
 
-                    var pivot = new GameObject($"Oar{sideName}Pivot");
-                    pivot.transform.SetParent(bRoot.transform, false);
-                    pivot.transform.localPosition = new Vector3(xSign * 0.72f, 0.58f, 0.12f);
-                    pivot.transform.localRotation = Quaternion.Euler(6f, 0f, xSign > 0f ? -16f : 16f);
+                var oarPivotL = new GameObject("OarLeftPivot").transform;
+                oarPivotL.SetParent(bRoot.transform, false);
+                oarPivotL.position = oarMeshL != null ? oarMeshL.position : new Vector3(-0.68f, 0.52f, 0.34f);
+                if (oarMeshL != null) oarMeshL.SetParent(oarPivotL, true);
 
-                    var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    shaft.name = "OarShaft";
-                    UnityEngine.Object.DestroyImmediate(shaft.GetComponent<Collider>());
-                    shaft.transform.SetParent(pivot.transform, false);
-                    shaft.transform.localPosition = new Vector3(xSign * 0.78f, -0.16f, 0f);
-                    shaft.transform.localRotation = Quaternion.Euler(0f, 0f, 80f * xSign);
-                    shaft.transform.localScale = new Vector3(0.055f, 1.05f, 0.055f);
-                    var sm = shaft.GetComponent<MeshRenderer>(); if (sm != null) sm.sharedMaterial = boatWoodMat;
-
-                    var blade = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    blade.name = "OarBlade";
-                    UnityEngine.Object.DestroyImmediate(blade.GetComponent<Collider>());
-                    blade.transform.SetParent(pivot.transform, false);
-                    blade.transform.localPosition = new Vector3(xSign * 1.56f, -0.34f, 0f);
-                    blade.transform.localRotation = Quaternion.Euler(14f, 0f, -14f * xSign);
-                    blade.transform.localScale = new Vector3(0.62f, 0.03f, 0.18f);
-                    var bm = blade.GetComponent<MeshRenderer>(); if (bm != null) bm.sharedMaterial = boatWoodMat;
-                    return pivot.transform;
-                }
-                Transform oarL = BuildOar("Left", -1f);
-                Transform oarR = BuildOar("Right", 1f);
+                var oarPivotR = new GameObject("OarRightPivot").transform;
+                oarPivotR.SetParent(bRoot.transform, false);
+                oarPivotR.position = oarMeshR != null ? oarMeshR.position : new Vector3(0.68f, 0.52f, 0.34f);
+                if (oarMeshR != null) oarMeshR.SetParent(oarPivotR, true);
 
                 var bAudio = bRoot.AddComponent<AudioSource>();
                 bAudio.playOnAwake = false; bAudio.spatialBlend = 0.4f; bAudio.volume = 0.55f;
@@ -1444,8 +1717,8 @@ namespace Echoverse.EditorTools
                 bCtrl.boatId = boatId;
                 bCtrl.isHighlandLakeBoat = isLake;
                 bCtrl.helmSeatAnchor = seat.transform;
-                bCtrl.leftOarPivot = oarL;
-                bCtrl.rightOarPivot = oarR;
+                bCtrl.leftOarPivot = oarPivotL;
+                bCtrl.rightOarPivot = oarPivotR;
                 bCtrl.waterLapAudioSource = bAudio;
                 bCtrl.clipWaterLap = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_River_Real.wav")
                     ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Boat_WaterLap.wav");
@@ -1488,7 +1761,7 @@ namespace Echoverse.EditorTools
             built.Add(SavePrefab(foxRoot, $"{PrefabRoot}/Wildlife/Wildlife_FoxReal.prefab"));
         }
 
-        private static Material CreatePbrCharacterMaterial(string path, Shader shader, string albedoPath, string normalPath, float smoothness, Color tint)
+        private static Material CreatePbrCharacterMaterial(string path, Shader shader, string albedoPath, string normalPath, float smoothness, Color tint, string roughnessPath = null, string aoPath = null)
         {
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
@@ -1502,8 +1775,13 @@ namespace Echoverse.EditorTools
             }
             m.SetColor("_BaseColor", tint);
             m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_UseTriplanar", 0f);
             if (!string.IsNullOrEmpty(albedoPath))
                 m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath));
+            if (!string.IsNullOrEmpty(roughnessPath))
+                m.SetTexture("_RoughnessMap", AssetDatabase.LoadAssetAtPath<Texture2D>(roughnessPath));
+            if (!string.IsNullOrEmpty(aoPath))
+                m.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(aoPath));
             if (!string.IsNullOrEmpty(normalPath))
             {
                 var nTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath);
@@ -1667,6 +1945,16 @@ namespace Echoverse.EditorTools
                     else if (lower.Contains("fir_sapling_medium_twigs")) rgbaOverride = "Assets/Echoverse/Art/Immersive/TreesLOD/Textures/fir_sapling_medium_twigs_rgba.png";
                     else if (lower.Contains("wild_rooibos_bush")) rgbaOverride = "Assets/Echoverse/Art/Immersive/TreesLOD/Textures/wild_rooibos_bush_rgba.png";
                     else if (lower.Contains("searsia_lucida")) rgbaOverride = "Assets/Echoverse/Art/Immersive/TreesLOD/Textures/searsia_lucida_rgba.png";
+                    else if (lower.Contains("fir_tree_01_twig"))
+                    {
+                        rgbaOverride = "Assets/ThirdParty/PolyHaven/Benchmark/fir_canopy_single/textures/fir_tree_01_twig_diff_1k.png";
+                        norm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ThirdParty/PolyHaven/Benchmark/fir_canopy_single/textures/fir_tree_01_twig_nor_gl_1k.jpg") ?? norm;
+                    }
+                    else if (lower.Contains("fir_tree_01_bark") || lower.Contains("fir_tree_01_trunk"))
+                    {
+                        tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ThirdParty/PolyHaven/Benchmark/fir_canopy_single/textures/fir_tree_01_bark_diff_1k.jpg") ?? tex;
+                        norm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ThirdParty/PolyHaven/Benchmark/fir_canopy_single/textures/fir_tree_01_bark_nor_gl_1k.jpg") ?? norm;
+                    }
 
                     if (!string.IsNullOrEmpty(rgbaOverride))
                     {
@@ -1677,7 +1965,7 @@ namespace Echoverse.EditorTools
                     bool isCutoutFoliage = !string.IsNullOrEmpty(rgbaOverride)
                         || (srcMat.HasProperty("_AlphaClip") && srcMat.GetFloat("_AlphaClip") > 0.5f)
                         || srcMat.IsKeywordEnabled("_ALPHATEST_ON");
-                    bool isCliffOrRock = lower.Contains("cliff") || lower.Contains("rock") || lower.Contains("trunk") || lower.Contains("stump");
+                    bool isCliffOrRock = lower.Contains("cliff") || lower.Contains("rock") || lower.Contains("trunk") || lower.Contains("stump") || lower.Contains("bark");
                     bool isFoliageSlot = !isCliffOrRock && (isCutoutFoliage || lower.Contains("leaves") || lower.Contains("leaf") || lower.Contains("twig") || lower.Contains("bush") || lower.Contains("shrub"));
 
                     dst.SetFloat("_Surface", 0f); // Opaque
@@ -1719,6 +2007,52 @@ namespace Echoverse.EditorTools
                 }
                 r.sharedMaterials = mats;
             }
+        }
+
+        private static string SaveSeparateLodGlbPrefab(string prefabPath, string lod0Glb, string lod1Glb, string lod2Glb, float trunkRadius, bool addTrunkCollider)
+        {
+            var root = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+            var vis = new GameObject("Visual");
+            vis.transform.SetParent(root.transform, false);
+
+            Renderer[] SpawnLod(string glb, string tag, ShadowCastingMode shadow)
+            {
+                var src = AssetDatabase.LoadAssetAtPath<GameObject>(glb);
+                if (src == null) return Array.Empty<Renderer>();
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(src);
+                inst.name = tag;
+                inst.transform.SetParent(vis.transform, false);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                var rs = inst.GetComponentsInChildren<Renderer>(true);
+                UpgradePolyHavenLodMaterials(rs);
+                foreach (var r in rs) r.shadowCastingMode = shadow;
+                return rs;
+            }
+
+            var l0 = SpawnLod(lod0Glb, "LOD0", ShadowCastingMode.On);
+            var l1 = SpawnLod(lod1Glb, "LOD1", ShadowCastingMode.On);
+            var l2 = SpawnLod(lod2Glb, "LOD2", ShadowCastingMode.Off);
+            if (l0.Length > 0 && l1.Length > 0)
+            {
+                var lg = vis.AddComponent<LODGroup>();
+                var lods = l2.Length > 0
+                    ? new[] { new LOD(0.42f, l0), new LOD(0.16f, l1), new LOD(0.025f, l2) }
+                    : new[] { new LOD(0.35f, l0), new LOD(0.04f, l1) };
+                lg.SetLODs(lods);
+                lg.RecalculateBounds();
+            }
+
+            var b = ComputeWorldBounds(vis);
+            if (addTrunkCollider && trunkRadius > 0.01f && b.size.y > 0.5f)
+            {
+                var cc = root.AddComponent<CapsuleCollider>();
+                float h = Mathf.Max(2.0f, b.size.y * 0.72f);
+                cc.center = new Vector3(0f, h * 0.5f, 0f);
+                cc.radius = trunkRadius;
+                cc.height = h;
+            }
+            return SavePrefab(root, prefabPath);
         }
 
         private static string SaveMultiLodGlbPrefab(string prefabPath, string glbPath, float trunkRadius, bool addTrunkCollider, bool addBoxCollider = false)
@@ -1919,8 +2253,8 @@ namespace Echoverse.EditorTools
                 CreateBoxPart("DoorHandle", doorPivot.transform, new Vector3(0.95f, 1.05f, 0.15f), new Vector3(0.10f, 0.24f, 0.10f), Vector3.zero, ironMat);
             }
 
-            // Integrated Hinged Window Shutters
-            if (addShutters)
+            // Shutters omitted when wall windows are flush so timber boards never float outside masonry eaves
+            if (false && addShutters)
             {
                 var shL = new GameObject("ShutterPivotL");
                 shL.transform.SetParent(root.transform, false);

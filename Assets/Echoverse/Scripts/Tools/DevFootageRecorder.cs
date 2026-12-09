@@ -57,6 +57,29 @@ namespace Echoverse.Tools
         public float LastAudioPeak { get; private set; }
         public int RollingBufferedFrameCount => _rollingFrames.Count;
 
+        internal static void CaptureCamera(Camera camera, string path, int width = 1920, int height = 1080)
+        {
+            RenderTexture previousTarget = camera.targetTexture;
+            RenderTexture previousActive = RenderTexture.active;
+            RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
+            var pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0f, 0f, target.width, target.height), 0, 0);
+                File.WriteAllBytes(path, pixels.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                Destroy(pixels);
+            }
+        }
+
         private readonly Queue<CapturedFrameEntry> _rollingFrames = new Queue<CapturedFrameEntry>();
         private readonly List<CapturedFrameEntry> _continuousFrames = new List<CapturedFrameEntry>(512);
         private string _rollingSessionDir = string.Empty;
@@ -148,7 +171,7 @@ namespace Echoverse.Tools
             }
             Instance = this;
             if (Application.isPlaying) DontDestroyOnLoad(gameObject);
-            _repoRootCache = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            _repoRootCache = ResolveRepoRoot();
             _gitBranchCache = RunGitShort("rev-parse --abbrev-ref HEAD", "unknown");
             _gitCommitCache = RunGitShort("rev-parse --short HEAD", "nogit");
         }
@@ -972,7 +995,19 @@ namespace Echoverse.Tools
             File.WriteAllText(mdPath, text, new UTF8Encoding(false));
         }
 
-        private string GetRepoRoot() => string.IsNullOrEmpty(_repoRootCache) ? (_repoRootCache = Path.GetFullPath(Path.Combine(Application.dataPath, ".."))) : _repoRootCache;
+        private static string ResolveRepoRoot()
+        {
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            if (!Directory.Exists(Path.Combine(root, "Assets")))
+            {
+                string upTwo = Path.GetFullPath(Path.Combine(root, "..", ".."));
+                if (Directory.Exists(Path.Combine(upTwo, "Assets")))
+                    return upTwo;
+            }
+            return root;
+        }
+
+        private string GetRepoRoot() => string.IsNullOrEmpty(_repoRootCache) ? (_repoRootCache = ResolveRepoRoot()) : _repoRootCache;
         private string GetGitBranch() => string.IsNullOrEmpty(_gitBranchCache) ? (_gitBranchCache = RunGitShort("rev-parse --abbrev-ref HEAD", "unknown")) : _gitBranchCache;
         private string GetGitCommitShort() => string.IsNullOrEmpty(_gitCommitCache) ? (_gitCommitCache = RunGitShort("rev-parse --short HEAD", "nogit")) : _gitCommitCache;
 

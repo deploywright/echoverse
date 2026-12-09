@@ -13,6 +13,8 @@ Shader "Echoverse/RealisticSurfacePBR"
         _SnowAccumulate  ("Top Snow Accumulation Weight", Range(0.0, 1.0)) = 0.85
         _WetDarken       ("Rain Wetness Darkening", Range(0.0, 1.0)) = 0.72
         _Tiling          ("UV Tiling", Vector) = (1, 1, 0, 0)
+        _UseTriplanar    ("Use World Triplanar", Float) = 0.0
+        _TriplanarScale  ("Triplanar Scale", Float) = 0.35
         [HDR] _EmissionColor ("Emission Color", Color) = (0, 0, 0, 1)
     }
 
@@ -71,6 +73,8 @@ Shader "Echoverse/RealisticSurfacePBR"
                 float _Smoothness;
                 float _SnowAccumulate;
                 float _WetDarken;
+                float _UseTriplanar;
+                float _TriplanarScale;
             CBUFFER_END
 
             float _ValleyWetness;
@@ -114,13 +118,52 @@ Shader "Echoverse/RealisticSurfacePBR"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
 
-                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseColor.rgb;
-                half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, IN.uv), _BumpScale);
-                half rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, IN.uv).r;
-                half ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, IN.uv).r;
+                float3 geomN = normalize(IN.normalWS);
+                half3 albedo;
+                half rough;
+                half ao;
+                float3 N;
 
-                float3x3 tbn = float3x3(normalize(IN.tangentWS), normalize(IN.bitangentWS), normalize(IN.normalWS));
-                float3 N = normalize(mul(nTS, tbn));
+                if (_UseTriplanar > 0.5)
+                {
+                    float3 absN = abs(geomN);
+                    float3 blend = pow(absN, 4.0);
+                    blend /= max(0.0001, blend.x + blend.y + blend.z);
+                    float2 ts = float2(_TriplanarScale, _TriplanarScale) * max(float2(0.05, 0.05), _Tiling.xy);
+                    float2 uvX = IN.posWS.zy * ts;
+                    float2 uvY = IN.posWS.xz * ts;
+                    float2 uvZ = IN.posWS.xy * ts;
+
+                    half3 aX = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvX).rgb;
+                    half3 aY = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvY).rgb;
+                    half3 aZ = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvZ).rgb;
+                    albedo = (aX * blend.x + aY * blend.y + aZ * blend.z) * _BaseColor.rgb;
+
+                    rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, uvX).r * blend.x
+                          + SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, uvY).r * blend.y
+                          + SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, uvZ).r * blend.z;
+                    ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, uvX).r * blend.x
+                       + SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, uvY).r * blend.y
+                       + SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, uvZ).r * blend.z;
+
+                    half3 nx = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, uvX), _BumpScale);
+                    half3 ny = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, uvY), _BumpScale);
+                    half3 nz = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, uvZ), _BumpScale);
+                    float3 tX = float3(0.0, nx.y, nx.x) * (geomN.x >= 0 ? 1.0 : -1.0);
+                    float3 tY = float3(ny.x, 0.0, ny.y) * (geomN.y >= 0 ? 1.0 : -1.0);
+                    float3 tZ = float3(nz.x, nz.y, 0.0) * (geomN.z >= 0 ? 1.0 : -1.0);
+                    N = normalize(geomN + tX * blend.x + tY * blend.y + tZ * blend.z);
+                }
+                else
+                {
+                    albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseColor.rgb;
+                    half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, IN.uv), _BumpScale);
+                    rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, IN.uv).r;
+                    ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, IN.uv).r;
+
+                    float3x3 tbn = float3x3(normalize(IN.tangentWS), normalize(IN.bitangentWS), geomN);
+                    N = normalize(mul(nTS, tbn));
+                }
 
                 half smoothness = saturate((1.0h - rough) * (half)_Smoothness * 1.45h);
 

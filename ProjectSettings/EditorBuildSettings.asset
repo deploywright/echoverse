@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity
+    guid: 3bdd019dddd50004ca761ecbb580eee0
+  - enabled: 1
     path: Assets/Echoverse/Scenes/Echoverse.unity
     guid: ebc5aa80e830992488ff671d18cd8efb
   - enabled: 1

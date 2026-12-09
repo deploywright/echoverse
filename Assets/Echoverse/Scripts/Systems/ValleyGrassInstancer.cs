@@ -27,6 +27,16 @@ namespace Echoverse.Systems
         private readonly Matrix4x4[] _scratchBatch = new Matrix4x4[1023];
         private Camera _cachedCam;
 
+        private void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+        }
+
         private void Start()
         {
             if (grassClumpMesh == null || meadowGrassMaterial == null) return;
@@ -64,16 +74,21 @@ namespace Echoverse.Systems
                 Vector3 normal = new Vector3(hL - hR, 3.0f, hD - hU).normalized;
                 if (normal.y < 0.86f) continue; // Avoid rocky cliff walls
 
-                // Higher natural density in lush sunlit East Meadow & Riverbanks, sparser patches under deep pines
-                float meadowBias = x > 18f ? 0.92f : (x < -55f ? 0.55f : 0.72f);
-                float patch = Mathf.PerlinNoise(x * 0.055f + 2.3f, z * 0.055f + 7.1f);
-                if (rand.NextDouble() > meadowBias * (0.45f + 0.75f * patch)) continue;
+                // Organic clustered meadow swaths (avoid isolated polka-dot tufts on bare ground)
+                float meadowBias = x > 18f ? 0.96f : (x < -55f ? 0.76f : 0.88f);
+                float patchMacro = Mathf.PerlinNoise(x * 0.028f + 2.3f, z * 0.028f + 7.1f);
+                float patchMicro = Mathf.PerlinNoise(x * 0.095f + 13.7f, z * 0.095f + 4.9f);
+                float patch = patchMacro * 0.72f + patchMicro * 0.28f;
+                if (patch < 0.36f) continue; // Keep natural bare-earth clearings without stray tufts
+                float clusterProb = Mathf.Clamp01((patch - 0.32f) * 1.65f);
+                if (rand.NextDouble() > meadowBias * clusterProb) continue;
 
                 float yaw = (float)rand.NextDouble() * 360f;
-                float sXZ = Mathf.Lerp(1.05f, 1.85f, (float)rand.NextDouble());
-                float sY = Mathf.Lerp(0.45f, 0.88f, patch * 0.65f + (float)rand.NextDouble() * 0.35f);
+                float edgeSoften = Mathf.SmoothStep(0.36f, 0.62f, patch);
+                float sXZ = Mathf.Lerp(1.45f, 2.35f, (float)rand.NextDouble());
+                float sY = Mathf.Lerp(0.22f, 0.46f, edgeSoften * 0.65f + (float)rand.NextDouble() * 0.35f);
                 Quaternion rot = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.55f)) * Quaternion.Euler(0f, yaw, 0f);
-                Vector3 pos = new Vector3(x, y - 0.04f, z);
+                Vector3 pos = new Vector3(x, y - 0.05f, z);
                 Matrix4x4 mtx = Matrix4x4.TRS(pos, rot, new Vector3(sXZ, sY, sXZ));
 
                 var key = new Vector2Int(Mathf.FloorToInt(x / cellSize), Mathf.FloorToInt(z / cellSize));
@@ -104,14 +119,16 @@ namespace Echoverse.Systems
             }
         }
 
-        private void LateUpdate()
+        private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
         {
-            if (grassClumpMesh == null || meadowGrassMaterial == null || _chunks.Count == 0) return;
-
-            var cam = _cachedCam != null && _cachedCam.isActiveAndEnabled ? _cachedCam : Camera.main;
-            if (cam == null) return;
+            if (cam == null || grassClumpMesh == null || meadowGrassMaterial == null || _chunks.Count == 0) return;
+            if (cam.cameraType != CameraType.Game && cam.cameraType != CameraType.SceneView) return;
             _cachedCam = cam;
+            DrawChunksForCamera(cam);
+        }
 
+        private void DrawChunksForCamera(Camera cam)
+        {
             var hub = WorldEngineHub.Instance;
             QualityPresetType qp = hub != null && hub.Core != null ? hub.Core.QualityPreset : QualityPresetType.High;
 
@@ -155,7 +172,7 @@ namespace Echoverse.Systems
                     System.Array.Copy(chunk.AllMatrices, offset, _scratchBatch, 0, batch);
                     Graphics.DrawMeshInstanced(
                         grassClumpMesh, 0, meadowGrassMaterial, _scratchBatch, batch,
-                        null, ShadowCastingMode.Off, true, 0, null);
+                        null, ShadowCastingMode.Off, true, 0, cam);
                     offset += batch;
                 }
             }

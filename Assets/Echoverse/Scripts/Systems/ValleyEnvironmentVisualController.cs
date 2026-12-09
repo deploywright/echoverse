@@ -1,4 +1,5 @@
 using Echoverse.World;
+using Echoverse.Exploration;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -12,14 +13,17 @@ namespace Echoverse.Systems
     {
         [Header("Scene References (Serialized by Builder)")]
         public Terrain valleyTerrain;
+        public ExplorationSurface explorationSurface;
         public Material skyMaterial;
         public Light mainDirectionalLight;
         public Light nightMoonFillLight;
+        public Light[] localNightLights;
         public Transform highlandLakeWater;
         public Transform plungePoolWater;
         public Transform mainRiverWater;
         public Transform tributaryWater;
         public Transform waterfallSheet;
+        public Renderer waterfallImpactPool;
         public Transform roadFloodWater;
         public Renderer roadFloodRenderer;
 
@@ -68,6 +72,9 @@ namespace Echoverse.Systems
         private static readonly int PropRain = Shader.PropertyToID("_ValleyRain");
         private static readonly int PropBurnSpots = Shader.PropertyToID("_ValleyBurnSpots");
 
+        private MaterialPropertyBlock _waterfallImpactBlock;
+        private Vector4 _authoredWaterfallImpact;
+        private static readonly int PropCascadeImpact = Shader.PropertyToID("_CascadeImpact");
         private static readonly int PropWaterFlow = Shader.PropertyToID("_ValleyWaterFlow");
         private static readonly int PropWindStrength = Shader.PropertyToID("_ValleyWindStrength");
         private static readonly int PropWindDirRad = Shader.PropertyToID("_ValleyWindDirRad");
@@ -83,6 +90,7 @@ namespace Echoverse.Systems
         private static readonly int PropStars = Shader.PropertyToID("_ValleyStarIntensity");
         private static readonly int PropAurora = Shader.PropertyToID("_ValleyAuroraIntensity");
         private static readonly int PropLightning = Shader.PropertyToID("_ValleyLightningFlash");
+        private static readonly int PropNightHdriExp = Shader.PropertyToID("_NightHdriExposure");
 
         private void Start()
         {
@@ -117,6 +125,12 @@ namespace Echoverse.Systems
         private void Awake()
         {
             if (roadFloodRenderer != null) _floodMatInstance = roadFloodRenderer.material;
+            if (waterfallImpactPool != null && waterfallImpactPool.sharedMaterial != null
+                && waterfallImpactPool.sharedMaterial.HasProperty(PropCascadeImpact))
+            {
+                _waterfallImpactBlock = new MaterialPropertyBlock();
+                _authoredWaterfallImpact = waterfallImpactPool.sharedMaterial.GetVector(PropCascadeImpact);
+            }
         }
 
         private void Update()
@@ -194,6 +208,15 @@ namespace Echoverse.Systems
                 mainRiverWater.position = p;
             }
 
+            if (_waterfallImpactBlock != null && waterfallImpactPool != null)
+            {
+                var impact = _authoredWaterfallImpact;
+                impact.w *= Mathf.InverseLerp(0.03f, 0.8f, core.WaterfallFlow);
+                waterfallImpactPool.GetPropertyBlock(_waterfallImpactBlock);
+                _waterfallImpactBlock.SetVector(PropCascadeImpact, impact);
+                waterfallImpactPool.SetPropertyBlock(_waterfallImpactBlock);
+            }
+
             if (waterfallSheet != null)
             {
                 float wScaleX = Mathf.Lerp(0.32f, 1.35f, Mathf.Clamp01(core.WaterfallFlow));
@@ -268,6 +291,9 @@ namespace Echoverse.Systems
                 Shader.SetGlobalFloat(PropStars, (1f - dayFactor) * (1f - core.CloudCoverage * 0.75f));
                 Shader.SetGlobalFloat(PropAurora, core.AuroraActive ? Mathf.Clamp01(0.45f + (1f - dayFactor) * 0.55f) : 0f);
                 Shader.SetGlobalFloat(PropLightning, core.LightningFlash);
+                float nightExp = Mathf.Lerp(0.12f, 1.0f, dayFactor) * (1f - storm * 0.30f);
+                Shader.SetGlobalFloat(PropNightHdriExp, nightExp);
+                if (skyMaterial.HasProperty(PropNightHdriExp)) skyMaterial.SetFloat(PropNightHdriExp, nightExp);
             }
 
             if (mainDirectionalLight != null)
@@ -277,17 +303,21 @@ namespace Echoverse.Systems
                 if (activeDir.y > -0.1f) activeDir.y = -0.18f;
                 mainDirectionalLight.transform.forward = activeDir.normalized;
                 float flashBoost = core.LightningFlash * 2.2f;
-                float dayInt = Mathf.Lerp(0.30f, 1.44f, dayFactor) * (1f - storm * 0.44f);
+                float dayInt = Mathf.Lerp(0.24f, 1.48f, dayFactor) * (1f - storm * 0.44f);
                 mainDirectionalLight.intensity = dayInt + flashBoost;
                 mainDirectionalLight.color = flashBoost > 0.2f ? new Color(0.84f, 0.90f, 1.0f) : sunCol;
             }
 
             if (nightMoonFillLight != null)
             {
-                // Guarantees readable storm/night lighting without blowing out day brightness
-                nightMoonFillLight.intensity = Mathf.Lerp(0.48f, 0.08f, dayFactor) + storm * 0.16f;
-                nightMoonFillLight.color = new Color(0.46f, 0.58f, 0.82f);
+                // Crisp starlit night shadows with warm lantern contrast (never milky daytime night!)
+                nightMoonFillLight.intensity = Mathf.Lerp(0.26f, 0.05f, dayFactor) + storm * 0.14f;
+                nightMoonFillLight.color = new Color(0.42f, 0.54f, 0.80f);
             }
+            if (localNightLights != null)
+                foreach (Light light in localNightLights)
+                    if (light != null)
+                        light.enabled = core.VillageLightsOn;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = zCol * (0.48f + dayFactor * 0.46f);
@@ -358,9 +388,10 @@ namespace Echoverse.Systems
         {
             var cam = Camera.main;
             Vector3 followPos = cam != null ? cam.transform.position : Vector3.zero;
+            float groundHeight = ExplorationSurface.GroundAt(explorationSurface, followPos);
             Vector3 weatherOrigin = new Vector3(
                 Mathf.Clamp(followPos.x, -220f, 220f),
-                Mathf.Max(followPos.y + 18f, WorldTopology.SampleHeight(followPos.x, followPos.z) + 22f),
+                Mathf.Max(followPos.y + 18f, groundHeight + 22f),
                 Mathf.Clamp(followPos.z, -220f, 220f));
 
             float qMult = qualityManager != null ? qualityManager.ActiveParticleDensityMultiplier : 1.0f;
@@ -368,10 +399,10 @@ namespace Echoverse.Systems
             Vector3 windVec = new Vector3(Mathf.Sin(windRad), 0f, Mathf.Cos(windRad)) * (core.WindStrength * 14f);
 
             UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f * qMult, windVec + Vector3.down * 24f);
-            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
+            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, groundHeight + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
             UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f * qMult, windVec * 0.7f + Vector3.down * 3.8f);
             UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f * qMult, windVec * 0.85f + Vector3.down * 30f);
-            UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, WorldTopology.SampleHeight(followPos.x, followPos.z) + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
+            UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, groundHeight + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
 
             if (mistParticles != null)
             {

@@ -78,15 +78,14 @@ namespace Echoverse.Exploration
             _bootTex = GenerateBootTexture(64, 64);
             _hoofTex = GenerateHoofTexture(64, 64);
 
-            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
-            _printMat = new Material(sh);
-            _printMat.SetFloat("_Surface", 1f);
-            _printMat.SetFloat("_Blend", 0f);
-            _printMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            _printMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            _printMat.SetInt("_ZWrite", 0);
-            _printMat.renderQueue = 2500;
-            _printMat.enableInstancing = true;
+            // An explicit Resources dependency keeps the shader in scene-only standalone builds.
+            Shader shader = Resources.Load<Shader>("GroundPrint");
+            if (shader == null)
+            {
+                Debug.LogError("Ground print shader resource is missing.");
+                return;
+            }
+            _printMat = new Material(shader);
 
             _quadMesh = new Mesh { name = "GroundPrintQuad" };
             _quadMesh.vertices = new[]
@@ -177,6 +176,9 @@ namespace Echoverse.Exploration
             float sideOffset = (kind == GroundPrintKind.Hoofstep ? 0.24f : 0.14f) * (rightSide ? 1f : -1f);
             Vector3 placePos = groundPos + rightVec * sideOffset + upNormal * 0.022f;
 
+            if (_slots.Count == 0)
+                return;
+
             var slot = _slots[_cursor];
             _cursor = (_cursor + 1) % _slots.Count;
 
@@ -196,9 +198,7 @@ namespace Echoverse.Exploration
             slot.Active = true;
 
             slot.Mpb.SetTexture("_BaseMap", kind == GroundPrintKind.Hoofstep ? _hoofTex : _bootTex);
-            slot.Mpb.SetTexture("_MainTex", kind == GroundPrintKind.Hoofstep ? _hoofTex : _bootTex);
             slot.Mpb.SetColor("_BaseColor", new Color(tint.r, tint.g, tint.b, slot.MaxAlpha));
-            slot.Mpb.SetColor("_Color", new Color(tint.r, tint.g, tint.b, slot.MaxAlpha));
             slot.Renderer.SetPropertyBlock(slot.Mpb);
             slot.Go.SetActive(true);
         }
@@ -222,7 +222,6 @@ namespace Echoverse.Exploration
                     float fade = 1f - Mathf.InverseLerp(lifetimeSeconds * 0.6f, lifetimeSeconds, age);
                     float a = s.MaxAlpha * fade;
                     s.Mpb.SetColor("_BaseColor", new Color(s.Tint.r, s.Tint.g, s.Tint.b, a));
-                    s.Mpb.SetColor("_Color", new Color(s.Tint.r, s.Tint.g, s.Tint.b, a));
                     s.Renderer.SetPropertyBlock(s.Mpb);
                 }
             }

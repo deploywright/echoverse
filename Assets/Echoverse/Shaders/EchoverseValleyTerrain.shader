@@ -2,6 +2,7 @@ Shader "Echoverse/ValleyTerrainDynamic"
 {
     Properties
     {
+        _UseMeshControlUV ("Use Terrain Mesh UV for Control Map", Float) = 0
         _Control   ("Control (RGBA)", 2D) = "red" {}
         _GrassTex  ("Grass (R)", 2D) = "white" {}
         _GrassNorm ("Grass Normal", 2D) = "bump" {}
@@ -71,6 +72,7 @@ Shader "Echoverse/ValleyTerrainDynamic"
             TEXTURE2D(_BurnTex);
 
             CBUFFER_START(UnityPerMaterial)
+                float _UseMeshControlUV;
                 float _TileScale;
                 float _BumpStrength;
             CBUFFER_END
@@ -157,11 +159,10 @@ Shader "Echoverse/ValleyTerrainDynamic"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float3 geoN = normalize(cross(ddx(IN.posWS), ddy(IN.posWS)));
-                float3 baseN = normalize(lerp(IN.normalWS, geoN, 0.30));
+                float3 baseN = normalize(IN.normalWS);
                 if (baseN.y < 0) baseN = -baseN;
 
-                float2 splatUv = saturate((IN.posWS.xz + 300.0) / 600.0);
+                float2 splatUv = saturate(lerp((IN.posWS.xz + 450.0) / 900.0, IN.uv, _UseMeshControlUV));
                 half4 splat = SAMPLE_TEXTURE2D(_Control, sampler_Control, splatUv);
 
                 // Break up splat boundaries with organic high-frequency soil/grass noise
@@ -189,11 +190,11 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 half3 cMoss = SAMPLE_TEXTURE2D(_MossTex, sampler_GrassTex, wuv * 0.85).rgb * 0.82h;
                 half3 cBurn = SAMPLE_TEXTURE2D(_BurnTex, sampler_GrassTex, wuv * 1.4).rgb;
 
-                // Macro variation for believable sweeping valley fields & strata
+                // Macro variation for believable sweeping valley fields & strata (RDR2-inspired natural sage/olive/golden)
                 float macroPatch = vnoise(IN.posWS.xz * 0.020);
                 float midPatch   = vnoise(IN.posWS.xz * 0.085 + 11.4);
-                float microVar   = lerp(0.86, 1.14, midPatch);
-                cGrass *= lerp(half3(0.76, 0.86, 0.66), half3(1.06, 1.05, 0.78), macroPatch) * microVar;
+                float microVar   = lerp(0.84, 1.12, midPatch);
+                cGrass *= lerp(half3(0.58, 0.64, 0.46), half3(0.86, 0.80, 0.56), macroPatch) * microVar;
                 cSoil  *= lerp(0.85h, 1.12h, midPatch);
                 half3 roadGravelMix = lerp(cRoad, cSoil * 0.82h, saturate(vnoise(IN.posWS.xz * 0.85) - 0.35) * 0.48h);
                 cRoad  = roadGravelMix * lerp(0.82h, 1.06h, vnoise(IN.posWS.xz * 0.42)) * half3(0.95, 0.89, 0.80);
@@ -246,11 +247,12 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 smoothness = lerp(smoothness, 0.94h, puddleMask);
                 N = normalize(lerp(N, float3(0, 1, 0), puddleMask * 0.85));
 
-                // Alpine height snow + winter valley snowfall accumulation
-                float altSnow = saturate((IN.posWS.y - _ValleySnowLineY) * 0.085);
-                float snowSlope = saturate((baseN.y - 0.34) * 2.6);
-                float snowNoise = (vnoise(IN.posWS.xz * 0.10) - 0.5) * 0.26;
-                float snowFactor = smoothstep(0.14, 0.62, saturate(max(_ValleySnow * 1.18, altSnow) * snowSlope) + snowNoise);
+                // Alpine height snow + winter valley snowfall accumulation (smooth organic ridge transition, no triangle teeth)
+                float snowFbm = vnoise(IN.posWS.xz * 0.065) * 0.65 + vnoise(IN.posWS.xz * 0.24) * 0.35;
+                float altSnow = saturate((IN.posWS.y - _ValleySnowLineY + (snowFbm - 0.5) * 8.0) * 0.075);
+                float snowSlope = saturate((baseN.y - 0.30) * 2.2);
+                float snowNoise = (snowFbm - 0.5) * 0.30;
+                float snowFactor = smoothstep(0.10, 0.82, saturate(max(_ValleySnow * 1.18, altSnow) * snowSlope) + snowNoise);
                 albedo = lerp(albedo, cSnow, snowFactor);
                 albedo = lerp(albedo, lerp(albedo, half3(0.84, 0.91, 0.98), 0.34h), _ValleyFrost * (1.0h - snowFactor));
                 float3 Nsnow = normalize(T * nSnow.x + B * nSnow.y + baseN * nSnow.z);

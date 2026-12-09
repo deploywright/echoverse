@@ -132,13 +132,17 @@ Shader "Echoverse/RealisticFoliage"
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
-                clip(tex.a - _Cutoff);
+                bool isMeadowGrass = (_GrassRootHeight > 0.01);
+                float2 uvPx = IN.uv * 1024.0;
+                float mipSpan = max(length(ddx(uvPx)), length(ddy(uvPx)));
+                float mipBoost = clamp(log2(max(mipSpan, 1.0)), 0.0, 4.0) * 0.16;
+                half alphaSample = tex.a * (1.0h + (half)mipBoost * (isMeadowGrass ? 0.35h : 1.15h));
+                clip(alphaSample - _Cutoff);
 
                 half3 nTS = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_MainTex, IN.uv));
                 float3x3 tbn = float3x3(normalize(IN.tangentWS), normalize(IN.bitangentWS), normalize(IN.normalWS));
                 float3 N = normalize(mul(nTS, tbn));
                 N *= (facing >= 0.0h) ? 1.0h : -1.0h;
-                bool isMeadowGrass = (_GrassRootHeight > 0.01);
                 if (isMeadowGrass)
                 {
                     // Prevent double-sided grass backfaces from flipping normal straight into ground (0,-1,0)
@@ -146,8 +150,21 @@ Shader "Echoverse/RealisticFoliage"
                 }
 
                 half3 albedo = tex.rgb * _BaseColor.rgb;
-                // Natural per-instance warmth variation (never clone green!)
-                albedo *= lerp(half3(0.86, 0.90, 0.84), half3(1.12, 1.08, 0.92), IN.instanceHue);
+                if (isMeadowGrass)
+                {
+                    // Harmonize meadow grass blades smoothly with sunlit warm olive-ochre valley floor
+                    half3 bladeTex = tex.rgb * _BaseColor.rgb;
+                    half bladeLuma = saturate(dot(bladeTex, half3(0.299h, 0.587h, 0.114h)) * 2.1h);
+                    half3 warmOlive = lerp(half3(0.30h, 0.28h, 0.12h), half3(0.24h, 0.26h, 0.10h), IN.instanceHue);
+                    albedo = warmOlive * lerp(0.86h, 1.14h, bladeLuma);
+                    half3 rootGround = half3(0.30h, 0.24h, 0.10h);
+                    albedo = lerp(rootGround, albedo, smoothstep(0.0h, 0.62h, (half)IN.uv.y));
+                }
+                else
+                {
+                    // Natural per-instance warmth variation (never clone green!)
+                    albedo *= lerp(half3(0.92, 0.96, 0.88), half3(1.22, 1.18, 0.98), IN.instanceHue);
+                }
 
                 if (_IsDeciduous > 0.5)
                 {
@@ -168,7 +185,9 @@ Shader "Echoverse/RealisticFoliage"
                 inputData.positionWS = IN.posWS;
                 inputData.normalWS = N;
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.posWS);
-                inputData.shadowCoord = TransformWorldToShadowCoord(IN.posWS);
+                // Offset meadow grass shadow sampling upward so terrain mesh never self-shadows blades rooted into the ground
+                float3 shadowSamplePos = isMeadowGrass ? (IN.posWS + float3(0.0, 0.55, 0.0)) : IN.posWS;
+                inputData.shadowCoord = TransformWorldToShadowCoord(shadowSamplePos);
                 inputData.bakedGI = SampleSH(N);
                 inputData.fogCoord = IN.fogCoord;
 
@@ -177,8 +196,22 @@ Shader "Echoverse/RealisticFoliage"
                 surfaceData.metallic = 0.0h;
                 surfaceData.specular = half3(0.14h, 0.14h, 0.14h);
                 surfaceData.smoothness = lerp((half)_Smoothness, 0.68h, _ValleyWetness * 0.65h);
-                surfaceData.occlusion = lerp(isMeadowGrass ? 0.86h : 0.58h, 1.0h, saturate(IN.uv.y * 0.85h + 0.25h));
+                surfaceData.occlusion = lerp(isMeadowGrass ? 0.94h : 0.72h, 1.0h, saturate(IN.uv.y * 0.85h + 0.25h));
                 surfaceData.alpha = 1.0h;
+
+                if (isMeadowGrass)
+                {
+                    // Sample upward-offset shadowCoord so terrain never self-shadows turf while trees/structures cast soft shadows
+                    Light sun = GetMainLight(inputData.shadowCoord);
+                    half shadowFactor = lerp(0.45h, 1.0h, sun.shadowAttenuation);
+                    half ndotl = saturate(dot(float3(0.0, 1.0, 0.0), sun.direction)) * 0.78h + 0.22h;
+                    half3 directLit = albedo * sun.color * (ndotl * shadowFactor);
+                    half3 giLit = albedo * (SampleSH(float3(0.0, 1.0, 0.0)) * 0.45h + sun.color * 0.14h);
+                    float backDot = pow(saturate(dot(inputData.viewDirectionWS, -sun.direction)), 3.0);
+                    half3 grassSss = _SubsurfaceColor.rgb * sun.color * (backDot * _SubsurfaceStrength * 0.35h * shadowFactor) * (1.0h - snowTop * 0.85h);
+                    half3 grassFinal = MixFog(directLit + giLit + albedo * grassSss, IN.fogCoord);
+                    return half4(grassFinal, 1.0h);
+                }
 
                 half4 lit = UniversalFragmentPBR(inputData, surfaceData);
 
@@ -210,7 +243,19 @@ Shader "Echoverse/RealisticFoliage"
             struct Varyings { float4 positionHCS : SV_POSITION; float2 uv : TEXCOORD0; };
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            float _Cutoff;
+            TEXTURE2D(_BumpMap);
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _AutumnColor;
+                half4 _SubsurfaceColor;
+                float _SubsurfaceStrength;
+                float _Cutoff;
+                float _Smoothness;
+                float _WindAmplitude;
+                float _WindFlutter;
+                float _IsDeciduous;
+                float _GrassRootHeight;
+            CBUFFER_END
             float3 _LightDirection;
 
             Varyings ShadowVert(Attributes IN)
@@ -247,7 +292,19 @@ Shader "Echoverse/RealisticFoliage"
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionHCS : SV_POSITION; float2 uv : TEXCOORD0; };
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            float _Cutoff;
+            TEXTURE2D(_BumpMap);
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _AutumnColor;
+                half4 _SubsurfaceColor;
+                float _SubsurfaceStrength;
+                float _Cutoff;
+                float _Smoothness;
+                float _WindAmplitude;
+                float _WindFlutter;
+                float _IsDeciduous;
+                float _GrassRootHeight;
+            CBUFFER_END
 
             Varyings DepthVert(Attributes IN)
             {

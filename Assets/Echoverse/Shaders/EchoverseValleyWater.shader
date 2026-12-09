@@ -11,6 +11,10 @@ Shader "Echoverse/ValleyWaterDynamic"
         _FlowScale    ("Flow Tile Scale", Float) = 0.085
         _IsWaterfall  ("Is Waterfall Sheet", Float) = 0.0
         _ShoreFeather ("Shoreline Feather", Float) = 0.28
+        _ShoreFoamStrength ("Shore Foam Strength", Range(0, 1)) = 1
+        _ShoreFoamBreakup ("Shore Foam Breakup", Range(0, 1)) = 0
+        _CascadeBreakup ("Cascade Stream Breakup", Range(0, 1)) = 0
+        _CascadeImpact ("Cascade Impact XZ, Radius, Strength", Vector) = (0, 0, 1, 0)
     }
     SubShader
     {
@@ -61,6 +65,10 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float _FlowScale;
                 float _IsWaterfall;
                 float _ShoreFeather;
+                float _ShoreFoamStrength;
+                float _ShoreFoamBreakup;
+                float _CascadeBreakup;
+                float4 _CascadeImpact;
             CBUFFER_END
 
             float _ValleyWaterFlow;
@@ -147,6 +155,10 @@ Shader "Echoverse/ValleyWaterDynamic"
                     float foamAmount = saturate((turbulent - 0.28) * 1.58 + crestBoost + midStepLedge + plungeBoost);
                     half3 coreAqua = lerp(_DeepColor.rgb * 0.85h, _ShallowColor.rgb, 0.65h) * (mainLight.color * 0.64h + SampleSH(N) * 0.58h);
                     half3 foamLit = _FoamColor.rgb * (mainLight.color * 0.78h + SampleSH(N) * 0.52h);
+                    float channel = vnoise(float2(IN.uv.x * 8.0, IN.uv.y * 1.7 + _Time.y * speed * 0.24));
+                    float ribbons = smoothstep(0.33, 0.72, channel * 0.78 + streakA * 0.22);
+                    float aeration = saturate(ribbons * turbulent * 1.65 + crestBoost * 0.42 + plungeBoost * 0.72);
+                    foamAmount = lerp(foamAmount, aeration, _CascadeBreakup);
                     half3 wfCol = lerp(coreAqua, foamLit, foamAmount);
 
                     // Subtle sunlight sparkle on falling whitewater
@@ -156,6 +168,7 @@ Shader "Echoverse/ValleyWaterDynamic"
 
                     wfCol = MixFog(wfCol, IN.fogCoord);
                     half wfAlpha = saturate(lerp(0.52h, 0.94h, foamAmount)) * edgeBreak * topBottomFade;
+                    wfAlpha *= lerp(1.0, lerp(0.12, 0.80, ribbons), _CascadeBreakup);
                     return half4(wfCol, wfAlpha);
                 }
 
@@ -214,8 +227,23 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float shoreFoamNoise = vnoise(IN.posWS.xz * 2.05 + float2(_Time.y * 0.38, -_Time.y * 0.48));
                 float contactRing = saturate(1.0 - waterDepth / 0.24) * 0.58;
                 float shoreFoam = max(contactRing, saturate(1.0 - waterDepth / 0.72) * smoothstep(0.24, 0.64, shoreFoamNoise));
+                float patch = smoothstep(0.34, 0.67, shoreFoamNoise);
+                shoreFoam *= _ShoreFoamStrength * lerp(1.0, patch, _ShoreFoamBreakup);
                 float currentFoam = saturate((abs(nA.x + nB.y) * 1.55 - 0.68) * (0.38 + _ValleyWaterFlow * 0.78) + rRing * 0.85);
-                float totalFoam = saturate(max(shoreFoam * 0.88, currentFoam * 0.44)) * (1.0 - _ValleyIceCoverage * 0.85);
+                float impactFoam = 0.0;
+                if (_CascadeImpact.w > 0.0)
+                {
+                    float2 impact = IN.posWS.xz - _CascadeImpact.xy;
+                    float range = length(impact * float2(1.0, 0.65)) / max(0.01, _CascadeImpact.z);
+                    float2 drift = float2(_Time.y * 0.23, _Time.y * 0.8);
+                    float turbulence = vnoise(impact * 1.7 + drift) * 0.7
+                        + vnoise(impact * 5.4 - drift * 1.6) * 0.3;
+                    float envelope = 1.0 - smoothstep(0.10, 1.0, range + (turbulence - 0.5) * 0.23);
+                    float contact = 1.0 - smoothstep(0.04, 0.30, range);
+                    impactFoam = max(contact * 0.85, envelope * smoothstep(0.32, 0.73, turbulence)) * _CascadeImpact.w;
+                }
+                float totalFoam = saturate(max(max(shoreFoam * 0.88, currentFoam * 0.44), impactFoam))
+                    * (1.0 - _ValleyIceCoverage * 0.85);
 
                 half3 foamTint = (_FoamColor.rgb + _MusicAccentColor.rgb * (_MusicEnergy * 0.20h)) * (mainLight.color * 0.72h + envAmb * 0.45h + 0.06h);
                 waterCol = lerp(waterCol, foamTint, totalFoam);

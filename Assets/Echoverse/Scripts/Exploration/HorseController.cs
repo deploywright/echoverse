@@ -35,7 +35,10 @@ namespace Echoverse.Exploration
 
         [Header("References")]
         public Transform riderSeatAnchor;
+        public ExplorationSurface explorationSurface;
         public Animator horseAnimator;
+        public bool alignFrontHooves = true;
+        public bool alignHindHooves = true;
         public AudioSource horseAudioSource;
         public AudioClip clipHoofWalk;
         public AudioClip clipHoofTrot;
@@ -55,6 +58,14 @@ namespace Echoverse.Exploration
         private bool _isAutoRiding;
         private Vector3 _autoRideWorldDir;
         private HorseGait _autoRideTargetGait;
+        private readonly FrontLeg[] _frontLegs = new FrontLeg[2];
+        private readonly FrontLeg[] _hindLegs = new FrontLeg[2];
+        private readonly RaycastHit[] _groundHits = new RaycastHit[8];
+
+        private struct FrontLeg
+        {
+            public Transform upper, lower, ankle, marker;
+        }
 
         public HorseGait CurrentGait { get; private set; } = HorseGait.Idle;
         public HorseGait RequestedGait { get; private set; } = HorseGait.Trot;
@@ -71,11 +82,16 @@ namespace Echoverse.Exploration
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
+            if (_cc != null) _cc.minMoveDistance = 0f;
             if (horseAnimator == null)
                 horseAnimator = GetComponentInChildren<Animator>(true);
             if (riderSeatAnchor == null)
                 riderSeatAnchor = FindDeepChild(transform, "RiderSeat") ?? FindDeepChild(transform, "spine_2") ?? transform;
             _tailBone = FindDeepChild(transform, "tail_1") ?? FindDeepChild(transform, "tail_01") ?? FindDeepChild(transform, "tail");
+            _frontLegs[0] = FindFrontLeg("l");
+            _frontLegs[1] = FindFrontLeg("r");
+            _hindLegs[0] = FindHindLeg("l");
+            _hindLegs[1] = FindHindLeg("r");
         }
 
         private void Start()
@@ -99,7 +115,7 @@ namespace Echoverse.Exploration
             }
             else
             {
-                p.y = WorldTopology.SampleHeight(p.x, p.z) + 0.05f;
+                p.y = ExplorationSurface.GroundAt(explorationSurface, p) + 0.05f;
             }
             if (_cc != null)
             {
@@ -206,7 +222,7 @@ namespace Echoverse.Exploration
                 return;
             }
 
-            if (!IsRidden)
+            if (!IsRidden && !_isAutoRiding)
             {
                 if (IsBeingRecalled)
                     return;
@@ -327,9 +343,9 @@ namespace Echoverse.Exploration
             var core = WorldEngineHub.Instance?.Core;
             Vector3 p = transform.position;
             float mod = 1f;
-            if (WorldTopology.IsInRiverOrLakeWater(p.x, p.z, out float waterY))
+            if (ExplorationSurface.TryWaterAt(explorationSurface, p, out float waterY))
             {
-                float bedY = WorldTopology.SampleHeight(p.x, p.z);
+                float bedY = ExplorationSurface.GroundAt(explorationSurface, p);
                 if (waterY - bedY > 0.2f) mod *= 0.52f;
             }
             else if (core != null && core.SnowAccumulation > 0.25f)
@@ -345,16 +361,17 @@ namespace Echoverse.Exploration
 
         private void ApplyGravityAndMove(Vector3 moveDir, float speed, float dt)
         {
-            if (_cc.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -3.0f;
+            bool wasGrounded = _cc.isGrounded;
+            if (wasGrounded && _verticalVelocity < 0f) _verticalVelocity = -6.5f;
             else _verticalVelocity += gravity * dt;
 
             // Block wading into deep Highland Lake / deep mid-river outside CreativeMode
             Vector3 nextXZ = transform.position + moveDir * (speed * dt + 0.9f);
             var mgr = ExperienceModeManager.Instance;
             bool creative = mgr != null && mgr.AllowsFreeCameraOrCreativeBypass;
-            if (!creative && speed > 0.05f && WorldTopology.IsInRiverOrLakeWater(nextXZ.x, nextXZ.z, out float wy))
+            if (!creative && speed > 0.05f && ExplorationSurface.TryWaterAt(explorationSurface, nextXZ, out float wy))
             {
-                float bedY = WorldTopology.SampleHeight(nextXZ.x, nextXZ.z);
+                float bedY = ExplorationSurface.GroundAt(explorationSurface, nextXZ);
                 bool onBridge = Physics.Raycast(new Vector3(nextXZ.x, wy + 3f, nextXZ.z),
                     Vector3.down, out RaycastHit hit, 3.6f, ~0, QueryTriggerInteraction.Ignore) && hit.point.y >= wy - 0.1f;
                 if (!onBridge && wy - bedY > 1.25f)
@@ -365,12 +382,44 @@ namespace Echoverse.Exploration
             vel.y = _verticalVelocity;
             _cc.Move(vel * dt);
 
-            float lim = WorldTopology.HalfSize - 14f;
+            // Keep horse reliably grounded across convex slope crests and mesh quadrant seams at high FPS
+            if (!_cc.isGrounded && _verticalVelocity <= 0f)
+            {
+                float maxSnap = wasGrounded ? Mathf.Max(0.68f, _cc.stepOffset + 0.18f) : 0.22f;
+                Vector3 probeOrigin = transform.position + Vector3.up * 0.45f;
+                int hitCount = Physics.RaycastNonAlloc(probeOrigin, Vector3.down, _groundHits, 0.45f + maxSnap, ~0, QueryTriggerInteraction.Ignore);
+                float bestY = float.NegativeInfinity;
+                bool foundGround = false;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    var h = _groundHits[i];
+                    if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+                    if (h.point.y > transform.position.y + 0.15f) continue;
+                    if (h.point.y > bestY)
+                    {
+                        bestY = h.point.y;
+                        foundGround = true;
+                    }
+                }
+
+                if (foundGround)
+                {
+                    float gap = transform.position.y - bestY;
+                    if (gap <= maxSnap)
+                    {
+                        _cc.Move(Vector3.down * (Mathf.Max(0.05f, gap) + _cc.skinWidth + 0.02f));
+                        if (_cc.isGrounded)
+                            _verticalVelocity = -6.5f;
+                    }
+                }
+            }
+
             Vector3 pos = transform.position;
-            if (Mathf.Abs(pos.x) > lim || Mathf.Abs(pos.z) > lim)
+            Vector3 clamped = ExplorationSurface.ClampToGroundArea(explorationSurface, pos, 14f);
+            if (pos.x != clamped.x || pos.z != clamped.z)
             {
                 _cc.enabled = false;
-                transform.position = new Vector3(Mathf.Clamp(pos.x, -lim, lim), pos.y, Mathf.Clamp(pos.z, -lim, lim));
+                transform.position = clamped;
                 _cc.enabled = true;
             }
         }
@@ -396,12 +445,82 @@ namespace Echoverse.Exploration
 
         private void LateUpdate()
         {
+            if (horseAnimator != null &&
+                horseAnimator.isActiveAndEnabled && CurrentGait <= HorseGait.Trot && _cc.isGrounded)
+            {
+                if (alignFrontHooves)
+                {
+                    RaiseFrontHoof(_frontLegs[0], 0.055f);
+                    RaiseFrontHoof(_frontLegs[1], 0.044f);
+                }
+                if (alignHindHooves)
+                {
+                    RaiseFrontHoof(_hindLegs[0], 0.050f);
+                    RaiseFrontHoof(_hindLegs[1], 0.045f);
+                }
+            }
             if (_tailBone != null)
             {
                 _secondaryPhase += Time.deltaTime * (1.8f + Mathf.Abs(_currentSpeed) * 0.65f);
                 float swish = Mathf.Sin(_secondaryPhase) * (6f + Mathf.Clamp01(Mathf.Abs(_currentSpeed) / gallopSpeed) * 14f);
                 _tailBone.localRotation *= Quaternion.Euler(0f, swish * 0.015f, 0f);
             }
+        }
+
+        private FrontLeg FindFrontLeg(string side)
+        {
+            return new FrontLeg
+            {
+                upper = FindDeepChild(transform, "front_leg_upper_" + side),
+                lower = FindDeepChild(transform, "front_leg_lower_" + side),
+                ankle = FindDeepChild(transform, "front_leg_ankle_" + side),
+                marker = FindDeepChild(transform, "front_leg_leaf_" + side) ?? FindDeepChild(transform, "front_leg_foot_" + side)
+            };
+        }
+
+        private FrontLeg FindHindLeg(string side)
+        {
+            return new FrontLeg
+            {
+                upper = FindDeepChild(transform, "back_leg_upper_" + side),
+                lower = FindDeepChild(transform, "back_leg_lower_" + side),
+                ankle = FindDeepChild(transform, "back_leg_ankle_" + side),
+                marker = FindDeepChild(transform, "back_leg_leaf_" + side) ?? FindDeepChild(transform, "back_leg_toe_" + side)
+            };
+        }
+
+        private void RaiseFrontHoof(FrontLeg leg, float soleOffset)
+        {
+            if (leg.upper == null || leg.lower == null || leg.ankle == null || leg.marker == null)
+                return;
+            Vector3 marker = leg.marker.position;
+            float lift = ExplorationSurface.GroundAt(explorationSurface, marker) + soleOffset - marker.y;
+            if (lift <= 0.002f)
+                return;
+
+            Vector3 shoulder = leg.upper.position;
+            Vector3 knee = leg.lower.position;
+            Vector3 ankle = leg.ankle.position;
+            Vector3 toward = ankle + Vector3.up * Mathf.Min(lift, 0.17f) - shoulder;
+            float upperLength = Vector3.Distance(shoulder, knee);
+            float lowerLength = Vector3.Distance(knee, ankle);
+            float distance = Mathf.Clamp(toward.magnitude,
+                Mathf.Abs(upperLength - lowerLength) + 0.001f, upperLength + lowerLength - 0.001f);
+            Vector3 axis = toward.normalized;
+            Vector3 bend = Vector3.ProjectOnPlane(knee - shoulder, axis).normalized;
+            if (bend.sqrMagnitude < 0.5f)
+                return;
+
+            float along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance)
+                / (2f * distance);
+            float offset = Mathf.Sqrt(Mathf.Max(0f, upperLength * upperLength - along * along));
+            Vector3 targetKnee = shoulder + axis * along + bend * offset;
+            Vector3 targetAnkle = shoulder + axis * distance;
+            Quaternion ankleRotation = leg.ankle.rotation;
+            leg.upper.rotation = Quaternion.FromToRotation(knee - shoulder, targetKnee - shoulder) * leg.upper.rotation;
+            leg.lower.rotation = Quaternion.FromToRotation(leg.ankle.position - leg.lower.position,
+                targetAnkle - leg.lower.position) * leg.lower.rotation;
+            leg.ankle.rotation = ankleRotation;
         }
 
         private void UpdateHorseAnimator()
@@ -425,7 +544,7 @@ namespace Echoverse.Exploration
             _hoofAccum = 0f;
             _rightHoofNext = !_rightHoofNext;
 
-            if (WorldTopology.IsInRiverOrLakeWater(transform.position.x, transform.position.z, out float wy) && wy - transform.position.y > -0.15f)
+            if (ExplorationSurface.TryWaterAt(explorationSurface, transform.position, out float wy) && wy - transform.position.y > -0.15f)
             {
                 WaterAndWetnessFXSystem.EnsureExists().EmitWaterRipple(new Vector3(transform.position.x, wy, transform.position.z), 0.55f, 2.5f, 10);
             }

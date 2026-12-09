@@ -97,11 +97,12 @@ namespace Echoverse.Exploration
         {
             if (player == null || !player.IsMounted || horse == null) return false;
 
-            Vector3 safePos = FindSafeDismountPosition(out string sideNote);
+            Vector3? safePos = FindSafeDismountPosition(out string sideNote);
             LastDismountNote = sideNote;
+            if (!safePos.HasValue) return false;
 
             player.transform.SetParent(null, true);
-            player.transform.position = safePos;
+            player.transform.position = safePos.Value;
             player.transform.rotation = Quaternion.Euler(0f, horse.transform.eulerAngles.y, 0f);
             player.SetMountedState(false);
             player.SnapToGroundSafely();
@@ -124,7 +125,7 @@ namespace Echoverse.Exploration
 
             player = targetPlayer;
             Vector3 desired = player.transform.position - player.transform.forward * 2.8f + player.transform.right * 1.4f;
-            float groundY = WorldTopology.SampleHeight(desired.x, desired.z);
+            float groundY = ExplorationSurface.GroundAt(horse.explorationSurface, desired);
             desired.y = groundY + 0.05f;
 
             // Safe stuck/far recovery: if horse is > 45m away or trapped across deep gorge, bring within clear 12m trailside behind player
@@ -132,7 +133,7 @@ namespace Echoverse.Exploration
             if (dist > 45f)
             {
                 Vector3 approachSpawn = player.transform.position - player.transform.forward * 12f + player.transform.right * 2.5f;
-                approachSpawn.y = WorldTopology.SampleHeight(approachSpawn.x, approachSpawn.z) + 0.08f;
+                approachSpawn.y = ExplorationSurface.GroundAt(horse.explorationSurface, approachSpawn) + 0.08f;
                 var cc = horse.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
                 horse.transform.position = approachSpawn;
@@ -171,7 +172,7 @@ namespace Echoverse.Exploration
             if (_isRecalling && horse != null && !horse.IsRidden && player != null)
             {
                 _recallTarget = player.transform.position - player.transform.forward * 2.4f + player.transform.right * 1.6f;
-                _recallTarget.y = WorldTopology.SampleHeight(_recallTarget.x, _recallTarget.z);
+                _recallTarget.y = ExplorationSurface.GroundAt(horse.explorationSurface, _recallTarget);
                 float d = Vector2.Distance(new Vector2(horse.transform.position.x, horse.transform.position.z),
                                            new Vector2(_recallTarget.x, _recallTarget.z));
                 if (d <= recallStopDistance)
@@ -186,7 +187,7 @@ namespace Echoverse.Exploration
             }
         }
 
-        private Vector3 FindSafeDismountPosition(out string note)
+        private Vector3? FindSafeDismountPosition(out string note)
         {
             Vector3 hPos = horse.transform.position;
             Vector3[] candidates =
@@ -201,16 +202,19 @@ namespace Echoverse.Exploration
             for (int i = 0; i < candidates.Length; i++)
             {
                 Vector3 test = hPos + candidates[i];
-                float terrainY = WorldTopology.SampleHeight(test.x, test.z);
+                if (horse.explorationSurface != null &&
+                    ExplorationSurface.ClampToGroundArea(horse.explorationSurface, test, 14f) != test)
+                    continue;
+                float terrainY = ExplorationSurface.GroundAt(horse.explorationSurface, test);
                 test.y = terrainY;
 
                 // Ensure not inside deep water
-                if (WorldTopology.IsInRiverOrLakeWater(test.x, test.z, out float wy) && wy - terrainY > 0.45f)
+                if (ExplorationSurface.TryWaterAt(horse.explorationSurface, test, out float wy) && wy - terrainY > 0.45f)
                     continue;
 
                 // Ensure slope is reasonable (< 36 deg)
-                float sx = Mathf.Abs(WorldTopology.SampleHeight(test.x + 1f, test.z) - terrainY);
-                float sz = Mathf.Abs(WorldTopology.SampleHeight(test.x, test.z + 1f) - terrainY);
+                float sx = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, test + Vector3.right) - terrainY);
+                float sz = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, test + Vector3.forward) - terrainY);
                 if (Mathf.Sqrt(sx * sx + sz * sz) > 0.72f)
                     continue;
 
@@ -232,9 +236,15 @@ namespace Echoverse.Exploration
                 }
             }
 
+            if (horse.explorationSurface != null)
+            {
+                note = "No safe dismount position";
+                return null;
+            }
+
             note = "Fallback rear dismount";
             Vector3 fallback = hPos - horse.transform.forward * 1.6f;
-            fallback.y = WorldTopology.SampleHeight(fallback.x, fallback.z) + 0.1f;
+            fallback.y = ExplorationSurface.GroundAt(horse.explorationSurface, fallback) + 0.1f;
             return fallback;
         }
     }

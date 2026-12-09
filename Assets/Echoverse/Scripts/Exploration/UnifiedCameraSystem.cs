@@ -1,5 +1,4 @@
 using Echoverse.Systems;
-using Echoverse.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,6 +35,9 @@ namespace Echoverse.Exploration
         private Vector3 _smoothedPos;
         private Quaternion _smoothedRot = Quaternion.identity;
         private bool _initialized;
+        private float _followDistance;
+        private bool _hasFollowDistance;
+        private readonly RaycastHit[] _cameraHits = new RaycastHit[16];
 
         private void Awake()
         {
@@ -89,7 +91,10 @@ namespace Echoverse.Exploration
 
             IsDirectFollowActive = useExplorationFollow;
             if (!useExplorationFollow)
-                return; // Let ValleyCameraDirector own WorldDirectorMode / CinematicMode camera smoothly
+            {
+                _hasFollowDistance = false;
+                return;
+            }
 
             if (player == null) player = FindFirstObjectByType<PlayerCharacterController>();
             if (player == null) return;
@@ -125,6 +130,8 @@ namespace Echoverse.Exploration
             }
 
             Vector3 desiredPos;
+            if (mgr.Perspective == ExplorationViewPerspective.FirstPerson)
+                _hasFollowDistance = false;
             Quaternion desiredRot = Quaternion.Euler(_pitch, _yaw, 0f);
 
             if (mgr.Perspective == ExplorationViewPerspective.FirstPerson && !player.IsMounted && !player.IsBoating)
@@ -162,30 +169,50 @@ namespace Echoverse.Exploration
                     baseDist = thirdPersonDistance;
                 }
 
-                float finalDist = Mathf.Clamp(baseDist + _distanceOffset, minFollowDistance, maxFollowDistance);
-                Vector3 camBack = desiredRot * Vector3.forward;
-                desiredPos = targetPivot - camBack * finalDist;
-
-                // Terrain & Solid Geometry Collision Pull-In (ignoring character & horse triggers)
-                if (Physics.SphereCast(targetPivot, 0.24f, -camBack, out RaycastHit hit, finalDist, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    if (hit.collider != null &&
-                        !hit.collider.transform.IsChildOf(player.transform) &&
-                        (horse == null || !hit.collider.transform.IsChildOf(horse.transform)))
-                    {
-                        desiredPos = targetPivot - camBack * Mathf.Max(1.05f, hit.distance - 0.18f);
-                    }
-                }
-
-                float minTerrainY = WorldTopology.SampleHeight(desiredPos.x, desiredPos.z) + 0.55f;
-                if (desiredPos.y < minTerrainY) desiredPos.y = minTerrainY;
-
-                float tLerp = 1f - Mathf.Exp(-Time.deltaTime * 14f);
-                _smoothedPos = Vector3.Lerp(_smoothedPos, desiredPos, tLerp);
-                _smoothedRot = Quaternion.Slerp(_smoothedRot, desiredRot, tLerp);
+                float requestedDistance = Mathf.Clamp(baseDist + _distanceOffset, minFollowDistance, maxFollowDistance);
+                float smoothing = 1f - Mathf.Exp(-Time.deltaTime * 14f);
+                _smoothedRot = _hasFollowDistance
+                    ? Quaternion.Slerp(_smoothedRot, desiredRot, smoothing)
+                    : desiredRot;
+                Vector3 castDirection = -(_smoothedRot * Vector3.forward);
+                float clearDistance = FindClearFollowDistance(targetPivot, castDirection, requestedDistance, activeBoat);
+                // Retract immediately. Ease back out only along the current, freshly tested line of sight.
+                _followDistance = !_hasFollowDistance || clearDistance <= _followDistance
+                    ? clearDistance
+                    : Mathf.Lerp(_followDistance, clearDistance, smoothing);
+                _hasFollowDistance = true;
+                _smoothedPos = targetPivot + castDirection * _followDistance;
             }
 
             transform.SetPositionAndRotation(_smoothedPos, _smoothedRot);
+        }
+
+        private float FindClearFollowDistance(Vector3 pivot, Vector3 direction, float requested, BoatController activeBoat)
+        {
+            const float radius = 0.24f;
+            const float surfaceGap = 0.08f;
+            int count = Physics.SphereCastNonAlloc(pivot, radius, direction, _cameraHits, requested,
+                ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = _cameraHits;
+            if (count == hits.Length)
+            {
+                hits = Physics.SphereCastAll(pivot, radius, direction, requested, ~0, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+
+            float clear = requested;
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = hits[i].collider;
+                if (collider == null ||
+                    collider.transform.IsChildOf(player.transform) ||
+                    (horse != null && collider.transform.IsChildOf(horse.transform)) ||
+                    (activeBoat != null && collider.transform.IsChildOf(activeBoat.transform)))
+                    continue;
+
+                clear = Mathf.Min(clear, Mathf.Max(0f, hits[i].distance - surfaceGap));
+            }
+            return clear;
         }
 
         private static bool MouseLookActive(Mouse mouse)

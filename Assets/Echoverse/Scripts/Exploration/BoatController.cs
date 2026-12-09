@@ -17,8 +17,10 @@ namespace Echoverse.Exploration
         public bool isHighlandLakeBoat = true;
         public Transform helmSeatAnchor;
         public Transform preferredDockExitAnchor;
+        public Transform deckExitAnchor;
         public Transform leftOarPivot;
         public Transform rightOarPivot;
+        public ExplorationSurface explorationSurface;
 
         [Header("Hydrodynamics")]
         public float maxForwardSpeed = 5.4f;
@@ -40,6 +42,8 @@ namespace Echoverse.Exploration
         private bool _autoControl;
         private float _autoThrottle;
         private float _autoSteer;
+        private BoxCollider _hull;
+        private Vector2 _initialMooring;
 
         public bool IsOccupied => _occupant != null;
         public bool IsFrozenInIce { get; private set; }
@@ -53,6 +57,8 @@ namespace Echoverse.Exploration
         private void Awake()
         {
             _yawDeg = transform.eulerAngles.y;
+            _initialMooring = new Vector2(transform.position.x, transform.position.z);
+            _hull = GetComponent<BoxCollider>();
             if (helmSeatAnchor == null)
             {
                 var anchorGo = new GameObject("HelmSeatAnchor");
@@ -120,11 +126,23 @@ namespace Echoverse.Exploration
         public bool ExitBoat()
         {
             if (_occupant == null) return false;
+            bool deckAvailable = deckExitAnchor != null &&
+                Vector3.Distance(transform.position, deckExitAnchor.position) <= 3.2f &&
+                Physics.Raycast(deckExitAnchor.position + Vector3.up, Vector3.down, out RaycastHit deckHit, 1.2f,
+                    ~0, QueryTriggerInteraction.Ignore) && deckHit.collider.transform == deckExitAnchor.parent;
+            if (explorationSurface != null && !deckAvailable &&
+                (preferredDockExitAnchor == null ||
+                 Vector3.Distance(transform.position, preferredDockExitAnchor.position) > MaxInteractDistance ||
+                 ExplorationSurface.TryWaterAt(explorationSurface, preferredDockExitAnchor.position, out _)))
+            {
+                StatusWarning = "Return to the landing to step ashore.";
+                return false;
+            }
             var p = _occupant;
             _occupant = null;
             _autoControl = false;
 
-            Vector3 exitPos = ResolveSafeExitSpot();
+            Vector3 exitPos = deckAvailable ? deckExitAnchor.position + Vector3.up * 0.05f : ResolveSafeExitSpot();
             p.transform.SetParent(null, true);
             p.transform.position = exitPos;
             p.transform.rotation = Quaternion.Euler(0f, _yawDeg, 0f);
@@ -153,6 +171,7 @@ namespace Echoverse.Exploration
         private void Update()
         {
             float dt = Mathf.Min(0.05f, Time.deltaTime);
+            float previousYaw = _yawDeg;
             var hub = WorldEngineHub.Instance;
             var core = hub != null ? hub.Core : null;
             var mgr = ExperienceModeManager.Instance;
@@ -178,7 +197,7 @@ namespace Echoverse.Exploration
                     if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steer += 1f;
                     if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
 
-                    if (kb.eKey.wasPressedThisFrame)
+                    if (PlayerInteractionSystem.Instance == null && kb.eKey.wasPressedThisFrame)
                     {
                         ExitBoat();
                         return;
@@ -209,16 +228,20 @@ namespace Echoverse.Exploration
             Vector3 fwd = Quaternion.Euler(0f, _yawDeg, 0f) * Vector3.forward;
             Vector3 nextPos = transform.position + fwd * (_forwardSpeed * dt);
 
-            if (!isHighlandLakeBoat && core != null && !IsFrozenInIce)
+            Vector2 planarPosition = new Vector2(nextPos.x, nextPos.z);
+            bool atMooring = !IsOccupied && (planarPosition - _initialMooring).sqrMagnitude <= 2.5f * 2.5f;
+            if (!isHighlandLakeBoat && core != null && !IsFrozenInIce && !atMooring)
             {
                 // Gentle downstream river current drift along -Z when floating free
                 nextPos.z -= Mathf.Clamp(core.RiverFlow, 0f, 1.4f) * (IsOccupied ? 0.35f : 0.05f) * dt;
             }
 
             nextPos = ClampToWaterCorridor(nextPos);
+            if (explorationSurface != null && GetMinimumHullDepth(nextPos, _yawDeg) < 0.28f)
+                _yawDeg = previousYaw;
 
             // Sync buoyancy height & subtle pitch/roll to live lake/river height
-            float surfY = isHighlandLakeBoat
+            float surfY = explorationSurface != null ? explorationSurface.waterHeight : isHighlandLakeBoat
                 ? WorldTopology.HighlandLakeBaseSurfaceY + (core != null ? (core.HighlandLakeLevel - 0.58f) * 0.9f : 0f)
                 : WorldTopology.GetRiverBaseSurfaceY(nextPos.z) + (core != null ? core.RiverFlow * 0.14f : 0f);
 
@@ -231,10 +254,17 @@ namespace Echoverse.Exploration
             float pitch = -Mathf.Clamp(_forwardSpeed / maxForwardSpeed, -1f, 1f) * 2.5f + Mathf.Sin(_bobPhase * 1.1f) * 1.4f * (1f - iceCov);
             transform.rotation = Quaternion.Euler(pitch, _yawDeg, roll);
 
-            // Animate wooden oars & emit bow/oar wake ripples while rowing
+            // Animate wooden oars & emit bow/oar wake ripples while rowing + drive seated rower sync
+            float rowEffort = IsOccupied && !IsFrozenInIce
+                ? Mathf.Clamp01(Mathf.Abs(_forwardSpeed) / Mathf.Max(0.5f, maxForwardSpeed) + Mathf.Abs(steer) * 0.45f)
+                : 0f;
+            if (_occupant != null)
+                _occupant.SetBoatRowingSpeed(rowEffort);
+
             float activeEff = (!IsFrozenInIce && (Mathf.Abs(_forwardSpeed) > 0.25f || Mathf.Abs(steer) > 0.1f)) ? 1f : 0f;
             if (activeEff > 0f)
             {
+                float prevPhase = _oarPhase;
                 _oarPhase += dt * (2.8f + Mathf.Clamp01(Mathf.Abs(_forwardSpeed) / maxForwardSpeed) * 3.4f);
                 float dirSign = _forwardSpeed >= -0.05f ? 1f : -1f;
                 float strokeL = Mathf.Sin(_oarPhase) * 26f * dirSign * (1f - Mathf.Clamp01(steer) * 0.45f);
@@ -244,12 +274,27 @@ namespace Echoverse.Exploration
                 if (leftOarPivot != null) leftOarPivot.localRotation = Quaternion.Euler(dipL, -strokeL, 18f);
                 if (rightOarPivot != null) rightOarPivot.localRotation = Quaternion.Euler(dipR, strokeR, -18f);
 
+                var fx = WaterAndWetnessFXSystem.EnsureExists();
+                // Oar-blade catch ripple each half-stroke when blades dip cleanly into the surface
+                if (Mathf.Sin(prevPhase) <= 0f && Mathf.Sin(_oarPhase) > 0f)
+                {
+                    Vector3 bladeL = transform.TransformPoint(new Vector3(-1.85f, 0f, -0.20f));
+                    Vector3 bladeR = transform.TransformPoint(new Vector3( 1.85f, 0f, -0.20f));
+                    bladeL.y = surfY;
+                    bladeR.y = surfY;
+                    fx.EmitWaterRipple(bladeL, 0.35f, 1.85f, 5);
+                    fx.EmitWaterRipple(bladeR, 0.35f, 1.85f, 5);
+                }
+
                 _wakeAccum += dt * (Mathf.Abs(_forwardSpeed) + Mathf.Abs(steer) * 1.5f);
-                if (_wakeAccum > 0.55f)
+                if (_wakeAccum > 0.52f)
                 {
                     _wakeAccum = 0f;
-                    var fx = WaterAndWetnessFXSystem.EnsureExists();
-                    fx.EmitWaterRipple(new Vector3(nextPos.x, surfY, nextPos.z) + fwd * 1.8f, 0.65f, 3.2f, 5);
+                    if (Mathf.Abs(_forwardSpeed) > 0.25f)
+                    {
+                        Vector3 travel = fwd * dirSign;
+                        fx.EmitBoatWake(new Vector3(nextPos.x, surfY, nextPos.z) - travel * 2.55f, travel);
+                    }
                 }
             }
             else
@@ -276,6 +321,13 @@ namespace Echoverse.Exploration
 
         private Vector3 ClampToWaterCorridor(Vector3 pos)
         {
+            if (explorationSurface != null)
+            {
+                if (GetMinimumHullDepth(pos, _yawDeg) >= 0.28f)
+                    return pos;
+                _forwardSpeed *= 0.4f;
+                return transform.position;
+            }
             if (isHighlandLakeBoat)
             {
                 // Hard Waterfall & Sluice safety limit: never cross south of Z = 98.5m into waterfall drop
@@ -307,6 +359,26 @@ namespace Echoverse.Exploration
                 }
             }
             return pos;
+        }
+
+        public float GetMinimumHullDepth(Vector3 position, float yaw)
+        {
+            if (explorationSurface == null)
+                return float.NegativeInfinity;
+            Quaternion heading = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 center = _hull != null ? _hull.center : Vector3.zero;
+            Vector3 half = _hull != null ? _hull.size * 0.5f : Vector3.zero;
+            float minimum = float.PositiveInfinity;
+            for (int fore = -1; fore <= 1; fore++)
+            for (int side = -1; side <= 1; side++)
+            {
+                Vector3 local = center + new Vector3(side * half.x, 0f, fore * half.z);
+                Vector3 point = position + heading * Vector3.Scale(local, transform.lossyScale);
+                if (!ExplorationSurface.TryWaterAt(explorationSurface, point, out float elevation))
+                    return 0f;
+                minimum = Mathf.Min(minimum, elevation - ExplorationSurface.GroundAt(explorationSurface, point));
+            }
+            return minimum;
         }
 
         private Vector3 ResolveSafeExitSpot()

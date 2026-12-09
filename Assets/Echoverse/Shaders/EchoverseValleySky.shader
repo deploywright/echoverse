@@ -11,6 +11,7 @@ Shader "Echoverse/ValleySkyProcedural"
         _OvercastHDRI ("Overcast PureSky HDRI (2K)", 2D) = "black" {}
         _NightHDRI    ("Night PureSky HDRI (2K)", 2D) = "black" {}
         _HdriExposure ("HDRI Exposure", Float) = 0.85
+        _NightHdriExposure ("Night HDRI Exposure", Range(0, 1)) = 1
         _UseHDRI      ("Use PureSky HDRI Blending", Float) = 1.0
     }
     SubShader
@@ -43,6 +44,7 @@ Shader "Echoverse/ValleySkyProcedural"
             half4 _CloudColor;
             float _HdriExposure;
             float _UseHDRI;
+            float _NightHdriExposure;
 
             float3 _ValleySunDir;
             float3 _ValleyMoonDir;
@@ -129,7 +131,8 @@ Shader "Echoverse/ValleySkyProcedural"
 
                     half3 clearBlend = hDay * dayAmt + hSun * sunsetAmt + hNight * nightAmt;
                     half3 stormSky = lerp(hOver * lerp(0.88h, 0.32h, overcastAmt), hNight * 0.65h, nightAmt * 0.85h);
-                    sky = lerp(clearBlend, stormSky, overcastAmt * 0.88h) * _HdriExposure;
+                    sky = lerp(clearBlend, stormSky, overcastAmt * 0.88h) * _HdriExposure
+                        * lerp(1.0h, _NightHdriExposure, nightAmt);
                     // Blend lightly with controller atmosphere colors for cohesive horizon haze
                     sky = lerp(sky, lerp(_HorizonColor.rgb, _ZenithColor.rgb, pow(yUp, 0.6)), 0.14h);
                 }

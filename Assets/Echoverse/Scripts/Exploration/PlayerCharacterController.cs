@@ -34,6 +34,7 @@ namespace Echoverse.Exploration
         public Transform visualRoot;
         public Transform firstPersonEyeAnchor;
         public Transform thirdPersonLookTarget;
+        public ExplorationSurface explorationSurface;
         public Animator animator;
         public AudioSource footstepAudioSource;
 
@@ -72,6 +73,9 @@ namespace Echoverse.Exploration
 
         private static readonly int AnimSpeed = Animator.StringToHash("Speed");
         private static readonly int AnimMounted = Animator.StringToHash("Mounted");
+        private static readonly int AnimBoating = Animator.StringToHash("Boating");
+        private static readonly int AnimCrouching = Animator.StringToHash("Crouching");
+        private static readonly int AnimRowSpeed = Animator.StringToHash("RowSpeed");
         private static readonly int AnimGrounded = Animator.StringToHash("Grounded");
 
         private void Awake()
@@ -114,7 +118,7 @@ namespace Echoverse.Exploration
             }
             else
             {
-                p.y = WorldTopology.SampleHeight(p.x, p.z) + 0.05f;
+                p.y = ExplorationSurface.GroundAt(explorationSurface, p) + 0.05f;
             }
 
             if (_cc != null)
@@ -132,8 +136,14 @@ namespace Echoverse.Exploration
         public void SetMountedState(bool mounted)
         {
             IsMounted = mounted;
+            if (mounted) _isCrouching = false;
             if (_cc != null) _cc.enabled = !mounted && !IsBoating;
-            if (animator != null) animator.SetBool(AnimMounted, mounted || IsBoating);
+            if (animator != null)
+            {
+                animator.SetBool(AnimMounted, mounted);
+                animator.SetBool(AnimBoating, IsBoating);
+                animator.SetBool(AnimCrouching, false);
+            }
             if (mounted) CurrentHorizontalSpeed = 0f;
             RefreshPerspectiveVisibility();
         }
@@ -141,10 +151,23 @@ namespace Echoverse.Exploration
         public void SetBoatingState(bool boating)
         {
             IsBoating = boating;
+            if (boating) _isCrouching = false;
             if (_cc != null) _cc.enabled = !boating && !IsMounted;
-            if (animator != null) animator.SetBool(AnimMounted, boating || IsMounted);
+            if (animator != null)
+            {
+                animator.SetBool(AnimBoating, boating);
+                animator.SetBool(AnimMounted, IsMounted);
+                animator.SetBool(AnimCrouching, false);
+                if (!boating) animator.SetFloat(AnimRowSpeed, 0f);
+            }
             if (boating) CurrentHorizontalSpeed = 0f;
             RefreshPerspectiveVisibility();
+        }
+
+        public void SetBoatRowingSpeed(float normalizedEffort)
+        {
+            if (animator != null && animator.isActiveAndEnabled)
+                animator.SetFloat(AnimRowSpeed, Mathf.Clamp01(normalizedEffort));
         }
 
         public void SetAutoWorldMove(Vector3 worldDirectionXZ, bool sprint)
@@ -244,9 +267,9 @@ namespace Echoverse.Exploration
 
             // Gentle deep-water block outside Creative Mode so player stays grounded near shores/docks
             Vector3 nextStepCheck = transform.position + desiredMoveDir * (targetSpeed * dt + 0.55f);
-            if (!creative && WorldTopology.IsInRiverOrLakeWater(nextStepCheck.x, nextStepCheck.z, out float waterSurfY))
+            if (!creative && ExplorationSurface.TryWaterAt(explorationSurface, nextStepCheck, out float waterSurfY))
             {
-                float bedY = WorldTopology.SampleHeight(nextStepCheck.x, nextStepCheck.z);
+                float bedY = ExplorationSurface.GroundAt(explorationSurface, nextStepCheck);
                 bool onBridgeOrDock = Physics.Raycast(new Vector3(nextStepCheck.x, waterSurfY + 3f, nextStepCheck.z),
                     Vector3.down, out RaycastHit surfHit, 3.6f, ~0, QueryTriggerInteraction.Ignore) &&
                     surfHit.point.y >= waterSurfY - 0.1f;
@@ -283,11 +306,7 @@ namespace Echoverse.Exploration
             velocity.y = _verticalVelocity;
             _cc.Move(velocity * dt);
 
-            // Clamp within expanded 900m terrain perimeter
-            Vector3 clamped = transform.position;
-            float lim = WorldTopology.HalfSize - 12f;
-            clamped.x = Mathf.Clamp(clamped.x, -lim, lim);
-            clamped.z = Mathf.Clamp(clamped.z, -lim, lim);
+            Vector3 clamped = ExplorationSurface.ClampToGroundArea(explorationSurface, transform.position, 12f);
             if (clamped.x != transform.position.x || clamped.z != transform.position.z)
             {
                 _cc.enabled = false;
@@ -307,9 +326,9 @@ namespace Echoverse.Exploration
             bool creative = mgr != null && mgr.AllowsFreeCameraOrCreativeBypass;
 
             Vector3 p = transform.position;
-            float roadDist = WorldTopology.GetRoadDistance(p.x, p.z);
-            bool inWater = WorldTopology.IsInRiverOrLakeWater(p.x, p.z, out float waterY);
-            float groundY = WorldTopology.SampleHeight(p.x, p.z);
+            float roadDist = explorationSurface == null ? WorldTopology.GetRoadDistance(p.x, p.z) : float.PositiveInfinity;
+            bool inWater = ExplorationSurface.TryWaterAt(explorationSurface, p, out float waterY);
+            float groundY = ExplorationSurface.GroundAt(explorationSurface, p);
 
             var hub = WorldEngineHub.Instance;
             var core = hub != null ? hub.Core : null;
@@ -350,6 +369,7 @@ namespace Echoverse.Exploration
             if (animator == null || !animator.isActiveAndEnabled) return;
             animator.SetFloat(AnimSpeed, Mathf.Clamp01(normalizedSpeed));
             animator.SetBool(AnimGrounded, grounded);
+            animator.SetBool(AnimCrouching, _isCrouching);
         }
 
         private void StepFootstepAudio(float speed, float dt)
@@ -367,7 +387,7 @@ namespace Echoverse.Exploration
 
             if (CurrentSurface == PlayerSurfaceType.ShallowWater)
             {
-                if (WorldTopology.IsInRiverOrLakeWater(transform.position.x, transform.position.z, out float wy))
+                if (ExplorationSurface.TryWaterAt(explorationSurface, transform.position, out float wy))
                     WaterAndWetnessFXSystem.EnsureExists().EmitWaterRipple(new Vector3(transform.position.x, wy, transform.position.z), 0.38f, 1.95f, 7);
             }
             else if (CurrentSurface != PlayerSurfaceType.WoodBridge)

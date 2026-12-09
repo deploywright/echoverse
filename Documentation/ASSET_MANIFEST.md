@@ -65,3 +65,39 @@ All active assets verified in Unity 6000.3.29f1 (`URP 17.3.0`) with clean licens
 - **Poly Haven (`CC0 1.0`):** `NamaqualandBoulder`, `Boulder01`, `Rock02`, `RowBoat` (`wooden_boat`), `WoodenBarrel`, `WoodenCrate`, `StoneBridge`, `WoodBridge`, `WaterWheel`, `PineTree`, `DeadTrunk`, 4x 2K PureSky EXR HDRI skyboxes (`kloofendal_43d_clear_puresky_2k`, `meadow_2_2k`, `hansaplatz_2k`, `kloppenheim_02_puresky_2k`).
 - **AmbientCG (`CC0 1.0`):** 2K PBR terrain/structure texture sets (`Grass001`, `Ground037`, `Rock020`, `Gravel022`, `Snow004`, `Ice003`, `Wood049`, `Bricks075A`).
 - **Quaternius / Kenney (`CC0 1.0` / `CC-BY`):** Rural village structures (`BellTower`, `CountryCottage`, `ForgeBlacksmith`, `TimberBarn`, `InnLodge`, `Gazebo`, `Windmill`), `WhiteStork`, `Heron`, `Fish`, `Butterflies`, `TreeStump`, lanterns, carts, campfire props.
+
+## Professional World benchmark intake — 2026-12-05
+
+| Asset | Author and license | Intake and intended usage |
+|---|---|---|
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rico Rob, [CC0 1.0](https://polyhaven.com/license) | `Assets/ThirdParty/PolyHaven/Benchmark/fern_02/`. glTF, binary mesh and three 1K maps, 1,146,361 bytes. Four variants for damp understory. |
+| [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen, [CC0 1.0](https://polyhaven.com/license) | `Assets/ThirdParty/PolyHaven/Benchmark/rock_moss_set_02/`. glTF, binary mesh and three 1K maps, 1,942,240 bytes. Seven variants for rock groupings near the creek banks. |
+
+The downloaded files match the publisher API file sizes and MD5 hashes. The imported source files are unmodified. CC0 permits source redistribution and video use without mandatory attribution.
+
+### Forest materials comparison
+
+| Asset | Source and license | Use and changes |
+|---|---|---|
+| `Benchmark/fir_canopy_single` | [Fir Tree 01, Poly Haven](https://polyhaven.com/a/fir_tree_01), CC0 | Extracted specimen C from the source glTF. Retained the original mesh topology and combined the published twig diffuse and alpha maps into an RGBA cutout. Used for a limited number of foreground trees. |
+| `Benchmark/grass_medium_01` | [Grass Medium 01, Poly Haven](https://polyhaven.com/a/grass_medium_01), CC0 | Imported the original 1K glTF model and its material maps. The benchmark chooses individual variants for ground cover. |
+
+Both asset directories are under `Assets/ThirdParty/PolyHaven`. The foreground trees are a visual comparison. Their runtime rendering cost remains unmeasured.
+
+### Terrain source provenance
+
+`Assets/Echoverse/ArtBenchmark/Source/TetonFoothills3DEP.bytes` contains 513 × 513 little-endian float32 elevations in meters. Source is the public-domain USGS 3DEP elevation image service, WGS84 request bounds -110.9200, 43.7390, -110.8890, 43.7614, output EPSG:32612. The export used bilinear interpolation. Rows were reversed from the GeoTIFF order for Unity's south-to-north terrain indexing. The imported study preserves the measured terrain proportions and subtracts a 2,115 m vertical datum for local scene placement. [USGS 3DEP](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services)
+
+### Outdoor character comparison asset & Professional World Hero Assets (`Assets/Echoverse/Art/Professional/`, Updated 2026-12-09)
+
+`Assets/ThirdParty/Grab3D/Hiker/HikerRigged.glb` (SHA-256 `1235034c1d7224aeba9a51fe528bf80a19cd37ba67a8897a4a07d8781b96fbb1`, CC0 1.0) was integrated via `Scripts/build_professional_assets.py` (Blender 4.4) into the canonical Professional World hero pipeline:
+
+| Asset Path | Source / Pipeline | License | Technical Details |
+|---|---|---|---|
+| `Assets/Echoverse/Art/Professional/Characters/EchoverseHiker.glb` | Grab3D `HikerRigged.glb` decimated & animation-authored in Blender 4.4 (`Scripts/build_professional_assets.py`) | **CC0 1.0** | ~28k tris skinned single-mesh explorer, 2K unpacked PBR maps (`T_Hiker_BaseColor/Normal/Roughness/AO.png`), 10 NLA clips (`Idle`, `Walk`, `Run`, `Crouch_Idle`, `Crouch_Walk`, `Jump`, `Mount_Idle`, `Mount_Ride`, `Boat_Sit_Idle`, `Boat_Row`), matte URP Lit `Mat_Hiker_Outfit.mat`. |
+| `Assets/Echoverse/Art/Professional/Characters/EchoverseHorse_Pro.glb` | Mesh2Motion `EchoverseHorse.glb` smoothed (`Subsurf 1`), SmartUV-baked 2K coat/normal/roughness (`T_Horse_*.png`), draped mane crest | **CC0 1.0** | 20,484 tris, 56-bone armature, 14 skeletal clips; `273` mane crest vertices softened & organically draped to remove rigid bar silhouette; front & hind hoof ground-snap IK in `HorseController.cs`. |
+| `Assets/Echoverse/Art/Professional/Characters/EchoverseSaddle_Pro.glb` | Mesh2Motion `EchoverseSaddle.glb` + sculpted contoured `SaddlePad` & lifted seat tree | **CC0 1.0** | Clean UVs, contoured saddle blanket, lifted seat/horn (`+0.024m`) mounted at `localPosition=(0, 1.54, 0.02)`, `scale=0.94` with `RiderSeat=(0, 0.72, 0.02)` — zero back-mesh clipping in idle or gallop. |
+| `Assets/Echoverse/Art/Professional/Characters/EchoverseBridle_Pro.glb` | Sculpted Blender 4.4 browband, noseband, cheekstraps, iron snaffle bit rings & dual reins | **CC0 1.0** | Fitted flush to horse head/muzzle; bound to `Mat_HorseSaddle.mat` and `Arch_Iron_Mat.mat`. |
+| `Assets/Echoverse/Art/Professional/Props/EchoverseRowboat.glb` | Parametric Blender 4.4 clinker-planked wooden rowboat with closed watertight stern transom, bow cap, curved interior oak ribs, fitted benches/floorboards & pivoted `Oar_Left`/`Oar_Right` | **CC0 1.0** | 735-poly watertight hull (`PROTRUSION_CHECK: 0 protruding interior vertices`), iron U-rowlocks, animated oars, URP `Mat_RowboatWood.mat` / `Mat_RowboatOak.mat`. |
+| `Assets/Echoverse/Art/Professional/Trees/Tree_ProFir_{A,B}_LOD{0,1,2}.glb` | Poly Haven `fir_tree_01` (`fir_canopy_single.gltf`) island-preserving twig LODs | **CC0 1.0** | 3-tier LODs (`Tree_ProFir_A.prefab`, `Tree_ProFir_B.prefab`) with intact scaled twig cards and URP `fir_tree_01_*_URP.mat` (`Echoverse/RealisticFoliage`). |
+| `Assets/Echoverse/Meshes/Valley/Pro/ValleyTerrain_{SW,SE,NW,NE}.asset` | `EchoverseProfessionalWorldBuilder.cs` 4-quadrant `513x513` stitched USGS relief meshes + `ValleyControlMap_Pro.png` (`2048x2048`) | **Project / CC0** | `1025x1025` effective grid across `900m x 900m` (`0.879m` spacing), plus `WaterfallCascade_Pro.asset` and `TributaryRibbon_Pro.asset`. |

@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: PlungePool
+  m_Shader: {fileID: 4800000, guid: fe4cafa5d01574743a2ee505bcc03d11, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _IceNorm:
+        m_Texture: {fileID: 2800000, guid: 3a453ba33245de94aa894419d724e369, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IceTex:
+        m_Texture: {fileID: 2800000, guid: 91246dcb1e4cf4c40b08e9937a147f81, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RippleTex:
+        m_Texture: {fileID: 2800000, guid: 8ea406c8da4da6349a7089bfa49ed9d6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _FlowScale: 0.085
+    - _IsWaterfall: 0
+    - _ShoreFeather: 0.52
+    - _ShoreFoamBreakup: 0.8
+    - _ShoreFoamStrength: 0.42
+    m_Colors:
+    - _CascadeImpact: {r: 64.2, g: 60.6, b: 4.5, a: 1}
+    - _DeepColor: {r: 0.03, g: 0.16, b: 0.25, a: 0.96}
+    - _FoamColor: {r: 0.92, g: 0.96, b: 1, a: 0.92}
+    - _ShallowColor: {r: 0.11, g: 0.49, b: 0.51, a: 0.86}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

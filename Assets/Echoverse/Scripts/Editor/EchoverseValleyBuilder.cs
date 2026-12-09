@@ -1484,7 +1484,7 @@ namespace Echoverse.EditorTools
             return go;
         }
 
-        private static ParticleSystem CreateEmitter(string name, Transform parent, Vector3 worldPos, Material mat, int maxParticles, float rate, float lifetime, float size, Color col, float shapeRadius)
+        internal static ParticleSystem CreateEmitter(string name, Transform parent, Vector3 worldPos, Material mat, int maxParticles, float rate, float lifetime, float size, Color col, float shapeRadius)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

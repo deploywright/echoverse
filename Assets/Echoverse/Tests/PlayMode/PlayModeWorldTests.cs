@@ -15,11 +15,390 @@ namespace Echoverse.Tests.PlayMode
 {
     public sealed class PlayModeWorldTests
     {
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator GorgeWaterfall_RespondsToUpstreamGateRelease() =>
+            VerifyGateRelease("Assets/Echoverse/ArtBenchmark/WaterfallStudy 7/Echoverse_WaterfallStudy.unity",
+                System.Environment.GetEnvironmentVariable("ECHOVERSE_GORGE_CAPTURE"));
+
+        [UnityTest]
+        public IEnumerator PlayableValleyWaterfall_RespondsToUpstreamGateRelease() =>
+            VerifyGateRelease("Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity",
+                System.Environment.GetEnvironmentVariable("ECHOVERSE_VALLEY_GATE_CAPTURE"), valleyView: true);
+
+        [UnityTest]
+        public IEnumerator PlayableValley_WalksWestWoodlandTrailInSummer()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+
+            var hub = WorldEngineHub.Instance;
+            hub.Core.SetSeason(SeasonType.Summer);
+            hub.Core.SetTimeOfDay(12f);
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            Assert.That(player, Is.Not.Null);
+            var controller = player.GetComponent<CharacterController>();
+            var start = new Vector3(-41f, WorldTopology.SampleHeight(-41f, 27f) + 0.4f, 27f);
+            var destination = new Vector3(-66f, 0f, 33f);
+            controller.enabled = false;
+            player.transform.position = start;
+            controller.enabled = true;
+            yield return null;
+
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                var remaining = destination - player.transform.position;
+                remaining.y = 0f;
+                if (remaining.sqrMagnitude < 1.5f * 1.5f) break;
+                player.SetAutoWorldMove(remaining.normalized, sprint: false);
+                yield return null;
+            }
+            player.ClearAutoMove();
+            var end = player.transform.position;
+            float remainingMeters = Vector2.Distance(new Vector2(end.x, end.z), new Vector2(destination.x, destination.z));
+            TestContext.WriteLine($"Walk ended at {end}, {remainingMeters:F2} m from the target.");
+            Assert.That(remainingMeters, Is.LessThan(1.5f));
+            Assert.That(controller.isGrounded, Is.True);
+
+            string output = System.Environment.GetEnvironmentVariable("ECHOVERSE_WOODLAND_CAPTURE");
+            if (string.IsNullOrEmpty(output)) yield break;
+
+            CaptureGroundView(output, "WestWoodlandSummer", new Vector2(start.x, start.z),
+                new Vector2(destination.x, destination.z));
+            CaptureGroundView(output, "EastValleyRoad", new Vector2(114f, -30f), new Vector2(108f, -3f));
+            CaptureGroundView(output, "HighlandSwitchback", new Vector2(139f, 125f), new Vector2(148f, 146f));
+            CaptureGroundView(output, "LakeShoreApproach", new Vector2(49f, 130f), WorldTopology.HighlandLakeTrailheadXZ);
+            CaptureGroundView(output, "WindmillRoad", new Vector2(-96f, -80f), new Vector2(-111f, -101f));
+        }
+
+        private static void CaptureGroundView(string output, string name, Vector2 eye, Vector2 target)
+        {
+            var camera = Camera.main;
+            camera.transform.position = new Vector3(eye.x, WorldTopology.SampleHeight(eye.x, eye.y) + 1.7f, eye.y);
+            camera.transform.LookAt(new Vector3(target.x, WorldTopology.SampleHeight(target.x, target.y) + 1.4f, target.y));
+            CaptureCameraFrame(output, name, valleyView: false);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayableValley_WalksFromSettlementAcrossRiverToCampsite() =>
+            VerifySettlementToCampsite(onHorse: false);
+
+        [UnityTest]
+        public IEnumerator PlayableValley_RidesFromSettlementAcrossRiverToCampsite() =>
+            VerifySettlementToCampsite(onHorse: true);
+
+        private static IEnumerator VerifySettlementToCampsite(bool onHorse)
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+
+            ExperienceModeManager.Instance.SetMode(ExperienceMode.ImmersiveExploration);
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            Assert.That(player, Is.Not.Null);
+            yield return null;
+            var route = WorldRouteGraph.GetRoute("Settlement_To_Watermill_And_Campsite");
+            Assert.That(route, Is.Not.Null);
+            var waypoints = new List<Vector2> { new Vector2(90f, -57f), new Vector2(72f, -57f) };
+            waypoints.AddRange(route.WaypointsXZ);
+            HorseMountSystem mount = null;
+            HorseController horse = null;
+            if (onHorse)
+            {
+                mount = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+                horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+                Assert.That(mount, Is.Not.Null);
+                Assert.That(horse, Is.Not.Null);
+                Vector3 hitch = horse.transform.position;
+                yield return FollowWaypoint(player.transform, new Vector2(hitch.x, hitch.z),
+                    delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 2.2f);
+                Assert.That(mount.Mount(player), Is.True);
+                yield return null;
+            }
+
+            Transform actor = onHorse ? horse.transform : player.transform;
+            Action<Vector3> move = onHorse
+                ? delta => horse.SetAutoRide(delta, HorseGait.Walk)
+                : delta => player.SetAutoWorldMove(delta, sprint: false);
+            Action stop = onHorse ? horse.ClearAutoRide : player.ClearAutoMove;
+            foreach (Vector2 waypoint in waypoints)
+                yield return FollowWaypoint(actor, waypoint, move, stop, 1.8f);
+
+            Assert.That(actor.GetComponent<CharacterController>().isGrounded, Is.True);
+            if (onHorse) Assert.That(mount.Dismount(), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayableValley_WalksSouthBypassDuringLowRoadFlood() =>
+            VerifySouthBypass(onHorse: false);
+
+        [UnityTest]
+        public IEnumerator PlayableValley_RidesSouthBypassDuringLowRoadFlood() =>
+            VerifySouthBypass(onHorse: true);
+
+        private static IEnumerator VerifySouthBypass(bool onHorse)
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+
+            var hub = WorldEngineHub.Instance;
+            yield return null;
+            hub.ExecuteAction(new WorldActionRequest
+                { CapabilityId = "hydrology.set_drainage_obstructed", Flag = true, Option = "Culvert debris" });
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "HeavyRain", Flag = true });
+            for (int step = 0; step < 160; step++)
+                hub.Core.Step(0.1f);
+            yield return null;
+            Assert.That(hub.Core.RoadFloodDepthMeters, Is.GreaterThan(0.08f));
+            TestContext.WriteLine($"Low road flood at departure: {hub.Core.RoadFloodDepthMeters:F2} m.");
+
+            ExperienceModeManager.Instance.SetMode(ExperienceMode.ImmersiveExploration);
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var route = WorldRouteGraph.GetRoute("Alternate_Flood_Bypass_South");
+            Assert.That(player, Is.Not.Null);
+            Assert.That(route, Is.Not.Null);
+            var waypoints = new List<Vector2> { new Vector2(108f, -60f), new Vector2(114f, -87f), new Vector2(124f, -87f), new Vector2(124f, -105f), new Vector2(84f, -105f) };
+            for (int i = route.WaypointsXZ.Length - 2; i >= 0; i--)
+                waypoints.Add(route.WaypointsXZ[i]);
+
+            if (onHorse)
+            {
+                var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+                var mount = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+                Assert.That(horse, Is.Not.Null);
+                Assert.That(mount, Is.Not.Null);
+                Vector3 hitch = horse.transform.position;
+                yield return FollowWaypoint(player.transform, new Vector2(hitch.x, hitch.z),
+                    delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 2.2f);
+                Assert.That(mount.Mount(player), Is.True);
+                foreach (Vector2 waypoint in waypoints)
+                    yield return FollowWaypoint(horse.transform, waypoint,
+                        delta => horse.SetAutoRide(delta, HorseGait.Trot), horse.ClearAutoRide, 1.8f);
+                Assert.That(horse.GetComponent<CharacterController>().isGrounded, Is.True);
+                Assert.That(mount.Dismount(), Is.True);
+            }
+            else
+            {
+                foreach (Vector2 waypoint in waypoints)
+                    yield return FollowWaypoint(player.transform, waypoint,
+                        delta => player.SetAutoWorldMove(delta, sprint: true), player.ClearAutoMove, 1.8f);
+                Assert.That(player.GetComponent<CharacterController>().isGrounded, Is.True);
+            }
+            Assert.That(hub.Core.RoadFloodDepthMeters, Is.GreaterThan(0.08f));
+            TestContext.WriteLine($"Low road flood at arrival: {hub.Core.RoadFloodDepthMeters:F2} m.");
+        }
+
+        private static IEnumerator FollowWaypoint(Transform actor, Vector2 waypoint, Action<Vector3> move,
+            Action stop, float tolerance)
+        {
+            Vector3 origin = actor.position;
+            var target = new Vector3(waypoint.x, origin.y, waypoint.y);
+            float remaining = Vector2.Distance(new Vector2(origin.x, origin.z), waypoint);
+            float deadline = Time.realtimeSinceStartup + 7f + remaining / 1.6f;
+            while (remaining >= tolerance && Time.realtimeSinceStartup < deadline)
+            {
+                Vector3 delta = target - actor.position;
+                delta.y = 0f;
+                move(delta.normalized);
+                yield return null;
+                remaining = Vector2.Distance(new Vector2(actor.position.x, actor.position.z), waypoint);
+            }
+            stop();
+            var capsule = actor.GetComponent<CharacterController>();
+            TestContext.WriteLine($"Route waypoint {waypoint} from {origin} to {actor.position}, remaining {remaining:F2} m, collisions {capsule.collisionFlags}.");
+            Assert.That(remaining, Is.LessThan(tolerance), $"Waypoint {waypoint} was not reached.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayableValley_LakeBoatLeavesWakeWhileRowing()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            BoatController lake = null;
+            foreach (var boat in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (boat.isHighlandLakeBoat) lake = boat;
+            Assert.That(lake, Is.Not.Null);
+            Assert.That(lake.Board(player), Is.True);
+
+            var start = lake.transform.position;
+            lake.SetAutoControl(1f, 0f);
+            yield return new WaitForSeconds(2f);
+            Assert.That(Vector3.Distance(start, lake.transform.position), Is.GreaterThan(2f));
+            Assert.That(WaterAndWetnessFXSystem.Instance.ActiveRippleCount, Is.GreaterThan(0));
+
+            string output = System.Environment.GetEnvironmentVariable("ECHOVERSE_WAKE_CAPTURE");
+            if (string.IsNullOrEmpty(output)) yield break;
+            var camera = Camera.main;
+            camera.transform.position = lake.transform.position - lake.transform.forward * 8f
+                + lake.transform.right * 2f + Vector3.up * 5f;
+            camera.transform.LookAt(lake.transform.position - lake.transform.forward * 1.7f);
+            CaptureCameraFrame(output, "HighlandLakeWake", valleyView: false);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayableValley_WalksLakeTrailheadToWaterfallOverlook()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var capsule = player.GetComponent<CharacterController>();
+            var spur = WorldTopology.WaterGateSpurWaypoints;
+            capsule.enabled = false;
+            player.transform.position = spur[0] + Vector3.up * 0.4f;
+            capsule.enabled = true;
+            yield return null;
+
+            for (int i = 1; i < spur.Length; i++)
+                yield return FollowWaypoint(player.transform, new Vector2(spur[i].x, spur[i].z),
+                    delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 1.8f);
+            Assert.That(capsule.isGrounded, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayableValley_WalksToLakeBoatAndReturnsToDock()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var capsule = player.GetComponent<CharacterController>();
+            var trailhead = WorldTopology.WaterGateSpurWaypoints[0];
+            capsule.enabled = false;
+            player.transform.position = trailhead + Vector3.up * 0.4f;
+            capsule.enabled = true;
+            yield return null;
+
+            yield return FollowWaypoint(player.transform, WorldTopology.HighlandLakeDockEntryXZ,
+                delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 0.6f);
+            yield return FollowWaypoint(player.transform, new Vector2(34f, 122f),
+                delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 0.6f);
+
+            BoatController lake = null;
+            foreach (var boat in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (boat.isHighlandLakeBoat) lake = boat;
+            Assert.That(lake, Is.Not.Null);
+            Assert.That(capsule.isGrounded, Is.True);
+            Assert.That(Vector3.Distance(player.transform.position, lake.InteractionOrigin), Is.LessThanOrEqualTo(lake.MaxInteractDistance));
+            Assert.That(lake.Board(player), Is.True);
+
+            Vector3 departure = lake.transform.position;
+            lake.SetAutoControl(0.65f, 0f);
+            yield return new WaitForSeconds(3f);
+            Assert.That(Vector3.Distance(lake.transform.position, departure), Is.GreaterThan(3f));
+            lake.SetAutoControl(-1f, 0f);
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < deadline && Vector3.Distance(lake.transform.position, departure) > 1.4f)
+                yield return null;
+            lake.ClearAutoControl();
+            Assert.That(Vector3.Distance(lake.transform.position, departure), Is.LessThanOrEqualTo(1.4f));
+            Assert.That(lake.ExitBoat(), Is.True);
+            yield return new WaitForSeconds(0.65f);
+            TestContext.WriteLine($"Dock exit position {player.transform.position}, grounded {capsule.isGrounded}.");
+            Assert.That(player.IsBoating, Is.False);
+            Assert.That(capsule.isGrounded, Is.True);
+            Assert.That(Vector3.Distance(player.transform.position, lake.preferredDockExitAnchor.position), Is.LessThan(2f));
+        }
+
+        private static IEnumerator VerifyGateRelease(string scene, string captureDirectory, bool valleyView = false)
+        {
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+
+            var hub = WorldEngineHub.Instance;
+            var visuals = UnityEngine.Object.FindFirstObjectByType<ValleyEnvironmentVisualController>();
+            Assert.That(hub, Is.Not.Null);
+            Assert.That(visuals, Is.Not.Null);
+
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_water_gate", Value = 0f });
+            hub.Core.Step(0.1f);
+            yield return null;
+            yield return null;
+            CaptureCameraFrame(captureDirectory, "GateClosed", valleyView);
+            float closedFlow = hub.Core.WaterfallFlow;
+            float closedWidth = visuals.waterfallSheet.localScale.x;
+            float closedMist = visuals.mistParticles.emission.rateOverTime.constant;
+            var impactProperties = new MaterialPropertyBlock();
+            visuals.waterfallImpactPool.GetPropertyBlock(impactProperties);
+            float closedFoam = impactProperties.GetVector("_CascadeImpact").w;
+            float closedSpray = visuals.waterfallSprayParticles.emission.rateOverTime.constant;
+
+            hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_water_gate", Value = 1f });
+            hub.Core.Step(0.1f);
+            yield return null;
+            yield return null;
+            Assert.That(hub.Core.WaterfallFlow, Is.GreaterThan(closedFlow + 0.1f));
+            Assert.That(visuals.waterfallSheet.gameObject.activeSelf, Is.True);
+            Assert.That(visuals.waterfallSheet.localScale.x, Is.GreaterThan(closedWidth));
+            Assert.That(visuals.mistParticles.emission.rateOverTime.constant, Is.GreaterThan(closedMist));
+            Assert.That(visuals.waterfallSprayParticles.emission.rateOverTime.constant, Is.GreaterThan(closedSpray));
+            visuals.waterfallImpactPool.GetPropertyBlock(impactProperties);
+            float openFoam = impactProperties.GetVector("_CascadeImpact").w;
+            Assert.That(openFoam, Is.GreaterThan(closedFoam));
+            TestContext.WriteLine($"Flow {closedFlow:F3} to {hub.Core.WaterfallFlow:F3}, foam {closedFoam:F3} to {openFoam:F3}.");
+
+            if (!string.IsNullOrEmpty(captureDirectory))
+            {
+                yield return new WaitForSeconds(0.8f);
+                CaptureCameraFrame(captureDirectory, "GateOpen", valleyView);
+                yield return new WaitForSeconds(0.5f);
+                CaptureCameraFrame(captureDirectory, "GateOpenLater", valleyView);
+            }
+        }
+
+        private static void CaptureCameraFrame(string directory, string name, bool valleyView)
+        {
+            if (string.IsNullOrEmpty(directory)) return;
+            Directory.CreateDirectory(directory);
+            var camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            var target = RenderTexture.GetTemporary(1920, 1080, 24);
+            var capture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var previousPosition = camera.transform.position;
+            var previousRotation = camera.transform.rotation;
+            var previousTarget = camera.targetTexture;
+            var previousActive = RenderTexture.active;
+            try
+            {
+                if (valleyView)
+                {
+                    camera.transform.position = new Vector3(24f, 22f, 29f);
+                    camera.transform.LookAt(new Vector3(0f, 24f, 70f));
+                }
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                capture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                capture.Apply(false);
+                File.WriteAllBytes(Path.Combine(directory, name + ".png"), capture.EncodeToPNG());
+            }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(previousPosition, previousRotation);
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                UnityEngine.Object.Destroy(capture);
+            }
+        }
+#endif
+
         private IEnumerator LoadValleyScene()
         {
-            if (SceneManager.GetActiveScene().name != "Echoverse")
+            if (SceneManager.GetActiveScene().name != "Echoverse_ProfessionalWorld")
             {
-                var op = SceneManager.LoadSceneAsync("Echoverse", LoadSceneMode.Single);
+                var op = SceneManager.LoadSceneAsync("Echoverse_ProfessionalWorld", LoadSceneMode.Single);
                 while (!op.isDone) yield return null;
             }
             yield return null;
@@ -27,6 +406,63 @@ namespace Echoverse.Tests.PlayMode
             if (WorldEngineHub.Instance != null)
                 WorldEngineHub.Instance.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdPersonCamera_RetractsForWallBehindActorAndRecovers()
+        {
+            yield return LoadValleyScene();
+            var follow = UnityEngine.Object.FindFirstObjectByType<UnifiedCameraSystem>();
+            var modes = ExperienceModeManager.Instance;
+            Assert.IsNotNull(follow);
+            Assert.IsNotNull(follow.player);
+            Assert.IsNotNull(modes);
+            modes.SetMode(ExperienceMode.ImmersiveExploration);
+            modes.SetPerspective(ExplorationViewPerspective.ThirdPerson);
+            modes.OverrideLockGameplayInput = true;
+            follow.SetCameraAngles(0f, 0f);
+
+            Transform previousTarget = follow.player.thirdPersonLookTarget;
+            var anchor = new GameObject("Camera test anchor");
+            var actorCollider = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                // Isolate the collision test above the terrain without moving the player.
+                anchor.transform.position = new Vector3(40f, 250f, 40f);
+                follow.player.thirdPersonLookTarget = anchor.transform;
+                actorCollider.transform.SetParent(follow.player.transform, true);
+                actorCollider.transform.position = anchor.transform.position - Vector3.forward;
+                actorCollider.transform.localScale = Vector3.one * 0.35f;
+                wall.transform.position = anchor.transform.position - Vector3.forward * 2f;
+                wall.transform.localScale = new Vector3(4f, 4f, 0.30f);
+                Physics.SyncTransforms();
+                yield return null;
+
+                float blocked = Vector3.Distance(anchor.transform.position, follow.transform.position);
+                Assert.That(blocked, Is.LessThan(2.1f), "The player collider must not hide the wall from the camera query.");
+                Assert.That(follow.transform.position.z, Is.GreaterThan(wall.transform.position.z + 0.37f),
+                    "The camera sphere must remain on the player side of the wall.");
+
+                wall.SetActive(false);
+                Physics.SyncTransforms();
+                yield return null;
+                Assert.That(Vector3.Distance(anchor.transform.position, follow.transform.position),
+                    Is.LessThan(follow.thirdPersonDistance), "Camera restoration should be gradual.");
+
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return null;
+                Assert.That(Vector3.Distance(anchor.transform.position, follow.transform.position),
+                    Is.EqualTo(follow.thirdPersonDistance).Within(0.10f));
+            }
+            finally
+            {
+                follow.player.thirdPersonLookTarget = previousTarget;
+                modes.OverrideLockGameplayInput = false;
+                UnityEngine.Object.Destroy(anchor);
+                UnityEngine.Object.Destroy(actorCollider);
+                UnityEngine.Object.Destroy(wall);
+            }
         }
 
         [UnityTest]
@@ -55,11 +491,31 @@ namespace Echoverse.Tests.PlayMode
         public IEnumerator All11Scenarios_RunCleanly_AndVerifyPhysicalOutcomes()
         {
             yield return LoadValleyScene();
+            yield return VerifyScenarioOutcomes();
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator PlayableValley_All21Scenarios_ReachExpectedState()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            WorldEngineHub.Instance.ExecuteAction(new WorldActionRequest { CapabilityId = "world.reset" });
+            yield return null;
+            yield return VerifyScenarioOutcomes();
+        }
+#endif
+
+        private static IEnumerator VerifyScenarioOutcomes()
+        {
             var scen = UnityEngine.Object.FindFirstObjectByType<WorldScenarioDirector>();
             var hub = WorldEngineHub.Instance;
 
             foreach (WorldScenarioId id in Enum.GetValues(typeof(WorldScenarioId)))
             {
+                TestContext.WriteLine($"Checking {id}");
                 scen.StartScenario(id);
                 // Advance cleanly ~1.2 real seconds per scenario
                 float end = Time.realtimeSinceStartup + 0.9f;
@@ -604,6 +1060,68 @@ namespace Echoverse.Tests.PlayMode
             Assert.Greater(distMoved, 2.0f, "River boat must physically row downstream/across river.");
             Assert.IsTrue(riverBoat.ExitBoat(), "Must safely disembark river boat onto shore/dock.");
             Assert.IsFalse(player.IsBoating);
+        }
+
+        [UnityTest]
+        public IEnumerator ProfessionalWorld_HikerAnimator_SeparatesBoatingFromHorseMountAndDrivesOarRowing()
+        {
+            yield return LoadValleyScene();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var anim = player.GetComponentInChildren<Animator>(true);
+            BoatController lakeBoat = null;
+            foreach (var b in UnityEngine.Object.FindObjectsByType<BoatController>(FindObjectsSortMode.None))
+                if (b.isHighlandLakeBoat) lakeBoat = b;
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(anim);
+            Assert.IsNotNull(lakeBoat);
+
+            Assert.IsTrue(lakeBoat.Board(player));
+            yield return null;
+            Assert.IsTrue(anim.GetBool("Boating"), "Player must enter Boating state inside rowboat.");
+            Assert.IsFalse(anim.GetBool("Mounted"), "Boating must NEVER reuse Horse Mounted state.");
+
+            lakeBoat.SetAutoControl(1f, 0.1f);
+            yield return new WaitForSeconds(0.8f);
+            Assert.Greater(anim.GetFloat("RowSpeed"), 0.25f, "Active rowing must drive positive RowSpeed animator effort.");
+            lakeBoat.ClearAutoControl();
+            Assert.IsTrue(lakeBoat.ExitBoat());
+            yield return null;
+            Assert.IsFalse(anim.GetBool("Boating"));
+        }
+
+        [UnityTest]
+        public IEnumerator ProfessionalWorld_HorseFrontAndHindHoofIK_EnabledAndAllGaitsRespond()
+        {
+            yield return LoadValleyScene();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            Assert.IsNotNull(horse);
+            Assert.IsTrue(horse.alignFrontHooves, "Horse front hoof ground IK must be active.");
+            Assert.IsTrue(horse.alignHindHooves, "Horse hind hoof ground IK must be active.");
+
+            horse.SetAutoRide(Vector3.forward, HorseGait.Walk);
+            yield return new WaitForSeconds(0.45f);
+            float walkSpd = horse.CurrentSpeedMetersPerSec;
+            horse.SetAutoRide(Vector3.forward, HorseGait.Gallop);
+            yield return new WaitForSeconds(0.65f);
+            float gallopSpd = horse.CurrentSpeedMetersPerSec;
+            horse.ClearAutoRide();
+
+            Assert.Greater(walkSpd, 1.5f);
+            Assert.Greater(gallopSpd, walkSpd + 3.0f);
+        }
+
+        [UnityTest]
+        public IEnumerator ProfessionalWorld_Terrain4QuadrantsUsgsReliefAndGrassInstancer_Active()
+        {
+            yield return LoadValleyScene();
+            var terr = GameObject.Find("ValleyTerrain");
+            Assert.IsNotNull(terr);
+            Assert.AreEqual(4, terr.transform.childCount, "Canonical terrain must use 4 stitched 513x513 high-res quadrant tiles.");
+            Assert.Greater(WorldTopology.SampleHeight(0f, 325f), 85f, "Northern Teton mountain massif height expected > 85m.");
+
+            var grass = UnityEngine.Object.FindFirstObjectByType<ValleyGrassInstancer>();
+            Assert.IsNotNull(grass);
+            Assert.GreaterOrEqual(grass.targetGrassClumps, 68000);
         }
     }
 }

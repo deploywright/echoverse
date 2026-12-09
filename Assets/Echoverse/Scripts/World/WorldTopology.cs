@@ -15,6 +15,42 @@ namespace Echoverse.World
         public const float HalfSize = 450f;
         public const float MaxHeight = 145f;
 
+        private const int DemGridSize = 513;
+        private static bool _usgsAttempted;
+        private static float[] _usgsHeights;
+
+        private static float SampleUsgs3DepNorm(float x, float z)
+        {
+            if (!_usgsAttempted)
+            {
+                _usgsAttempted = true;
+                var asset = Resources.Load<TextAsset>("Terrain/TetonFoothills3DEP");
+                if (asset != null && asset.bytes != null && asset.bytes.Length >= DemGridSize * DemGridSize * 4)
+                {
+                    _usgsHeights = new float[DemGridSize * DemGridSize];
+                    Buffer.BlockCopy(asset.bytes, 0, _usgsHeights, 0, DemGridSize * DemGridSize * 4);
+                }
+            }
+            if (_usgsHeights == null)
+                return Mathf.PerlinNoise(x * 0.009f + 2.1f, z * 0.009f + 6.7f);
+
+            float fx = Mathf.Clamp01((x + HalfSize) / TerrainSize) * (DemGridSize - 1);
+            float fz = Mathf.Clamp01((z + HalfSize) / TerrainSize) * (DemGridSize - 1);
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(fx), 0, DemGridSize - 2);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt(fz), 0, DemGridSize - 2);
+            float tx = fx - x0;
+            float tz = fz - z0;
+
+            int row0 = z0 * DemGridSize;
+            int row1 = (z0 + 1) * DemGridSize;
+            float h00 = _usgsHeights[row0 + x0];
+            float h10 = _usgsHeights[row0 + x0 + 1];
+            float h01 = _usgsHeights[row1 + x0];
+            float h11 = _usgsHeights[row1 + x0 + 1];
+            float raw = Mathf.Lerp(Mathf.Lerp(h00, h10, tx), Mathf.Lerp(h01, h11, tx), tz);
+            return Mathf.InverseLerp(2115.22f, 2984.63f, raw);
+        }
+
         // Core landmark coordinates anchored consistently for simulation & automated tests
         public static readonly Vector2 HighlandLakeCenter = new Vector2(-15f, 128f);
         public const float HighlandLakeRx = 58f;
@@ -43,7 +79,7 @@ namespace Echoverse.World
         public static readonly Vector2 RiverDockEntryXZ = new Vector2(3.5f, -38f);
         public static readonly Vector2 RiverBoatSpawnXZ = new Vector2(-6.5f, -39f);
         public static readonly Vector2 PlayerStartXZ = new Vector2(90f, -62f);
-        public static readonly Vector2 HorseStartXZ = new Vector2(83f, -64f);
+        public static readonly Vector2 HorseStartXZ = new Vector2(93.5f, -60.5f);
         public static readonly Vector2 SouthBypassBridgeCenterXZ = new Vector2(GetRiverCenterX(-122f), -122f);
 
         private static readonly Vector3[] EastValleyTrailWaypoints =
@@ -122,6 +158,7 @@ namespace Echoverse.World
             new Vector3(88f,  20.5f, 102f), // Celebration Plaza exit
             new Vector3(136f, 24.8f, 116f), // East Switchback 1
             new Vector3(148f, 29.8f, 146f), // East Switchback 2 (wide turn above tributary)
+            new Vector3(132f, 32.9f, 160f), // Round the north end of the tributary before turning west
             new Vector3(112f, 34.8f, 160f), // Upper Pine Ridge Switchback
             new Vector3(74f,  38.4f, 150f), // Highland Lake North-East Ridge Approach
             new Vector3(52f,  39.6f, 136f), // Highland Lake East Shore Rim
@@ -218,20 +255,27 @@ namespace Echoverse.World
                 float r3 = Mathf.PerlinNoise(x * 0.052f + 41.2f, z * 0.052f + 17.8f);
                 float ridgeComplex = (r1 * r1 * 34f + r2 * r2 * 15f + r3 * 6.5f);
 
-                // Dramatic alpine cirques & outer 450m mountain backdrop
-                float peakWest = Gaussian2D(x, z, -245f, 305f, 118f, 92f) * 74f * (0.74f + 0.44f * r1);
-                float peakCenter = Gaussian2D(x, z, -12f, 325f, 130f, 96f) * 84f * (0.76f + 0.44f * r2);
-                float peakEast = Gaussian2D(x, z, 238f, 302f, 118f, 92f) * 72f * (0.74f + 0.44f * r1);
-                float midPeakNW = Gaussian2D(x, z, -165f, 220f, 75f, 52f) * 34f * (0.75f + 0.35f * r2);
-                float sideWest = Gaussian2D(x, z, -365f, 135f, 88f, 175f) * 56f * (0.78f + 0.36f * r2);
-                float sideEast = Gaussian2D(x, z, 365f, 135f, 88f, 175f) * 54f * (0.78f + 0.36f * r1);
+                // Dramatic Real USGS 3DEP Grand Teton alpine ridges & cirques outside the central navigable basin
+                float demNorm = SampleUsgs3DepNorm(x, z);
+                float demRampZ = SmoothStep(148f, 260f, z);
+                float demRampX = SmoothStep(175f, 330f, absX) * (0.35f + 0.65f * SmoothStep(-260f, 160f, z));
+                float demMask = Mathf.Clamp01(Mathf.Max(demRampZ, demRampX * 0.85f));
+                float tetonRelief = (Mathf.Pow(demNorm, 1.06f) * 96f + ridgeComplex * 0.68f) * demMask;
 
-                h += (24f + ridgeComplex) * mountainRamp + peakWest + peakCenter + peakEast + midPeakNW + sideWest + sideEast;
+                float peakWest = Gaussian2D(x, z, -245f, 305f, 118f, 92f) * 32f * (0.74f + 0.44f * r1);
+                float peakCenter = Gaussian2D(x, z, -12f, 325f, 130f, 96f) * 36f * (0.76f + 0.44f * r2);
+                float peakEast = Gaussian2D(x, z, 238f, 302f, 118f, 92f) * 30f * (0.74f + 0.44f * r1);
+                float midPeakNW = Gaussian2D(x, z, -165f, 220f, 75f, 52f) * 20f * (0.75f + 0.35f * r2);
+                float sideWest = Gaussian2D(x, z, -365f, 135f, 88f, 175f) * 26f * (0.78f + 0.36f * r2);
+                float sideEast = Gaussian2D(x, z, 365f, 135f, 88f, 175f) * 24f * (0.78f + 0.36f * r1);
+
+                h += (20f + ridgeComplex * 0.6f) * mountainRamp + tetonRelief + peakWest + peakCenter + peakEast + midPeakNW + sideWest + sideEast;
             }
 
-            // Outer flanking valley foothills along [-450, +450] X borders
-            float farWestRim = SmoothStep(270f, 448f, -x) * 38f * (0.65f + 0.35f * SmoothStep(-440f, -80f, z));
-            float farEastRim = SmoothStep(270f, 448f, x) * 36f * (0.65f + 0.35f * SmoothStep(-440f, -80f, z));
+            // Outer flanking valley foothills sculpted with USGS 3DEP micro-ridge variation along [-450, +450] X borders
+            float farRimDem = SampleUsgs3DepNorm(x, z);
+            float farWestRim = SmoothStep(220f, 448f, -x) * (26f + 42f * farRimDem) * (0.55f + 0.45f * SmoothStep(-440f, -60f, z));
+            float farEastRim = SmoothStep(220f, 448f, x) * (24f + 40f * farRimDem) * (0.55f + 0.45f * SmoothStep(-440f, -60f, z));
             h += farWestRim + farEastRim;
 
             // 3. Landmark Plateaus flattened cleanly before waterways & switchback trails
@@ -302,16 +346,16 @@ namespace Echoverse.World
             {
                 float tx = GetTributaryCenterX(z);
                 float dt = Mathf.Abs(x - tx);
-                if (dt < 26f)
+                if (dt < 28f)
                 {
                     float tNorm = Mathf.InverseLerp(42f, 155f, z);
                     float tribWaterY = Mathf.Lerp(13.0f, 36.8f, tNorm);
-                    float bedFloor = tribWaterY - 1.35f;
-                    float bedCore = 1f - SmoothStep(2.2f, 7.2f, dt);
-                    float bankSlope = 1f - SmoothStep(6.0f, 24.0f, dt);
+                    float bedFloor = tribWaterY - 1.55f;
+                    float bedCore = 1f - SmoothStep(3.4f, 8.8f, dt);
+                    float bankSlope = 1f - SmoothStep(7.5f, 26f, dt);
                     float zFeather = SmoothStep(36f, 44f, z) * (1f - SmoothStep(148f, 158f, z));
                     h = Mathf.Lerp(h, Mathf.Min(h, tribWaterY + 5.2f), bankSlope * 0.72f * zFeather);
-                    h = Mathf.Lerp(h, bedFloor, bedCore * 0.96f * zFeather);
+                    h = Mathf.Lerp(h, bedFloor, bedCore * 0.98f * zFeather);
                 }
             }
 
@@ -508,7 +552,7 @@ namespace Echoverse.World
             if (z >= 40f && z <= 156f)
             {
                 float tx = GetTributaryCenterX(z);
-                if (Mathf.Abs(x - tx) < 4.5f)
+                if (Mathf.Abs(x - tx) < 3.2f)
                 {
                     float tNorm = Mathf.InverseLerp(42f, 155f, z);
                     waterSurfaceY = Mathf.Lerp(13.0f, 36.8f, tNorm);

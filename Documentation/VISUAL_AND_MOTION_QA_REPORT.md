@@ -1,38 +1,36 @@
-# Echoverse — Visual & Motion QA Report
+# Echoverse Professional World — Visual & Motion QA Report
 
-## 1. Visual Fixes Identified & Verified by Real Screenshot Inspection
-During Gate 6 inspection of the first captured `1920x1080` renders, five real-world rendering defects were identified directly from inspecting the PNGs and resolved before final capture:
+**Date:** 2026-12-09 (Round 2 Final Verification)  
+**Preserved Pre-Fix Evidence:** `DF-134`..`DF-148`, `DF-157`..`DF-159` (`DevelopmentFootage/02_VisualBugs/`, `03_PhysicsFails/`, `04_AnimationFails/`)  
+**Verified Post-Fix Evidence:** `DF-149`..`DF-153`, `DF-156` (79.1s 1080p H.264+AAC gameplay video), `DF-160`..`DF-163` (`DevelopmentFootage/07_Fixes/` & `Screenshots/ProfessionalWorld/Standalone/Soak_01..05.png`)
 
-1. **Ranger Locomotion & Mounted Pose:** Replaced mismatched Humanoid retargeting (`SoldierLocomotion.fbx`) with 5 Blender-authored clips (`Idle`, `Walk`, `Run`, `Mount_Idle`, `Mount_Ride`) baked directly onto `EchoverseRanger.fbx` under `ModelImporterAnimationType.Generic`. Zeroed `pelvis.location` bone-local offset and anchored `RiderSeat` at `(0, 0.44, -0.02)` directly under `Horse_Rideable` (eliminating `spine_2`'s `85°` pitch rotation). Verified seated upright rider posture (`03_HorseMounted_Settlement.png`, `04_HorseRide_SwitchbackTrail.png`).
-2. **Playable Open Rowboat & Grounded Low-Profile Timber Piers:** Replaced multi-masted `ship_pinnace.gltf` on `Boat_PlayableLake` and `Boat_PlayableRiver` with scaled `Boat.glb` (`0.48f`, open wooden rowboat) with `HelmSeatAnchor` at `(0, -0.26, -0.15)`, and replaced elevated `modular_wooden_pier.gltf` with grounded low-profile PBR timber piers (`Dock_Pier.prefab`, `Dock_Small.prefab`, deck flush at local `y = 0`). Verified in `05_HighlandLake_DockAndBoat.png`, `06_HighlandLake_Boating.png`, and `12_Winter_SnowFrozenLake.png`.
-3. **Highland Lake South Earthen Retaining Berm:** Added a natural earthen berm (`z` in `[88, 105]`, outside `|x| > 5`) in `WorldTopology.cs` and constrained `HighlandLakeWater` radii so the `39.2m` lake plane never protrudes through the mountainside left of the WaterGate dam (`01_DefaultExplore3P.png`, `08_PolyHavenForest_CloseUp.png`, `15_WorldDirector_Overview.png`).
-4. **Open Alpine Switchback Trail:** Widened `Mountain_Lake_Switchback_Trail` corridor (`innerWidth: 4.5f, outerWidth: 26.0f`) along the gentler east ridge while preserving mooring basin depth at `HighlandLakeBoatSpawnXZ` (`04_HorseRide_SwitchbackTrail.png`).
-5. **Opaque/Cutout URP Foliage Conversion:** Generated 4-pixel-dilated RGBA cutout PNG textures (`island_tree_01_leaves_rgba.png`, `island_tree_02_leaves_rgba.png`, `fir_sapling_medium_twigs_rgba.png`, `wild_rooibos_bush_rgba.png`, `searsia_lucida_rgba.png`) and upgraded all Poly Haven `TreesLOD` + `Shrub_Searsia` materials to double-sided opaque/cutout `Universal Render Pipeline/Lit` (`_AlphaClip = 1, _Cutoff = 0.15f, _Smoothness = 0.14f`), eliminating silvery-white glTF-specular bushes (`01`, `08`, `09`, `15`).
+## 1. Visual Defects Identified & Resolved Through Actual 1080p Inspection
+1. **Bare-Stick Conifers & Magenta Material Regressions (`DEF-003`, `DF-143`, `DF-147`, `DF-148`):**
+   - Root cause: Low twig retention left bare stick silhouettes, and GLB re-exports broke prefab material slot GUIDs on `Tree_ProFir_A/B` and `Tree_MatureFir_B/C`.
+   - Fix: Regenerated `Tree_ProFir_A/B` with scaled canopy cards and extended `FixProFirPrefabMaterials()` + `FixProFirMaterialsInScene()` (`9,585` scene slots + automatic null/Error shader guard) across all four conifer prefabs.
+   - Verification: Inspected `DF-160` (`Soak_01_SettlementExplorer.png`) and `DF-153` (`Soak_05_NightDirectorView.png`) — lush evergreen alpine fir silhouettes, zero magenta shaders.
+2. **Rowboat Open Stern Transom & Exterior Protruding Ribs (`DEF-011`, `DF-159`):**
+   - Root cause: `Scripts/build_professional_assets.py` only capped the thin 2.4cm rim at `u=0` (leaving the U-shaped stern open) and placed straight rib boxes sized to gunwale width at `z=0.01`, poking through the lower hull sides into the water.
+   - Fix: Closed the stern transom solidly (outer + inner 3.4cm oak board + top rail cap + bow stem cap), replaced straight rib boxes with 9-point curved interior frame ribs hugging the inner hull profile, clamped all seats/floorboards mathematically inside the inner skin, and added an automated `PROTRUSION_CHECK` (`0 protruding interior vertices` across `316` checked verts).
+   - Verification: Inspected `DF-162` (`Soak_03_HighlandLakeBoat.png`) and `DF-163` (`Soak_04_WinterFrozenLake.png`) — watertight clinker hull with closed stern transom and zero exterior rib protrusion.
+3. **Horse Recessed Saddle Back-Clipping & Rigid Bar Mane (`DEF-008`, `DF-157`, `DF-158`):**
+   - Root cause: `HorseSaddle` sat at `localPosition.y = 1.38f` (below the horse's `1.482m..1.561m` animated back height), and the extruded mane crest formed a uniform stiff vertical bar along the neck.
+   - Fix: Softened and organically draped `273` mane crest vertices in Blender 4.4 preserving all bone skin weights, added a contoured leather `SaddlePad` and lifted seat/horn (`+0.024m`) to `EchoverseSaddle_Pro.glb`, and repositioned `HorseSaddle` to `(0, 1.54, 0.02)` (`scale=0.94`) and `RiderSeat` to `(0, 0.72, 0.02)`.
+   - Verification: Inspected `DF-160` (`Soak_01`) and `DF-161` (`Soak_02`) — full saddle/pad cleanly above horse back with zero clipping in idle or gallop, and natural draped mane profile.
+4. **Isolated High-Contrast Meadow Grass Clumps (`DEF-002`, `DEF-003`, `DF-157`):**
+   - Root cause: Overdriven green multipliers created bright neon tufts, while terrain self-shadowing on grass roots placed at `y - 0.05f` caused `UniversalFragmentPBR` to drop direct sunlight and turn desaturated clumps dark blue-slate.
+   - Fix: Implemented direct sunlit Lambertian + warm sky-bounced GI + backlit SSS for `isMeadowGrass` in `EchoverseRealisticFoliage.shader`, harmonized blade & root colors with the warm khaki-olive valley floor (`Mat_MeadowGrass3D.mat`), and added organic Perlin swath clustering with wider, softer blades in `ValleyGrassInstancer.cs`.
+   - Verification: Inspected `DF-160` (`Soak_01_SettlementExplorer.png`) — meadow grass integrates naturally with the sunlit valley terrain.
+5. **Continuous Post-Fix Audio-Muxed 1080p Gameplay Capture (`DEF-019`, `DF-156`):**
+   - Recorded `DevelopmentFootage/09_RawGameplay/20261209_135645_GAMEPLAY_ORIGINAL_ProWorldPostFixGameplay_7b77a40.mp4` directly from `Builds/ProfessionalWorld/Echoverse.exe` (`-immersiveSoakTest 75 -recordShowcaseClip`).
+   - Verified with `ffprobe`: `1920x1080`, H.264 `30 fps`, AAC `48000 Hz` stereo (`peak=0.2723`), `duration=79.125s`, `179.3 MB`, indexed as `DF-156` (`163/163` archive entries, `missing=0`).
 
----
+6. **Final Polish — Meadow Soft Cast Shadows, Stern Splash Removal & Upper Gate Boulders (2026-12-09):**
+   - `EchoverseRealisticFoliage.shader`: Sampled upward-offset `inputData.shadowCoord` (`y + 0.55m`) with `lerp(0.45h, 1.0h, sun.shadowAttenuation)` so meadow grass receives soft cast shadows under lamp posts/buildings/trees without terrain self-shadow stipple (`Soak_01_SettlementExplorer.png`).
+   - `WaterAndWetnessFXSystem.cs`: Set `EmitBoatWake` splash droplet count to `0` and softened oar/foot splash lifetime/size/alpha (`0.025..0.055f`, alpha `0.28`) with linear fade-out (`Soak_03_HighlandLakeBoat.png`).
+   - `EchoverseProfessionalWorldBuilder.cs`: Added `DressUpperWaterGateAbutments()` wrapping the masonry wing walls with 6 volumetric non-colliding `Boulder_NamaquaA/B` & `Rock_Moss` formations (`WaterGateAbutmentRock_0..5`).
 
-## 2. Final Verified `1920x1080` Screenshot Inventory (`Screenshots/ImmersiveRealisticWorld/`)
-- `01_DefaultExplore3P.png` — Settlement exploration start (standing Ranger Idle, green `Shrub_Searsia`, contained Highland dam/waterfall)
-- `02_Explore1P.png` — First-person exploration perspective (`V` toggle)
-- `03_HorseMounted_Settlement.png` — Upright Ranger seated squarely in saddle on `Horse_Rideable`
-- `04_HorseRide_SwitchbackTrail.png` — Open alpine switchback ridge trail descending toward Highland Lake Dock
-- `05_HighlandLake_DockAndBoat.png` — Grounded low-profile `Dock_Pier` and moored open wooden `Boat_PlayableLake`
-- `06_HighlandLake_Boating.png` — Seated boatman steering `Boat_PlayableLake` on highland tarn
-- `07_River_DockAndBoat.png` — Lower River basin pier and moored river rowboat
-- `08_PolyHavenForest_CloseUp.png` — Forest campsite hearth, lush green shrubs/ferns, clean south lake berm
-- `09_PolyHavenTrees_Trail.png` — Explorer and animated Deer beside valley meadow trail
-- `10_Waterfall_AndWater.png` — Highland WaterGate cascade and plunge pool shoreline foam
-- `11_Storm_RainMud.png` — Thunderstorm rainfall, wet ground & flooded terrain response
-- `12_Winter_SnowFrozenLake.png` — Frozen Highland Lake ice texture, snow-dusted pier, snowfall
-- `13_Night_Celebration.png` — Midnight settlement/plaza warm lighting & Aurora sky
-- `14_HUD_TabControlOpen.png` — Exploration HUD with `[Tab]` Sandbox Environmental Control drawer expanded
-- `15_WorldDirector_Overview.png` — Elevated World Director Mode valley-wide overview (dam, bridges, switchbacks, settlement)
-- `16_CreativeMode.png` — Sunset Creative Mode ridge perspective
-
----
-
-## 3. Verified Motion Video Captures (`Screenshots/ImmersiveRealisticWorld/Videos/`)
-All three continuous `180`-frame (`6.000000s` @ `30fps`, `1280x720`, H.264 `yuv420p`) MP4 videos were recorded live in Play Mode, encoded via `ffmpeg`, and verified via `ffprobe`:
-- `01_HorseRide_MountainLakeTrail.mp4` (`1280x720`, `30fps`, `180` frames, `6.0s`, `~10.3 Mbps`)
-- `02_HighlandLake_Boating.mp4` (`1280x720`, `30fps`, `180` frames, `6.0s`, `~5.9 Mbps`)
-- `03_Storm_And_ModeSwitch.mp4` (`1280x720`, `30fps`, `180` frames, `6.0s`, `~7.7 Mbps`)
+## 2. Remaining Minor Polish Items (Honest Disclosure)
+- **Horse Coat Micro-Sheen (`DEF-008`):** 2K coat/normal/roughness maps are bound cleanly; coat still reads subtly matte under midday direct sun.
+- **Waterfall Far Horizon Backdrop (`DEF-004`):** From distant overlook angles, upstream crest masonry silhouette still contrasts cleanly against pine hills.
+- **Post-Polish Video Note:** Continuous audio-muxed MP4 `DF-156` (`79.1s`) was recorded prior to the 3 final-polish shader/splash/boulder tweaks; post-polish runtime state is directly verified via the 5 fresh `Soak_01..05.png` captures, `53/53` automated tests, and `606.9s` foreground soak.

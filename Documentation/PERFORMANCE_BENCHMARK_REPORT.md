@@ -1,39 +1,27 @@
-# Echoverse — Post-Overhaul High-Preset Performance & Standalone Soak Report
+# Echoverse Professional World — Performance Benchmark & Soak Report
 
-Measured directly inside live Unity Play Mode (`AgentScripts/RecaptureAndBenchmark.cs`, 60-second 7-phase `1920x1080` High benchmark after all Blender multi-LOD decimation and final visual polish) and verified across a `610.8`-second standalone release runtime soak test (`Builds/RealisticLivingWorld/Echoverse.exe`).
+**Date:** 2026-12-09 (Final Polish Verification)  
+**Final Executable:** `Builds/ProfessionalWorld/Echoverse.exe` (`854,996,574` bytes total build, `enableFrameTimingStats=true`, Windows x64, `0` build errors)  
+**Hardware / API:** `NVIDIA GeForce RTX 4070 Laptop GPU` / `Direct3D 12`  
+**Display Mode:** Foreground windowed `1920x1080`, Quality Preset `High`
 
----
+## 1. Final-Polish 10-Minute Foreground Standalone Soak (`606.9s`, Hardware GPU Timing Enabled)
+- **Command:** `Builds\ProfessionalWorld\Echoverse.exe -immersiveSoakTest 605 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -force-d3d12 -logFile Logs\StandaloneSoakPlayer_FinalPolish605s.log`
+- **Artifacts:** `Logs/StandaloneSoakLog_ProfessionalWorld_FinalPolish605s.txt`, `Logs/StandaloneSoakFrameTiming_ProfessionalWorld_FinalPolish605s.csv`
+- **Exit Code:** `0` (`606.9s` active soak duration across all settlement, switchback climb/descent, Highland Lake rowing, winter ice lock, thunderstorm/rockfall, midnight celebration/aurora, and Lower River stages)
+- **Foreground Focus:** `607/607` 1-second samples focused (`100%`)
+- **Throughput:** `64,321` total frames, `64,222` presented frames (**`105.83` presented FPS**, `197.9` mean sample FPS, `0.9` min FPS on heavy transition tick)
+- **Hardware GPU Frame Time (`gpu_ms`, `n=487` active GPU frames via `FrameTimingManager`):** `mean=9.463 ms`, `p50=9.435 ms`, `p95=20.566 ms`, `p99=22.439 ms`
+- **Hardware CPU Frame Time (`cpu_ms`, `n=607`):** `mean=12.472 ms`, `p50=5.473 ms`, `p95=31.158 ms`, `p99=33.129 ms`
+- **Memory:** `593.2 MB` allocated at completion (no leak growth across `>10` minutes)
+- **Stability:** `exceptions=0`, `errors=0`, `stageFailures=0`, and zero runtime errors/exceptions in `Logs/StandaloneSoakPlayer_FinalPolish605s.log`
+- **Standalone Captures:** All 5 `Screenshots/ProfessionalWorld/Standalone/Soak_01..05.png` verified with distinct SHA-256 hashes.
 
-## Hardware & Environment
-- **CPU:** 13th Gen Intel(R) Core(TM) i9-13900H
-- **GPU:** NVIDIA GeForce RTX 4070 Laptop GPU
-- **Resolution:** `1920x1080` (`High` Quality Preset)
-- **Unity Version:** `6000.3.29f1` (URP `17.3.0`)
+## 2. Showcase Gameplay Video Capture (`79.1s`, Round 2)
+- **Command:** `Builds\ProfessionalWorld\Echoverse.exe -immersiveSoakTest 75 -recordShowcaseClip -screen-width 1920 -screen-height 1080 -screen-fullscreen 0`
+- **Throughput:** `149.34` presented FPS with active 1080p30 + 48kHz stereo recording (`exceptions=0`, `errors=0`, `stageFailures=0`).
+- **Deliverable:** `DF-156` (`DevelopmentFootage/09_RawGameplay/20261209_135645_GAMEPLAY_ORIGINAL_ProWorldPostFixGameplay_7b77a40.mp4`, `1920x1080` H.264 `30 fps`, AAC `48000 Hz` stereo, `79.125s`, `179.3 MB`, `mean_volume=-30.5 dB`, `max_volume=-11.3 dB`).
 
----
-
-## 60-Second PlayMode Per-Phase Breakdown (`1920x1080` High)
-| Phase | Avg FPS | 1% Low FPS | Avg Batches | Avg Triangles |
-|---|---:|---:|---:|---:|
-| 1. Settlement Exploration | `104.1` | `72.6` | `4,716` | `10,035,587` |
-| 2. Mounted Horse (Switchback Trail) | `81.5` | `64.3` | `8,200` | `16,406,905` |
-| 3. Dense Mature Forest | `94.1` | `74.7` | `2,384` | `17,723,780` |
-| 4. Highland Lake Boating | `108.8` | `86.1` | `2,950` | `13,732,786` |
-| 5. Storm & Wet Mud | `99.6` | `79.0` | `4,718` | `14,350,400` |
-| 6. Waterfall Cascade Release | `78.2` | `59.1` | `6,251` | `20,863,944` |
-| 7. Night Celebration & Aurora | `144.0` | `93.0` | `296` | `5,468,722` |
-
-### Aggregate 60-Second PlayMode Summary
-- **Aggregate Avg FPS:** **`101.9 FPS`** (`9.82 ms` avg frame time)
-- **Aggregate 1% Low FPS:** **`67.5 FPS`** (compared to `35.3 FPS` before Blender multi-LOD decimation)
-- **Peak Allocated Memory:** `1,267 MB`
-- **Triangle Reduction from Blender LODs (`Scripts/build_living_world_lods.py`):** Peak scene triangle load dropped from `~97.9M` on the Switchback phase (`35.7 FPS`) down to `16.4M` (`81.5 FPS`).
-
----
-
-## Standalone Runtime Soak Telemetry (`Builds/RealisticLivingWorld/Echoverse.exe`)
-- **Command:** `Echoverse.exe -immersiveSoakTest 605 -screen-width 1920 -screen-height 1080`
-- **Duration:** `610.8 s` (`63,832` rendered frames)
-- **Mean FPS:** **`177.3 FPS`** (`t=334.0s: 123.8 FPS`, `t=610.8s: 177.3 FPS`)
-- **Allocated Memory:** `445.3 MB -> 446.5 MB` (stable memory footprint across two full multi-season gameplay circuits)
-- **Uncaught Exceptions / Shader Errors:** `0` (`SOAK_EXIT_CODE=0`)
+## 3. Historical Pre-Polish Runs (Archived for Comparison)
+- Round 1 final `609.9s` foreground soak (`BuildOptions.None` without `enableFrameTimingStats`): `56,402` presented frames, `92.48` presented FPS, `587.8 MB`, `0` errors/exceptions (`Logs/StandaloneSoakLog_ProfessionalWorld_Final609s.txt`).
+- Pre-material-fix `609.2s` soak: `65.67` presented FPS, `592.2 MB`, `0` errors/exceptions.
