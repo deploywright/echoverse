@@ -66,6 +66,8 @@ namespace Echoverse.Exploration
         public event Action<ExplorationViewPerspective> OnPerspectiveChanged;
         public event Action OnPanelsStateChanged;
 
+        private UnityEngine.UIElements.UIDocument _cachedHudDoc;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -87,36 +89,50 @@ namespace Echoverse.Exploration
             SyncCursorState();
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus) SyncCursorState();
+        }
+
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null) return;
-
-            if (kb.tabKey.wasPressedThisFrame || kb.f1Key.wasPressedThisFrame)
-                ToggleWorldControl();
-
-            if (kb.f2Key.wasPressedThisFrame)
-                ToggleDevInspector();
-
-            if (kb.f3Key.wasPressedThisFrame)
-                ToggleScenarioDrawer();
-
-            if (kb.f4Key.wasPressedThisFrame)
-                CycleExperienceMode();
-
-            if (kb.mKey.wasPressedThisFrame && !IsWorldControlOpen && !IsDevInspectorOpen && !IsScenarioDrawerOpen && !IsSettingsOpen)
-                ToggleWorldMap();
-
-            if (kb.escapeKey.wasPressedThisFrame)
+            if (kb != null)
             {
-                if (IsWorldControlOpen || IsDevInspectorOpen || IsScenarioDrawerOpen || IsMapOpen)
-                    CloseAllDrawers();
-                else
-                    ToggleSettings();
+                if (kb.tabKey.wasPressedThisFrame || kb.f1Key.wasPressedThisFrame)
+                    ToggleWorldControl();
+
+                if (kb.f2Key.wasPressedThisFrame)
+                    ToggleDevInspector();
+
+                if (kb.f3Key.wasPressedThisFrame)
+                    ToggleScenarioDrawer();
+
+                if (kb.f4Key.wasPressedThisFrame)
+                    CycleExperienceMode();
+
+                if (kb.mKey.wasPressedThisFrame && !IsWorldControlOpen && !IsDevInspectorOpen && !IsScenarioDrawerOpen && !IsSettingsOpen)
+                    ToggleWorldMap();
+
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    if (IsWorldControlOpen || IsDevInspectorOpen || IsScenarioDrawerOpen || IsMapOpen)
+                        CloseAllDrawers();
+                    else
+                        ToggleSettings();
+                }
+
+                if (kb.vKey.wasPressedThisFrame && !IsUiBlockingGameplayInput && _currentMode != ExperienceMode.WorldDirectorMode)
+                    TogglePerspective();
             }
 
-            if (kb.vKey.wasPressedThisFrame && !IsUiBlockingGameplayInput && _currentMode != ExperienceMode.WorldDirectorMode)
-                TogglePerspective();
+            if (ShouldLockGameplayCursor && Cursor.lockState != CursorLockMode.Locked &&
+                !CursorOverInteractiveUi && !IsPointerOverInteractiveUi())
+            {
+                var mouse = Mouse.current;
+                if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+                    SyncCursorState();
+            }
         }
 
         private bool _applyingMode;
@@ -284,19 +300,42 @@ namespace Echoverse.Exploration
             }
         }
 
+        public bool ShouldShowFreeCursor() =>
+            IsWorldControlOpen ||
+            IsDevInspectorOpen ||
+            IsScenarioDrawerOpen ||
+            IsSettingsOpen ||
+            IsMapOpen ||
+            OverrideLockGameplayInput ||
+            _currentMode == ExperienceMode.WorldDirectorMode ||
+            _currentMode == ExperienceMode.CinematicMode ||
+            Application.isBatchMode;
+
+        public bool ShouldLockGameplayCursor => !ShouldShowFreeCursor();
+
         public void SyncCursorState()
         {
-            bool showFreeCursor =
-                IsWorldControlOpen ||
-                IsDevInspectorOpen ||
-                IsScenarioDrawerOpen ||
-                IsSettingsOpen ||
-                IsMapOpen ||
-                _currentMode == ExperienceMode.WorldDirectorMode ||
-                Application.isBatchMode;
+            bool showFreeCursor = ShouldShowFreeCursor();
 
             Cursor.visible = showFreeCursor;
-            Cursor.lockState = showFreeCursor ? CursorLockMode.None : CursorLockMode.Confined;
+            Cursor.lockState = showFreeCursor ? CursorLockMode.None : CursorLockMode.Locked;
+        }
+
+        private bool IsPointerOverInteractiveUi()
+        {
+            if (_cachedHudDoc == null)
+                _cachedHudDoc = FindFirstObjectByType<UnityEngine.UIElements.UIDocument>();
+            if (_cachedHudDoc == null || _cachedHudDoc.rootVisualElement == null || Mouse.current == null)
+                return false;
+
+            var panel = _cachedHudDoc.rootVisualElement.panel;
+            if (panel == null) return false;
+
+            Vector2 screenPos = Mouse.current.position.ReadValue();
+            screenPos.y = Screen.height - screenPos.y;
+            Vector2 panelPos = UnityEngine.UIElements.RuntimePanelUtils.ScreenToPanel(panel, screenPos);
+            var picked = panel.Pick(panelPos);
+            return picked != null && picked.pickingMode == UnityEngine.UIElements.PickingMode.Position && !picked.ClassListContains("passthrough-layer");
         }
     }
 }

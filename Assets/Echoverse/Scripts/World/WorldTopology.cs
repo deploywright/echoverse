@@ -549,13 +549,12 @@ namespace Echoverse.World
                 }
             }
 
-            if (z >= 40f && z <= 156f)
+            if (z >= 52f && z <= 153f)
             {
                 float tx = GetTributaryCenterX(z);
-                if (Mathf.Abs(x - tx) < 3.2f)
+                if (Mathf.Abs(x - tx) < 2.8f)
                 {
-                    float tNorm = Mathf.InverseLerp(42f, 155f, z);
-                    waterSurfaceY = Mathf.Lerp(13.0f, 36.8f, tNorm);
+                    waterSurfaceY = SampleHeight(tx, z) + 0.30f;
                     return true;
                 }
             }

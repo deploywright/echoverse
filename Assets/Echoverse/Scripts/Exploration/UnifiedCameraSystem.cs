@@ -37,6 +37,7 @@ namespace Echoverse.Exploration
         private bool _initialized;
         private float _followDistance;
         private bool _hasFollowDistance;
+        private bool _wasCursorLockedLastFrame;
         private readonly RaycastHit[] _cameraHits = new RaycastHit[16];
 
         private void Awake()
@@ -93,6 +94,7 @@ namespace Echoverse.Exploration
             if (!useExplorationFollow)
             {
                 _hasFollowDistance = false;
+                _wasCursorLockedLastFrame = false;
                 return;
             }
 
@@ -100,14 +102,15 @@ namespace Echoverse.Exploration
             if (player == null) return;
 
             bool uiBlocked = mgr.IsUiBlockingGameplayInput;
+            bool isLockedNow = Cursor.lockState == CursorLockMode.Locked;
             if (!uiBlocked)
             {
                 var mouse = Mouse.current;
                 if (mouse != null)
                 {
-                    Vector2 delta = mouse.delta.ReadValue();
-                    if (MouseLookActive(mouse))
+                    if (MouseLookActive(mouse) && (!isLockedNow || _wasCursorLockedLastFrame))
                     {
+                        Vector2 delta = Vector2.ClampMagnitude(mouse.delta.ReadValue(), 140f);
                         _yaw = Mathf.Repeat(_yaw + delta.x * mouseSensitivity, 360f);
                         _pitch = Mathf.Clamp(_pitch - delta.y * mouseSensitivity, -60f, 75f);
                     }
@@ -118,6 +121,11 @@ namespace Echoverse.Exploration
                         _distanceOffset = Mathf.Clamp(_distanceOffset - Mathf.Sign(scroll) * 0.45f, -1.8f, 6.0f);
                     }
                 }
+                _wasCursorLockedLastFrame = isLockedNow;
+            }
+            else
+            {
+                _wasCursorLockedLastFrame = false;
             }
 
             player.YawDegrees = _yaw;

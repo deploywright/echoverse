@@ -1490,9 +1490,10 @@ namespace Echoverse.EditorTools
 
             // 2. Player_Explorer.prefab
             var playerRoot = new GameObject("Player_Explorer");
-            var rangerChild = InstantiateModelChild(hikerPath, "RangerVisual", playerRoot.transform, 1.0f, true, hikerMat);
+            var rangerChild = InstantiateModelChild(hikerPath, "RangerVisual", playerRoot.transform, 1.0f, false, hikerMat);
             if (PrefabUtility.IsPartOfPrefabInstance(rangerChild))
                 PrefabUtility.UnpackPrefabInstance(rangerChild, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            rangerChild.transform.localPosition = new Vector3(-0.0034f, 0f, -0.0433f);
             var rAnim = rangerChild.GetComponentInChildren<Animator>(true);
             if (rAnim == null) rAnim = rangerChild.AddComponent<Animator>();
             rAnim.runtimeAnimatorController = rCtrlAsset ?? rCtrl;
@@ -1510,7 +1511,8 @@ namespace Echoverse.EditorTools
             var pCc = playerRoot.AddComponent<CharacterController>();
             pCc.height = 1.78f;
             pCc.radius = 0.34f;
-            pCc.center = new Vector3(0f, 0.89f, 0f);
+            pCc.skinWidth = 0.02f;
+            pCc.center = new Vector3(0f, 0.91f, 0f);
             pCc.slopeLimit = 45f;
             pCc.stepOffset = 0.45f;
 
@@ -1591,9 +1593,10 @@ namespace Echoverse.EditorTools
             var ironMat = AssetDatabase.LoadAssetAtPath<Material>($"{FixedMatRoot}/Arch_Iron_Mat.mat") ?? saddleMat;
 
             var horseRoot = new GameObject("Horse_Rideable");
-            var horseVis = InstantiateModelChild(horseGlb, "HorseModel", horseRoot.transform, 1.0f, true, horseCoatMat);
+            var horseVis = InstantiateModelChild(horseGlb, "HorseModel", horseRoot.transform, 1.0f, false, horseCoatMat);
             if (PrefabUtility.IsPartOfPrefabInstance(horseVis))
                 PrefabUtility.UnpackPrefabInstance(horseVis, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            horseVis.transform.localPosition = new Vector3(0f, 0.005f, 0.048f);
             var hAnim = horseVis.GetComponentInChildren<Animator>(true);
             if (hAnim == null) hAnim = horseVis.AddComponent<Animator>();
             var hCtrlAsset = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{AnimRoot}/HorseLocomotion.controller");
@@ -1603,7 +1606,7 @@ namespace Echoverse.EditorTools
 
             // UV-mapped Saddle + SaddlePad + Stirrups seated cleanly OVER horse withers/back (no back clipping in idle or gallop)
             var saddleVis = InstantiateModelChild("Assets/Echoverse/Art/Professional/Characters/EchoverseSaddle_Pro.glb", "HorseSaddle", horseRoot.transform, 0.94f, false);
-            saddleVis.transform.localPosition = new Vector3(0f, 1.54f, 0.02f);
+            saddleVis.transform.localPosition = new Vector3(0f, 1.497f, 0.02f);
             saddleVis.transform.localRotation = Quaternion.identity;
             foreach (var r in saddleVis.GetComponentsInChildren<Renderer>(true))
             {
@@ -1613,6 +1616,7 @@ namespace Echoverse.EditorTools
 
             // Full Bridle, Cheekstraps, Noseband, Steel Snaffle Bit & Dual Reins matching Horse head/muzzle cleanly
             var bridleVis = InstantiateModelChild("Assets/Echoverse/Art/Professional/Characters/EchoverseBridle_Pro.glb", "HorseBridle", horseRoot.transform, 1.0f, false);
+            bridleVis.transform.localPosition = new Vector3(0f, -0.043f, 0f);
             foreach (var r in bridleVis.GetComponentsInChildren<Renderer>(true))
             {
                 var bmats = r.sharedMaterials;
@@ -1626,13 +1630,14 @@ namespace Echoverse.EditorTools
 
             var riderSeat = new GameObject("RiderSeat");
             riderSeat.transform.SetParent(horseRoot.transform, false);
-            riderSeat.transform.localPosition = new Vector3(0f, 0.72f, 0.02f);
+            riderSeat.transform.localPosition = new Vector3(0f, 0.855f, 0.02f);
             riderSeat.transform.localRotation = Quaternion.identity;
 
             var hCc = horseRoot.AddComponent<CharacterController>();
             hCc.height = 1.65f;
             hCc.radius = 0.52f;
-            hCc.center = new Vector3(0f, 0.84f, 0f);
+            hCc.skinWidth = 0.02f;
+            hCc.center = new Vector3(0f, 0.845f, 0f);
             hCc.slopeLimit = 42f;
             hCc.stepOffset = 0.50f;
 
@@ -1656,6 +1661,9 @@ namespace Echoverse.EditorTools
             hMount.horse = hComp;
             hMount.saddleAudioSource = hAudio;
             hMount.clipSaddleLeather = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Saddle_Leather.wav");
+            hMount.clipWhistleShort = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Player_Whistle_Short.wav");
+            hMount.clipWhistleLong = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Player_Whistle_Long.wav");
+            hMount.clipArrivalSnort = realWhinny ?? AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/SFX_Horse_Snort.wav");
             built.Add(SavePrefab(horseRoot, $"{PrefabRoot}/Characters/Horse_Rideable.prefab"));
 
             // 5. Playable Clinker Wooden Rowboats (EchoverseRowboat.glb with planks UVs, oak ribs, thwart bench & pivoted oars!)
@@ -1694,7 +1702,7 @@ namespace Echoverse.EditorTools
 
                 var seat = new GameObject("HelmSeatAnchor");
                 seat.transform.SetParent(bRoot.transform, false);
-                seat.transform.localPosition = new Vector3(0f, -0.16f, -0.05f);
+                seat.transform.localPosition = new Vector3(0f, 0.0175f, -0.05f);
 
                 // Reparent sculpted Blender oars under cleanly aligned rowlock pivot nodes
                 Transform FindNamed(string token) => boatVis.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0);

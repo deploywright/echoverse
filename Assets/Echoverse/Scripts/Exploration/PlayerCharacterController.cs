@@ -52,15 +52,25 @@ namespace Echoverse.Exploration
         private float _footstepAccum;
         private bool _rightFootNext;
         private float _yawDeg;
+        private readonly RaycastHit[] _groundHits = new RaycastHit[12];
 
         // Programmatic physical locomotion driver for automated QA & soak tests
         private bool _autoMoveActive;
         private Vector3 _autoMoveWorldDir;
         private bool _autoMoveSprint;
 
+        // 3P Whistle hand-to-mouth gesture bones & timer
+        private Transform _rightArmBone;
+        private Transform _rightForeArmBone;
+        private Transform _rightHandBone;
+        private Transform _headBone;
+        private float _whistleGestureTimer;
+        private float _whistleGestureDuration = 0.72f;
+
         public bool IsMounted { get; private set; }
         public bool IsBoating { get; private set; }
         public bool IsCrouching => _isCrouching;
+        public bool IsWhistleGestureActive => _whistleGestureTimer > 0f;
         public float CurrentHorizontalSpeed { get; private set; }
         public PlayerSurfaceType CurrentSurface { get; private set; }
         public float CurrentSpeedModifier { get; private set; } = 1f;
@@ -81,6 +91,7 @@ namespace Echoverse.Exploration
         private void Awake()
         {
             _cc = GetComponent<CharacterController>();
+            if (_cc != null) _cc.minMoveDistance = 0f;
             if (visualRoot == null && transform.childCount > 0)
                 visualRoot = transform.Find("RangerVisual") ?? transform.GetChild(0);
             if (animator == null && visualRoot != null)
@@ -90,10 +101,30 @@ namespace Echoverse.Exploration
                 ? visualRoot.GetComponentsInChildren<Renderer>(true)
                 : GetComponentsInChildren<Renderer>(true);
 
+            CacheUpperBodyBones();
+
             _yawDeg = transform.eulerAngles.y;
 
             if (ExperienceModeManager.Instance != null)
                 ExperienceModeManager.Instance.OnPerspectiveChanged += OnPerspectiveChanged;
+        }
+
+        private void CacheUpperBodyBones()
+        {
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "RightArm") _rightArmBone = t;
+                else if (t.name == "RightForeArm") _rightForeArmBone = t;
+                else if (t.name == "RightHand") _rightHandBone = t;
+                else if (t.name == "Head") _headBone = t;
+            }
+        }
+
+        public void PlayWhistleGesture(float duration = 0.72f)
+        {
+            if (IsMounted || IsBoating) return;
+            _whistleGestureDuration = Mathf.Max(0.25f, duration);
+            _whistleGestureTimer = _whistleGestureDuration;
         }
 
         private void OnDestroy()
@@ -111,15 +142,21 @@ namespace Echoverse.Exploration
         public void SnapToGroundSafely()
         {
             Vector3 p = transform.position;
-            if (Physics.Raycast(new Vector3(p.x, p.y + 40f, p.z), Vector3.down, out RaycastHit hit, 120f, ~0, QueryTriggerInteraction.Ignore))
+            float probeTopY = Mathf.Max(p.y + 2.5f, ExplorationSurface.GroundAt(explorationSurface, p) + 2.5f);
+            int hitCount = Physics.RaycastNonAlloc(new Vector3(p.x, probeTopY, p.z), Vector3.down, _groundHits, 60f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            bool foundGround = false;
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.collider != null && !hit.collider.transform.IsChildOf(transform))
-                    p.y = hit.point.y + 0.05f;
+                var h = _groundHits[i];
+                if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    foundGround = true;
+                }
             }
-            else
-            {
-                p.y = ExplorationSurface.GroundAt(explorationSurface, p) + 0.05f;
-            }
+            p.y = foundGround ? bestY : ExplorationSurface.GroundAt(explorationSurface, p);
 
             if (_cc != null)
             {
@@ -281,10 +318,16 @@ namespace Echoverse.Exploration
                 }
             }
 
-            if (_cc.isGrounded)
+            bool wasGrounded = _cc.isGrounded;
+            bool jumpedThisFrame = false;
+            if (wasGrounded)
             {
                 if (_verticalVelocity < 0f) _verticalVelocity = -2.2f;
-                if (wantJump && !_isCrouching) _verticalVelocity = jumpSpeed;
+                if (wantJump && !_isCrouching)
+                {
+                    _verticalVelocity = jumpSpeed;
+                    jumpedThisFrame = true;
+                }
             }
             else
             {
@@ -305,6 +348,36 @@ namespace Echoverse.Exploration
             Vector3 velocity = desiredMoveDir * targetSpeed;
             velocity.y = _verticalVelocity;
             _cc.Move(velocity * dt);
+
+            if (wasGrounded && !jumpedThisFrame && !_cc.isGrounded && _verticalVelocity <= 0f)
+            {
+                float maxSnap = Mathf.Max(0.55f, _cc.stepOffset + 0.12f);
+                Vector3 probeOrigin = transform.position + Vector3.up * 0.4f;
+                int hitCount = Physics.RaycastNonAlloc(probeOrigin, Vector3.down, _groundHits, 0.4f + maxSnap, ~0, QueryTriggerInteraction.Ignore);
+                float bestY = float.NegativeInfinity;
+                bool foundGround = false;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    var h = _groundHits[i];
+                    if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+                    if (h.point.y > transform.position.y + 0.12f) continue;
+                    if (h.point.y > bestY)
+                    {
+                        bestY = h.point.y;
+                        foundGround = true;
+                    }
+                }
+                if (foundGround)
+                {
+                    float gap = transform.position.y - bestY;
+                    if (gap > 0.002f && gap <= maxSnap)
+                    {
+                        _cc.Move(Vector3.down * (gap + _cc.skinWidth + 0.01f));
+                        if (_cc.isGrounded)
+                            _verticalVelocity = -2.2f;
+                    }
+                }
+            }
 
             Vector3 clamped = ExplorationSurface.ClampToGroundArea(explorationSurface, transform.position, 12f);
             if (clamped.x != transform.position.x || clamped.z != transform.position.z)
@@ -408,6 +481,54 @@ namespace Echoverse.Exploration
             {
                 footstepAudioSource.pitch = Random.Range(0.92f, 1.08f);
                 footstepAudioSource.PlayOneShot(clip, Mathf.Clamp01(speed / sprintSpeed) * 0.65f + 0.15f);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_whistleGestureTimer <= 0f) return;
+
+            _whistleGestureTimer -= Time.deltaTime;
+            if (IsMounted || IsBoating || _whistleGestureTimer <= 0f)
+            {
+                if (IsMounted || IsBoating) _whistleGestureTimer = 0f;
+                return;
+            }
+
+            if (_rightArmBone == null || _rightForeArmBone == null || _rightHandBone == null)
+                CacheUpperBodyBones();
+            if (_rightArmBone == null || _rightForeArmBone == null || _rightHandBone == null)
+                return;
+
+            float progress = Mathf.Clamp01(1f - (_whistleGestureTimer / Mathf.Max(0.1f, _whistleGestureDuration)));
+            // Fast rise to mouth, natural sustained whistle hold, smooth drop back down
+            float w = Mathf.Pow(Mathf.Sin(progress * Mathf.PI), 0.72f);
+            if (w <= 0.01f) return;
+
+            Vector3 elbowGoalWorld = transform.TransformPoint(new Vector3(0.32f, 1.35f, 0.22f));
+            Vector3 curUpperDir = (_rightForeArmBone.position - _rightArmBone.position);
+            Vector3 tgtUpperDir = (elbowGoalWorld - _rightArmBone.position);
+            if (curUpperDir.sqrMagnitude > 0.0001f && tgtUpperDir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion armDelta = Quaternion.FromToRotation(curUpperDir.normalized, tgtUpperDir.normalized);
+                _rightArmBone.rotation = Quaternion.Slerp(Quaternion.identity, armDelta, w) * _rightArmBone.rotation;
+            }
+
+            Vector3 mouthGoalWorld = _headBone != null
+                ? _headBone.position + transform.forward * 0.15f + transform.right * 0.03f - transform.up * 0.02f
+                : transform.TransformPoint(new Vector3(0.03f, 1.55f, 0.16f));
+            Vector3 curForeDir = (_rightHandBone.position - _rightForeArmBone.position);
+            Vector3 tgtForeDir = (mouthGoalWorld - _rightForeArmBone.position);
+            if (curForeDir.sqrMagnitude > 0.0001f && tgtForeDir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion foreDelta = Quaternion.FromToRotation(curForeDir.normalized, tgtForeDir.normalized);
+                _rightForeArmBone.rotation = Quaternion.Slerp(Quaternion.identity, foreDelta, w) * _rightForeArmBone.rotation;
+            }
+
+            if (_headBone != null)
+            {
+                Quaternion headTilt = Quaternion.AngleAxis(-6f * w, transform.right);
+                _headBone.rotation = headTilt * _headBone.rotation;
             }
         }
     }

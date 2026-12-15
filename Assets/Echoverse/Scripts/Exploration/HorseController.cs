@@ -108,15 +108,21 @@ namespace Echoverse.Exploration
         public void SnapToGroundSafely()
         {
             Vector3 p = transform.position;
-            if (Physics.Raycast(new Vector3(p.x, p.y + 40f, p.z), Vector3.down, out RaycastHit hit, 120f, ~0, QueryTriggerInteraction.Ignore))
+            float probeTopY = Mathf.Max(p.y + 2.5f, ExplorationSurface.GroundAt(explorationSurface, p) + 2.5f);
+            int hitCount = Physics.RaycastNonAlloc(new Vector3(p.x, probeTopY, p.z), Vector3.down, _groundHits, 60f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            bool foundGround = false;
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.collider != null && !hit.collider.transform.IsChildOf(transform))
-                    p.y = hit.point.y + 0.05f;
+                var h = _groundHits[i];
+                if (h.collider == null || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    foundGround = true;
+                }
             }
-            else
-            {
-                p.y = ExplorationSurface.GroundAt(explorationSurface, p) + 0.05f;
-            }
+            p.y = foundGround ? bestY : ExplorationSurface.GroundAt(explorationSurface, p);
             if (_cc != null)
             {
                 _cc.enabled = false;
@@ -175,30 +181,123 @@ namespace Echoverse.Exploration
         }
 
         /// <summary>
-        /// Moves the unmounted horse toward a target spot during [H] whistle recall without teleporting.
+        /// Moves the unmounted horse toward a target spot during [H] whistle recall with RDR2 distance-driven gaits,
+        /// horizontal obstacle whisker steering, deep-water lookahead avoidance, and ground slope alignment.
         /// </summary>
-        public void StepRecallMove(Vector3 targetWorldPos, float dt)
+        public void StepRecallMove(Vector3 targetWorldPos, float dt, bool urgentGallop = false, float distToPlayerOverride = -1f)
         {
             Vector3 toTarget = targetWorldPos - transform.position;
             toTarget.y = 0f;
             float dist = toTarget.magnitude;
-            if (dist < 2.2f)
+            float effectiveDist = distToPlayerOverride >= 0f ? distToPlayerOverride : dist;
+
+            if (dist < 2.2f && effectiveDist < 2.6f)
             {
-                _currentSpeed = Mathf.MoveTowards(_currentSpeed, 0f, deceleration * dt);
-                CurrentGait = HorseGait.Idle;
+                _currentSpeed = Mathf.MoveTowards(_currentSpeed, 0f, deceleration * 1.4f * dt);
+                CurrentGait = ClassifySpeedToGait(_currentSpeed);
                 ApplyGravityAndMove(transform.forward, _currentSpeed, dt);
+                AlignHorseToGroundSlope(dt);
+                UpdateHorseAnimator();
+                StepHoofAudio(dt);
                 return;
             }
 
-            Vector3 dir = toTarget / dist;
-            Quaternion rot = Quaternion.LookRotation(dir, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, rot, dt * 12f);
-            float targetSpeed = dist > 12f ? canterSpeed : trotSpeed;
-            _currentSpeed = Mathf.MoveTowards(_currentSpeed, targetSpeed, acceleration * dt);
-            CurrentGait = dist > 12f ? HorseGait.Canter : HorseGait.Trot;
+            Vector3 desiredDir = dist > 0.05f ? toTarget / dist : transform.forward;
+            desiredDir = ComputeRecallObstacleAvoidanceDir(desiredDir);
+
+            Quaternion rot = Quaternion.LookRotation(desiredDir, Vector3.up);
+            float turnRate = effectiveDist > 12f ? 11f : 14f;
+            transform.rotation = Quaternion.Slerp(transform.rotation, rot, dt * turnRate);
+
+            HorseGait chosenGait;
+            float targetSpeed;
+            if (effectiveDist > 22f || (urgentGallop && effectiveDist > 9f))
+            {
+                chosenGait = HorseGait.Gallop;
+                targetSpeed = gallopSpeed;
+            }
+            else if (effectiveDist > 11f)
+            {
+                chosenGait = HorseGait.Canter;
+                targetSpeed = canterSpeed;
+            }
+            else if (effectiveDist > 5.2f)
+            {
+                chosenGait = HorseGait.Trot;
+                targetSpeed = trotSpeed;
+            }
+            else
+            {
+                chosenGait = HorseGait.Walk;
+                float arrivalEase = Mathf.Clamp01((effectiveDist - 1.8f) / 3.4f);
+                targetSpeed = walkSpeed * Mathf.Lerp(0.55f, 1.0f, arrivalEase);
+            }
+
+            _currentSpeed = Mathf.MoveTowards(_currentSpeed, targetSpeed, acceleration * 1.15f * dt);
+            CurrentGait = chosenGait;
             ApplyGravityAndMove(transform.forward, _currentSpeed, dt);
+            AlignHorseToGroundSlope(dt);
             UpdateHorseAnimator();
             StepHoofAudio(dt);
+        }
+
+        private Vector3 ComputeRecallObstacleAvoidanceDir(Vector3 desiredDir)
+        {
+            Vector3 probeOrigin = transform.position + Vector3.up * 0.9f;
+            float[] whiskerAngles = { 0f, -24f, 24f, -52f, 52f };
+            float[] whiskerDists = new float[whiskerAngles.Length];
+            bool centerBlocked = false;
+
+            for (int i = 0; i < whiskerAngles.Length; i++)
+            {
+                Vector3 rayDir = Quaternion.Euler(0f, whiskerAngles[i], 0f) * desiredDir;
+                float clearDist = 3.8f;
+                int hits = Physics.RaycastNonAlloc(probeOrigin, rayDir, _groundHits, 3.8f, ~0, QueryTriggerInteraction.Ignore);
+                for (int h = 0; h < hits; h++)
+                {
+                    Collider col = _groundHits[h].collider;
+                    if (col == null || col.transform.IsChildOf(transform)) continue;
+                    if (col is TerrainCollider || col.name.StartsWith("ValleyTerrain", System.StringComparison.Ordinal)) continue;
+                    if (col.GetComponentInParent<PlayerCharacterController>() != null) continue;
+                    if (_groundHits[h].distance < clearDist)
+                        clearDist = _groundHits[h].distance;
+                }
+
+                // Also discourage stepping straight into deep water unless no dry corridor exists
+                Vector3 aheadWaterProbe = transform.position + rayDir * 2.5f;
+                if (ExplorationSurface.TryWaterAt(explorationSurface, aheadWaterProbe, out float wy))
+                {
+                    float bedY = ExplorationSurface.GroundAt(explorationSurface, aheadWaterProbe);
+                    bool onBridge = Physics.Raycast(new Vector3(aheadWaterProbe.x, wy + 3f, aheadWaterProbe.z),
+                        Vector3.down, out RaycastHit bridgeHit, 3.6f, ~0, QueryTriggerInteraction.Ignore) && bridgeHit.point.y >= wy - 0.1f;
+                    if (!onBridge && wy - bedY > 1.05f)
+                        clearDist = Mathf.Min(clearDist, 1.4f);
+                }
+
+                whiskerDists[i] = clearDist;
+                if (i == 0 && clearDist < 3.1f)
+                    centerBlocked = true;
+            }
+
+            if (!centerBlocked) return desiredDir;
+
+            int bestIdx = 0;
+            float bestClear = whiskerDists[0];
+            for (int i = 1; i < whiskerAngles.Length; i++)
+            {
+                if (whiskerDists[i] > bestClear)
+                {
+                    bestClear = whiskerDists[i];
+                    bestIdx = i;
+                }
+            }
+
+            if (bestIdx == 0 || bestClear <= whiskerDists[0] + 0.3f)
+                return desiredDir;
+
+            Vector3 avoidDir = Quaternion.Euler(0f, whiskerAngles[bestIdx], 0f) * desiredDir;
+            float blendWeight = Mathf.Clamp01(1f - whiskerDists[0] / 3.1f);
+            return Vector3.Slerp(desiredDir, avoidDir, 0.45f + 0.45f * blendWeight).normalized;
         }
 
         private void Update()
@@ -450,13 +549,13 @@ namespace Echoverse.Exploration
             {
                 if (alignFrontHooves)
                 {
-                    RaiseFrontHoof(_frontLegs[0], 0.055f);
-                    RaiseFrontHoof(_frontLegs[1], 0.044f);
+                    RaiseFrontHoof(_frontLegs[0], 0.024f);
+                    RaiseFrontHoof(_frontLegs[1], 0.024f);
                 }
                 if (alignHindHooves)
                 {
-                    RaiseFrontHoof(_hindLegs[0], 0.050f);
-                    RaiseFrontHoof(_hindLegs[1], 0.045f);
+                    RaiseFrontHoof(_hindLegs[0], 0.012f);
+                    RaiseFrontHoof(_hindLegs[1], 0.012f);
                 }
             }
             if (_tailBone != null)

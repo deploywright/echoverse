@@ -42,12 +42,12 @@ Material:
     m_Ints: []
     m_Floats:
     - _HdriExposure: 0.85
-    - _NightHdriExposure: 0.9568
+    - _NightHdriExposure: 0.084
     - _UseHDRI: 1
     m_Colors:
-    - _CloudColor: {r: 0.924112, g: 0.929008, b: 0.933904, a: 1}
-    - _HorizonColor: {r: 0.532352, g: 0.715072, b: 0.880096, a: 1}
-    - _SunColor: {r: 1, g: 0.96, b: 0.89, a: 1}
-    - _ZenithColor: {r: 0.1147232, g: 0.322288, b: 0.71623677, a: 1}
+    - _CloudColor: {r: 0.356, g: 0.396, b: 0.4435, a: 1}
+    - _HorizonColor: {r: 0.06, g: 0.1, b: 0.19, a: 1}
+    - _SunColor: {r: 0.45, g: 0.58, b: 0.82, a: 1}
+    - _ZenithColor: {r: 0.025, g: 0.045, b: 0.11, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -1,12 +1,13 @@
 using Echoverse.World;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
 namespace Echoverse.Exploration
 {
     /// <summary>
     /// Manages mounting/dismounting onto the saddle seat bone, safe obstacle/water-aware
-    /// dismount clearance checks, and [H] whistle horse recall & stuck recovery.
+    /// dismount clearance checks, and RDR2-style [H] whistle horse recall & follow mode.
     /// </summary>
     public sealed class HorseMountSystem : MonoBehaviour, IContextInteractable
     {
@@ -14,19 +15,38 @@ namespace Echoverse.Exploration
         public PlayerCharacterController player;
         public AudioSource saddleAudioSource;
         public AudioClip clipSaddleLeather;
+        public AudioClip clipWhistleShort;
+        public AudioClip clipWhistleLong;
+        public AudioClip clipArrivalSnort;
         public float recallStopDistance = 2.6f;
 
         private bool _isRecalling;
         private Vector3 _recallTarget;
+        private int _lastToggleFrame = -1;
+        private NavMeshPath _recallPath;
+        private int _pathCornerIdx;
+        private float _pathRecalcTimer;
+        private float _hKeyHoldTime;
+        private bool _hHoldTriggeredFollow;
+        private float _lastWhistleAudioTime = -10f;
+        private float _pendingWhinnyTimer = -1f;
+        private float _statusToastTimer;
+        private float _stuckTimer;
+        private Vector3 _stuckRefPos;
+        private bool _urgentGallop;
+        private AudioSource _whistleAudioSource;
 
         public string InteractionId => "horse_mount";
         public Vector3 InteractionOrigin => horse != null ? horse.transform.position + Vector3.up * 1.1f : transform.position;
         public float MaxInteractDistance => 3.6f;
         public bool IsRecalling => _isRecalling;
+        public bool IsFollowingPlayer { get; private set; }
+        public string ActiveRecallStatusText { get; private set; } = string.Empty;
         public string LastDismountNote { get; private set; } = string.Empty;
 
         private void Awake()
         {
+            _recallPath = new NavMeshPath();
             if (horse == null) horse = GetComponent<HorseController>();
             if (horse == null) horse = FindFirstObjectByType<HorseController>();
         }
@@ -69,12 +89,18 @@ namespace Echoverse.Exploration
 
         public bool Mount(PlayerCharacterController targetPlayer = null)
         {
+            if (Time.frameCount == _lastToggleFrame) return false;
             if (targetPlayer == null) targetPlayer = player;
             if (targetPlayer == null) targetPlayer = FindFirstObjectByType<PlayerCharacterController>();
             if (targetPlayer == null || horse == null || targetPlayer.IsBoating || targetPlayer.IsMounted) return false;
 
             player = targetPlayer;
             _isRecalling = false;
+            IsFollowingPlayer = false;
+            _urgentGallop = false;
+            _pendingWhinnyTimer = -1f;
+            ActiveRecallStatusText = string.Empty;
+            _statusToastTimer = 0f;
             horse.IsBeingRecalled = false;
             horse.SetRidden(true);
             player.SetMountedState(true);
@@ -90,11 +116,13 @@ namespace Echoverse.Exploration
             if (saddleAudioSource != null && clipSaddleLeather != null)
                 saddleAudioSource.PlayOneShot(clipSaddleLeather, 0.7f);
 
+            _lastToggleFrame = Time.frameCount;
             return true;
         }
 
         public bool Dismount()
         {
+            if (Time.frameCount == _lastToggleFrame) return false;
             if (player == null || !player.IsMounted || horse == null) return false;
 
             Vector3? safePos = FindSafeDismountPosition(out string sideNote);
@@ -114,37 +142,75 @@ namespace Echoverse.Exploration
             if (saddleAudioSource != null && clipSaddleLeather != null)
                 saddleAudioSource.PlayOneShot(clipSaddleLeather, 0.65f);
 
+            _lastToggleFrame = Time.frameCount;
             return true;
         }
 
-        public bool WhistleRecall(PlayerCharacterController targetPlayer = null)
+        public void CancelFollow()
+        {
+            IsFollowingPlayer = false;
+            _isRecalling = false;
+            _urgentGallop = false;
+            if (horse != null)
+                horse.IsBeingRecalled = false;
+            ActiveRecallStatusText = "Horse Staying Put";
+            _statusToastTimer = 1.8f;
+        }
+
+        public bool WhistleRecall(PlayerCharacterController targetPlayer = null, bool followMode = false)
         {
             if (targetPlayer == null) targetPlayer = player;
             if (targetPlayer == null) targetPlayer = FindFirstObjectByType<PlayerCharacterController>();
             if (targetPlayer == null || horse == null || targetPlayer.IsMounted || targetPlayer.IsBoating) return false;
 
             player = targetPlayer;
-            Vector3 desired = player.transform.position - player.transform.forward * 2.8f + player.transform.right * 1.4f;
-            float groundY = ExplorationSurface.GroundAt(horse.explorationSurface, desired);
-            desired.y = groundY + 0.05f;
+            bool wasRecalling = _isRecalling;
+            bool escalatingToFollow = followMode && !IsFollowingPlayer;
 
-            // Safe stuck/far recovery: if horse is > 45m away or trapped across deep gorge, bring within clear 12m trailside behind player
-            float dist = Vector3.Distance(horse.transform.position, player.transform.position);
-            if (dist > 45f)
+            PlayWhistleSound(followMode, bypassCooldown: escalatingToFollow);
+            player.PlayWhistleGesture(followMode ? 1.05f : 0.72f);
+
+            // Schedule spatial horse whinny answer ~0.42s after human whistle
+            _pendingWhinnyTimer = 0.42f;
+
+            float distToPlayer = Vector3.Distance(horse.transform.position, player.transform.position);
+            if (!followMode && distToPlayer <= recallStopDistance + 0.5f)
             {
-                Vector3 approachSpawn = player.transform.position - player.transform.forward * 12f + player.transform.right * 2.5f;
-                approachSpawn.y = ExplorationSurface.GroundAt(horse.explorationSurface, approachSpawn) + 0.08f;
-                var cc = horse.GetComponent<CharacterController>();
-                if (cc != null) cc.enabled = false;
-                horse.transform.position = approachSpawn;
-                if (cc != null) cc.enabled = true;
+                _isRecalling = false;
+                horse.IsBeingRecalled = false;
+                _urgentGallop = false;
+                ActiveRecallStatusText = "Horse is right beside you";
+                _statusToastTimer = 2.0f;
+                return true;
             }
 
-            _recallTarget = desired;
+            if (wasRecalling && !followMode)
+                _urgentGallop = true;
+
+            if (distToPlayer > 65f && TryFindOutOfSightApproachSpot(player, out Vector3 spawnPos))
+            {
+                var cc = horse.GetComponent<CharacterController>();
+                if (cc != null) cc.enabled = false;
+                horse.transform.position = spawnPos;
+                Vector3 faceDir = player.transform.position - spawnPos;
+                faceDir.y = 0f;
+                if (faceDir.sqrMagnitude > 0.01f)
+                    horse.transform.rotation = Quaternion.LookRotation(faceDir.normalized, Vector3.up);
+                if (cc != null) cc.enabled = true;
+                distToPlayer = Vector3.Distance(horse.transform.position, player.transform.position);
+            }
+
+            _recallTarget = ComputeSafeRecallTargetNearPlayer(player);
             _isRecalling = true;
+            IsFollowingPlayer = followMode;
             horse.IsBeingRecalled = true;
-            if (horse.horseAudioSource != null && horse.clipSnort != null)
-                horse.horseAudioSource.PlayOneShot(horse.clipSnort, 0.7f);
+            _stuckTimer = 0f;
+            _stuckRefPos = horse.transform.position;
+            _pathRecalcTimer = 0f;
+            _statusToastTimer = 0f;
+            ActiveRecallStatusText = followMode
+                ? $"Horse Following ({distToPlayer:0}m) • Press [H] to Stay"
+                : $"Whistled for Horse — Approaching ({distToPlayer:0}m)";
 
             return true;
         }
@@ -152,6 +218,23 @@ namespace Echoverse.Exploration
         private void Update()
         {
             if (player == null) player = FindFirstObjectByType<PlayerCharacterController>();
+            float dt = Mathf.Min(0.05f, Time.deltaTime);
+
+            if (_pendingWhinnyTimer > 0f)
+            {
+                _pendingWhinnyTimer -= dt;
+                if (_pendingWhinnyTimer <= 0f)
+                {
+                    _pendingWhinnyTimer = -1f;
+                    if (horse != null && horse.horseAudioSource != null && horse.clipSnort != null)
+                    {
+                        float d = player != null ? Vector3.Distance(horse.transform.position, player.transform.position) : 10f;
+                        float vol = Mathf.Clamp(1.0f - (d - 12f) * 0.012f, 0.35f, 0.88f);
+                        horse.horseAudioSource.PlayOneShot(horse.clipSnort, vol);
+                    }
+                }
+            }
+
             var mgr = ExperienceModeManager.Instance;
             bool uiBlocked = mgr != null && mgr.IsUiBlockingGameplayInput;
 
@@ -160,31 +243,290 @@ namespace Echoverse.Exploration
             {
                 if (kb.hKey.wasPressedThisFrame && player != null && !player.IsMounted && !player.IsBoating)
                 {
-                    WhistleRecall(player);
+                    _hKeyHoldTime = 0f;
+                    _hHoldTriggeredFollow = false;
+                    if (IsFollowingPlayer)
+                        CancelFollow();
+                    else
+                        WhistleRecall(player, followMode: false);
                 }
 
-                if (kb.eKey.wasPressedThisFrame && player != null && player.IsMounted)
+                if (kb.hKey.isPressed && !_hHoldTriggeredFollow && player != null && !player.IsMounted && !player.IsBoating)
+                {
+                    _hKeyHoldTime += dt;
+                    if (_hKeyHoldTime >= 0.40f)
+                    {
+                        _hHoldTriggeredFollow = true;
+                        WhistleRecall(player, followMode: true);
+                    }
+                }
+
+                if (PlayerInteractionSystem.Instance == null && kb.eKey.wasPressedThisFrame && player != null && player.IsMounted)
                 {
                     Dismount();
                 }
             }
 
-            if (_isRecalling && horse != null && !horse.IsRidden && player != null)
+            if (player != null && (player.IsMounted || player.IsBoating))
             {
-                _recallTarget = player.transform.position - player.transform.forward * 2.4f + player.transform.right * 1.6f;
-                _recallTarget.y = ExplorationSurface.GroundAt(horse.explorationSurface, _recallTarget);
-                float d = Vector2.Distance(new Vector2(horse.transform.position.x, horse.transform.position.z),
-                                           new Vector2(_recallTarget.x, _recallTarget.z));
-                if (d <= recallStopDistance)
+                if (_isRecalling || IsFollowingPlayer)
                 {
                     _isRecalling = false;
-                    horse.IsBeingRecalled = false;
+                    IsFollowingPlayer = false;
+                    _urgentGallop = false;
+                    if (horse != null) horse.IsBeingRecalled = false;
+                }
+            }
+
+            if ((_isRecalling || IsFollowingPlayer) && horse != null && !horse.IsRidden && player != null)
+            {
+                _recallTarget = ComputeSafeRecallTargetNearPlayer(player);
+                float distToPlayer = Vector2.Distance(
+                    new Vector2(horse.transform.position.x, horse.transform.position.z),
+                    new Vector2(player.transform.position.x, player.transform.position.z));
+                float d = Vector2.Distance(
+                    new Vector2(horse.transform.position.x, horse.transform.position.z),
+                    new Vector2(_recallTarget.x, _recallTarget.z));
+
+                if (IsFollowingPlayer)
+                {
+                    ActiveRecallStatusText = $"Horse Following ({distToPlayer:0}m) • Press [H] to Stay";
+                    if (distToPlayer <= 4.2f)
+                    {
+                        _isRecalling = false;
+                        horse.IsBeingRecalled = false;
+                        return;
+                    }
+                    else if (!_isRecalling && distToPlayer > 5.5f)
+                    {
+                        _isRecalling = true;
+                        horse.IsBeingRecalled = true;
+                    }
+                    if (!_isRecalling) return;
                 }
                 else
                 {
-                    horse.StepRecallMove(_recallTarget, Mathf.Min(0.05f, Time.deltaTime));
+                    ActiveRecallStatusText = $"Whistled for Horse — Approaching ({distToPlayer:0}m)";
+                    if (d <= recallStopDistance)
+                    {
+                        _isRecalling = false;
+                        horse.IsBeingRecalled = false;
+                        _urgentGallop = false;
+                        ActiveRecallStatusText = "Horse Arrived";
+                        _statusToastTimer = 1.8f;
+                        AudioClip arrival = clipArrivalSnort != null ? clipArrivalSnort : horse.clipSnort;
+                        if (horse.horseAudioSource != null && arrival != null)
+                            horse.horseAudioSource.PlayOneShot(arrival, 0.45f);
+                        return;
+                    }
+                }
+
+                // Stuck watchdog: if trapped by rock/fence/steep bank for 2.4s while far away, relocate behind camera
+                _stuckTimer += dt;
+                if (_stuckTimer >= 2.4f)
+                {
+                    float progressed = Vector3.Distance(horse.transform.position, _stuckRefPos);
+                    _stuckTimer = 0f;
+                    _stuckRefPos = horse.transform.position;
+                    if (progressed < 1.1f && distToPlayer > 6.5f && TryFindOutOfSightApproachSpot(player, out Vector3 recoverPos))
+                    {
+                        var cc = horse.GetComponent<CharacterController>();
+                        if (cc != null) cc.enabled = false;
+                        horse.transform.position = recoverPos;
+                        Vector3 faceDir = player.transform.position - recoverPos;
+                        faceDir.y = 0f;
+                        if (faceDir.sqrMagnitude > 0.01f)
+                            horse.transform.rotation = Quaternion.LookRotation(faceDir.normalized, Vector3.up);
+                        if (cc != null) cc.enabled = true;
+                        _pathRecalcTimer = 0f;
+                        _stuckRefPos = horse.transform.position;
+                    }
+                }
+
+                Vector3 steerTarget = ResolveNavMeshRecallSteerTarget(_recallTarget, dt);
+                horse.StepRecallMove(steerTarget, dt, _urgentGallop, distToPlayer);
+            }
+            else if (_statusToastTimer > 0f)
+            {
+                _statusToastTimer -= dt;
+                if (_statusToastTimer <= 0f)
+                    ActiveRecallStatusText = string.Empty;
+            }
+        }
+
+        private void PlayWhistleSound(bool longWhistle, bool bypassCooldown = false)
+        {
+            if (!bypassCooldown && Time.unscaledTime - _lastWhistleAudioTime < 0.75f)
+                return;
+
+            AudioClip clip = longWhistle
+                ? (clipWhistleLong != null ? clipWhistleLong : clipWhistleShort)
+                : (clipWhistleShort != null ? clipWhistleShort : clipWhistleLong);
+
+            if (clip == null && horse != null)
+                clip = horse.clipSnort;
+
+            if (clip == null) return;
+
+            if (_whistleAudioSource == null)
+            {
+                GameObject host = player != null ? player.gameObject : gameObject;
+                Transform existing = host.transform.Find("WhistleAudioSource");
+                if (existing != null) _whistleAudioSource = existing.GetComponent<AudioSource>();
+                if (_whistleAudioSource == null)
+                {
+                    var go = new GameObject("WhistleAudioSource");
+                    go.transform.SetParent(host.transform, false);
+                    _whistleAudioSource = go.AddComponent<AudioSource>();
+                }
+                _whistleAudioSource.playOnAwake = false;
+                _whistleAudioSource.spatialBlend = 0.05f;
+                _whistleAudioSource.volume = 1.0f;
+                _whistleAudioSource.pitch = 1.0f;
+            }
+
+            _whistleAudioSource.pitch = Random.Range(0.97f, 1.03f);
+            _whistleAudioSource.PlayOneShot(clip, 0.95f);
+            _lastWhistleAudioTime = Time.unscaledTime;
+        }
+
+        private Vector3 ComputeSafeRecallTargetNearPlayer(PlayerCharacterController p)
+        {
+            Vector3 pPos = p.transform.position;
+            Vector3[] offsets =
+            {
+                p.transform.right * 1.8f - p.transform.forward * 1.4f,
+                -p.transform.right * 1.8f - p.transform.forward * 1.4f,
+                -p.transform.forward * 2.4f,
+                p.transform.forward * 2.4f + p.transform.right * 1.2f
+            };
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 candidate = pPos + offsets[i];
+                if (horse.explorationSurface != null &&
+                    ExplorationSurface.ClampToGroundArea(horse.explorationSurface, candidate, 14f) != candidate)
+                    continue;
+                float groundY = ExplorationSurface.GroundAt(horse.explorationSurface, candidate);
+                candidate.y = groundY;
+
+                if (ExplorationSurface.TryWaterAt(horse.explorationSurface, candidate, out float wy) && wy - groundY > 0.45f)
+                    continue;
+
+                float sx = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.right) - groundY);
+                float sz = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.forward) - groundY);
+                if (Mathf.Sqrt(sx * sx + sz * sz) > 0.55f)
+                    continue;
+
+                Collider[] hits = Physics.OverlapCapsule(candidate + Vector3.up * 0.55f, candidate + Vector3.up * 1.65f, 0.48f, ~0, QueryTriggerInteraction.Ignore);
+                bool blocked = false;
+                for (int c = 0; c < hits.Length; c++)
+                {
+                    if (hits[c].transform.IsChildOf(horse.transform) || hits[c].transform.IsChildOf(p.transform)) continue;
+                    if (hits[c] is TerrainCollider || hits[c].name.StartsWith("ValleyTerrain", System.StringComparison.OrdinalIgnoreCase)) continue;
+                    blocked = true;
+                    break;
+                }
+                if (!blocked) return candidate;
+            }
+
+            Vector3 fallback = pPos - p.transform.forward * 2.4f + p.transform.right * 1.6f;
+            fallback.y = ExplorationSurface.GroundAt(horse.explorationSurface, fallback);
+            return fallback;
+        }
+
+        private Vector3 ResolveNavMeshRecallSteerTarget(Vector3 goalWorld, float dt)
+        {
+            _recallPath ??= new NavMeshPath();
+            _pathRecalcTimer -= dt;
+            if (_pathRecalcTimer <= 0f)
+            {
+                _pathRecalcTimer = 0.45f;
+                _pathCornerIdx = 1;
+                if (NavMesh.SamplePosition(horse.transform.position, out NavMeshHit startHit, 6f, NavMesh.AllAreas) &&
+                    NavMesh.SamplePosition(goalWorld, out NavMeshHit goalHit, 6f, NavMesh.AllAreas))
+                {
+                    NavMesh.CalculatePath(startHit.position, goalHit.position, NavMesh.AllAreas, _recallPath);
+                }
+                else
+                {
+                    _recallPath.ClearCorners();
                 }
             }
+
+            if (_recallPath.status != NavMeshPathStatus.PathInvalid && _recallPath.corners != null && _recallPath.corners.Length > 1)
+            {
+                while (_pathCornerIdx < _recallPath.corners.Length - 1)
+                {
+                    Vector3 c = _recallPath.corners[_pathCornerIdx];
+                    float cd = Vector2.Distance(
+                        new Vector2(horse.transform.position.x, horse.transform.position.z),
+                        new Vector2(c.x, c.z));
+                    if (cd < 1.6f) _pathCornerIdx++;
+                    else break;
+                }
+                if (_pathCornerIdx < _recallPath.corners.Length)
+                    return _recallPath.corners[_pathCornerIdx];
+            }
+
+            return goalWorld;
+        }
+
+        private bool TryFindOutOfSightApproachSpot(PlayerCharacterController p, out Vector3 spawnSpot)
+        {
+            Vector3 pPos = p.transform.position;
+            Vector3 camFwd = Camera.main != null ? Camera.main.transform.forward : p.transform.forward;
+            camFwd.y = 0f;
+            Vector3 backDir = camFwd.sqrMagnitude > 0.01f ? -camFwd.normalized : -p.transform.forward;
+            backDir.y = 0f;
+            backDir.Normalize();
+
+            float[] angles = { 0f, 28f, -28f, 55f, -55f, 90f, -90f };
+            float[] radii = { 20f, 18f, 22f };
+
+            for (int r = 0; r < radii.Length; r++)
+            {
+                for (int a = 0; a < angles.Length; a++)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, angles[a], 0f) * backDir;
+                    Vector3 cand = pPos + dir * radii[r];
+                    if (horse.explorationSurface != null &&
+                        ExplorationSurface.ClampToGroundArea(horse.explorationSurface, cand, 16f) != cand)
+                        continue;
+
+                    if (NavMesh.SamplePosition(cand, out NavMeshHit navHit, 4.5f, NavMesh.AllAreas))
+                        cand = navHit.position;
+
+                    float gy = ExplorationSurface.GroundAt(horse.explorationSurface, cand);
+                    cand.y = gy;
+
+                    if (ExplorationSurface.TryWaterAt(horse.explorationSurface, cand, out float wy) && wy - gy > 0.40f)
+                        continue;
+
+                    float sx = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, cand + Vector3.right) - gy);
+                    float sz = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, cand + Vector3.forward) - gy);
+                    if (Mathf.Sqrt(sx * sx + sz * sz) > 0.49f)
+                        continue;
+
+                    Collider[] hits = Physics.OverlapCapsule(cand + Vector3.up * 0.65f, cand + Vector3.up * 1.75f, 0.55f, ~0, QueryTriggerInteraction.Ignore);
+                    bool blocked = false;
+                    for (int c = 0; c < hits.Length; c++)
+                    {
+                        if (hits[c].transform.IsChildOf(horse.transform) || hits[c].transform.IsChildOf(p.transform)) continue;
+                        if (hits[c] is TerrainCollider || hits[c].name.StartsWith("ValleyTerrain", System.StringComparison.OrdinalIgnoreCase)) continue;
+                        blocked = true;
+                        break;
+                    }
+                    if (!blocked)
+                    {
+                        spawnSpot = cand;
+                        return true;
+                    }
+                }
+            }
+
+            spawnSpot = Vector3.zero;
+            return false;
         }
 
         private Vector3? FindSafeDismountPosition(out string note)
@@ -224,7 +566,7 @@ namespace Echoverse.Exploration
                 for (int c = 0; c < hits.Length; c++)
                 {
                     if (hits[c].transform.IsChildOf(horse.transform) || hits[c].transform.IsChildOf(player.transform)) continue;
-                    if (hits[c] is TerrainCollider) continue;
+                    if (hits[c] is TerrainCollider || hits[c].name.StartsWith("ValleyTerrain", System.StringComparison.OrdinalIgnoreCase)) continue;
                     blocked = true;
                     break;
                 }

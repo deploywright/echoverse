@@ -1123,5 +1123,178 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsNotNull(grass);
             Assert.GreaterOrEqual(grass.targetGrassClumps, 68000);
         }
+
+        [UnityTest]
+        public IEnumerator Exploration_MouseLookCursorLock_AndGroundedBootsHooves()
+        {
+            yield return LoadValleyScene();
+            var mgr = ExperienceModeManager.Instance;
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            Assert.IsNotNull(mgr);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(horse);
+
+            mgr.CloseAllDrawers();
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+            yield return null;
+            Assert.IsTrue(mgr.ShouldLockGameplayCursor, "ImmersiveExploration with closed drawers must request locked mouse-look cursor.");
+            if (!Application.isBatchMode)
+            {
+                Assert.AreEqual(CursorLockMode.Locked, Cursor.lockState);
+                Assert.IsFalse(Cursor.visible);
+            }
+
+            mgr.SetMode(ExperienceMode.CreativeMode);
+            yield return null;
+            Assert.IsTrue(mgr.ShouldLockGameplayCursor, "CreativeMode exploration must lock gameplay cursor for standard mouse look.");
+
+            mgr.ToggleWorldControl();
+            yield return null;
+            Assert.IsFalse(mgr.ShouldLockGameplayCursor);
+            Assert.AreEqual(CursorLockMode.None, Cursor.lockState);
+            mgr.CloseAllDrawers();
+
+            mgr.SetMode(ExperienceMode.WorldDirectorMode);
+            yield return null;
+            Assert.IsFalse(mgr.ShouldLockGameplayCursor);
+            Assert.AreEqual(CursorLockMode.None, Cursor.lockState);
+
+            mgr.SetMode(ExperienceMode.CinematicMode);
+            yield return null;
+            Assert.IsFalse(mgr.ShouldLockGameplayCursor);
+            Assert.AreEqual(CursorLockMode.None, Cursor.lockState);
+
+            mgr.SetMode(ExperienceMode.ImmersiveExploration);
+            yield return new WaitForSeconds(0.4f);
+
+            var pCc = player.GetComponent<CharacterController>();
+            var hCc = horse.GetComponent<CharacterController>();
+            Assert.IsTrue(player.IsGrounded, "Player CharacterController must be grounded cleanly.");
+            Assert.IsTrue(hCc != null && hCc.isGrounded, "Horse CharacterController must be grounded cleanly.");
+
+            float playerGroundY = MeasureGroundY(player.transform);
+            float playerFootY = MeasureBakedSkinnedMinY(player.gameObject);
+            float playerGap = playerFootY - playerGroundY;
+            Assert.LessOrEqual(Mathf.Abs(playerGap), 0.035f,
+                $"Player boots must sit flush on ground (bakedMinY={playerFootY:F4}, groundY={playerGroundY:F4}, gap={playerGap:F4}).");
+
+            float horseGroundY = MeasureGroundY(horse.transform);
+            float horseHoofY = MeasureBakedSkinnedMinY(horse.gameObject);
+            float horseGap = horseHoofY - horseGroundY;
+            Assert.LessOrEqual(Mathf.Abs(horseGap), 0.035f,
+                $"Horse hooves must sit flush on ground (bakedMinY={horseHoofY:F4}, groundY={horseGroundY:F4}, gap={horseGap:F4}).");
+        }
+
+        [UnityTest]
+        public IEnumerator Horse_SingleInteractTrigger_MountsAndDismountsWithoutReMounting()
+        {
+            yield return LoadValleyScene();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var pis = PlayerInteractionSystem.Instance;
+            var mountSys = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(horse);
+            Assert.IsNotNull(pis);
+            Assert.IsNotNull(mountSys);
+
+            ExperienceModeManager.Instance?.CloseAllDrawers();
+            ExperienceModeManager.Instance?.SetMode(ExperienceMode.ImmersiveExploration);
+            yield return null;
+
+            player.transform.position = horse.transform.position + horse.transform.right * 1.45f;
+            player.SnapToGroundSafely();
+            yield return null;
+
+            Assert.IsFalse(player.IsMounted);
+            Assert.IsTrue(pis.TriggerActiveInteraction(), "Interact trigger beside horse must mount.");
+            Assert.IsTrue(player.IsMounted, "Player must be mounted after single TriggerActiveInteraction.");
+            Assert.IsFalse(mountSys.Dismount(), "Same-frame Dismount after Mount must be blocked.");
+
+            yield return null;
+            Assert.IsTrue(pis.TriggerActiveInteraction(), "Interact trigger while mounted must dismount cleanly.");
+            Assert.IsFalse(player.IsMounted, "Player must stay dismounted after single TriggerActiveInteraction.");
+            Assert.IsFalse(mountSys.Mount(player), "Same-frame Mount after Dismount must be blocked.");
+        }
+
+        [UnityTest]
+        public IEnumerator Horse_Rdr2WhistleRecall_PlaysWhistleNavigatesAndArrivesBesidePlayer()
+        {
+            yield return LoadValleyScene();
+            var player = UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var horse = UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var mountSys = UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(horse);
+            Assert.IsNotNull(mountSys);
+
+            Assert.IsNotNull(mountSys.clipWhistleShort, "HorseMountSystem must wire SFX_Player_Whistle_Short clip.");
+            Assert.IsNotNull(mountSys.clipWhistleLong, "HorseMountSystem must wire SFX_Player_Whistle_Long clip.");
+
+            ExperienceModeManager.Instance?.CloseAllDrawers();
+            ExperienceModeManager.Instance?.SetMode(ExperienceMode.ImmersiveExploration);
+            yield return null;
+
+            // Position player ~24m away along courtyard road so horse visibly approaches through valley gaits
+            player.transform.position = horse.transform.position + new Vector3(-22f, 0f, -8f);
+            player.SnapToGroundSafely();
+            yield return null;
+
+            Assert.IsTrue(mountSys.WhistleRecall(player), "Short [H] whistle must initiate horse recall.");
+            Assert.IsTrue(mountSys.IsRecalling);
+            Assert.IsTrue(player.IsWhistleGestureActive, "Player 3P hand-to-mouth whistle gesture must trigger.");
+            Assert.IsFalse(string.IsNullOrEmpty(mountSys.ActiveRecallStatusText));
+
+            float endWait = Time.realtimeSinceStartup + 6.5f;
+            while (Time.realtimeSinceStartup < endWait && mountSys.IsRecalling)
+                yield return null;
+
+            float arrivalDist = Vector3.Distance(horse.transform.position, player.transform.position);
+            Assert.LessOrEqual(arrivalDist, 4.5f, $"Whistled horse must arrive cleanly beside player (dist={arrivalDist:F2}m).");
+            Assert.IsTrue(horse.GetComponent<CharacterController>().isGrounded, "Recalled horse must remain grounded.");
+
+            // Walk away briefly and test Follow Mode escalation
+            player.transform.position += new Vector3(12f, 0f, 0f);
+            player.SnapToGroundSafely();
+            yield return null;
+
+            Assert.IsTrue(mountSys.WhistleRecall(player, followMode: true));
+            Assert.IsTrue(mountSys.IsFollowingPlayer);
+            Assert.IsTrue(mountSys.Mount(player));
+            Assert.IsFalse(mountSys.IsFollowingPlayer, "Mounting must cleanly exit Follow Mode.");
+            mountSys.Dismount();
+        }
+
+        private static float MeasureGroundY(Transform actor)
+        {
+            var hits = Physics.RaycastAll(actor.position + Vector3.up * 4f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (hits[i].collider == null || hits[i].collider.transform.IsChildOf(actor)) continue;
+                if (hits[i].point.y > bestY) bestY = hits[i].point.y;
+            }
+            return bestY > float.NegativeInfinity ? bestY : WorldTopology.SampleHeight(actor.position.x, actor.position.z);
+        }
+
+        private static float MeasureBakedSkinnedMinY(GameObject root)
+        {
+            float minY = float.MaxValue;
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+            {
+                if (!smr.enabled) continue;
+                var baked = new Mesh();
+                smr.BakeMesh(baked);
+                var verts = baked.vertices;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    float wy = smr.transform.TransformPoint(verts[i]).y;
+                    if (wy < minY) minY = wy;
+                }
+                UnityEngine.Object.Destroy(baked);
+            }
+            return minY;
+        }
     }
 }

@@ -54,6 +54,7 @@ namespace Echoverse.UI
         private float _fpsSmoothed = 60f;
         private float _uiRefreshTimer;
         private PlayerCharacterController _cachedPlayer;
+        private HorseMountSystem _cachedHorseMount;
 
         public WorldRegionId ResolveLiveExplorerRegion()
         {
@@ -484,6 +485,13 @@ namespace Echoverse.UI
             }
             var interactSys = PlayerInteractionSystem.Instance;
             string activePrompt = interactSys != null ? interactSys.ActivePrompt : string.Empty;
+            if (string.IsNullOrEmpty(activePrompt))
+            {
+                if (_cachedHorseMount == null)
+                    _cachedHorseMount = FindFirstObjectByType<HorseMountSystem>();
+                if (_cachedHorseMount != null && !string.IsNullOrEmpty(_cachedHorseMount.ActiveRecallStatusText))
+                    activePrompt = _cachedHorseMount.ActiveRecallStatusText;
+            }
             _explorePromptBox?.EnableInClassList("hidden", string.IsNullOrEmpty(activePrompt));
             if (_lblExplorePrompt != null && !string.IsNullOrEmpty(activePrompt))
                 _lblExplorePrompt.text = activePrompt;

@@ -667,7 +667,7 @@ Transform:
   m_GameObject: {fileID: 3727731462528087419}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.72, z: 0.02}
+  m_LocalPosition: {x: 0, y: 0.855, z: 0.02}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -988,9 +988,9 @@ CharacterController:
   m_Radius: 0.52
   m_SlopeLimit: 42
   m_StepOffset: 0.5
-  m_SkinWidth: 0.08
-  m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0.84, z: 0}
+  m_SkinWidth: 0.02
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.845, z: 0}
 --- !u!82 &3971630587565423459
 AudioSource:
   m_ObjectHideFlags: 0
@@ -1135,6 +1135,9 @@ MonoBehaviour:
   player: {fileID: 0}
   saddleAudioSource: {fileID: 3971630587565423459}
   clipSaddleLeather: {fileID: 8300000, guid: f6c081ba61347604e98a364a1352bf71, type: 3}
+  clipWhistleShort: {fileID: 8300000, guid: 9167614b07b4dc348a5dd4f2cd4e44a7, type: 3}
+  clipWhistleLong: {fileID: 8300000, guid: 86ed63a0422efe94babdbcc4e882d72b, type: 3}
+  clipArrivalSnort: {fileID: 8300000, guid: 981da2271b3cb6f478806d6b4ef3614b, type: 3}
   recallStopDistance: 2.6
 --- !u!1 &5614835331830334196
 GameObject:
@@ -1641,7 +1644,7 @@ Transform:
   m_GameObject: {fileID: 7440876103741545535}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.00000006037608, y: 0.04800546, z: 0.047992427}
+  m_LocalPosition: {x: 0, y: 0.005, z: 0.048}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2281,7 +2284,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -5678261596525753986, guid: 029dc3b2100ab9745a02d88788c65cb2, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.043
       objectReference: {fileID: 0}
     - target: {fileID: -5678261596525753986, guid: 029dc3b2100ab9745a02d88788c65cb2, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2375,7 +2378,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -3910990755373119420, guid: 797f791caac1ab24ca11f1967aabeee6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.54
+      value: 1.497
       objectReference: {fileID: 0}
     - target: {fileID: -3910990755373119420, guid: 797f791caac1ab24ca11f1967aabeee6, type: 3}
       propertyPath: m_LocalPosition.z

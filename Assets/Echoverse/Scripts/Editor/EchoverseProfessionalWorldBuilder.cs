@@ -231,12 +231,12 @@ namespace Echoverse.EditorTools
                 {
                     horseGo.transform.position = new Vector3(
                         WorldTopology.HorseStartXZ.x,
-                        WorldTopology.SampleHeight(WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y) + 0.06f,
+                        WorldTopology.SampleHeight(WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y),
                         WorldTopology.HorseStartXZ.y);
                     var saddleTr = horseGo.transform.Find("HorseSaddle");
                     if (saddleTr != null)
                     {
-                        saddleTr.localPosition = new Vector3(0f, 1.54f, 0.02f);
+                        saddleTr.localPosition = new Vector3(0f, 1.497f, 0.02f);
                         saddleTr.localRotation = Quaternion.identity;
                         saddleTr.localScale = Vector3.one * 0.94f;
                         var saddleMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Echoverse/Materials/ThirdPartyFixed/Mat_HorseSaddle.mat");
@@ -251,7 +251,7 @@ namespace Echoverse.EditorTools
                     var seatTr = horseGo.transform.Find("RiderSeat");
                     if (seatTr != null)
                     {
-                        seatTr.localPosition = new Vector3(0f, 0.72f, 0.02f);
+                        seatTr.localPosition = new Vector3(0f, 0.855f, 0.02f);
                         EditorUtility.SetDirty(seatTr.gameObject);
                     }
                     EditorUtility.SetDirty(horseGo);
@@ -623,13 +623,13 @@ namespace Echoverse.EditorTools
             var playerGo = GameObject.Find("Player_Explorer");
             if (playerGo != null)
             {
-                Vector3 pp = new Vector3(WorldTopology.PlayerStartXZ.x, WorldTopology.SampleHeight(WorldTopology.PlayerStartXZ.x, WorldTopology.PlayerStartXZ.y) + 0.06f, WorldTopology.PlayerStartXZ.y);
+                Vector3 pp = new Vector3(WorldTopology.PlayerStartXZ.x, WorldTopology.SampleHeight(WorldTopology.PlayerStartXZ.x, WorldTopology.PlayerStartXZ.y), WorldTopology.PlayerStartXZ.y);
                 playerGo.transform.position = pp;
             }
             var horseGo = GameObject.Find("Horse_Rideable");
             if (horseGo != null)
             {
-                Vector3 hp = new Vector3(WorldTopology.HorseStartXZ.x, WorldTopology.SampleHeight(WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y) + 0.06f, WorldTopology.HorseStartXZ.y);
+                Vector3 hp = new Vector3(WorldTopology.HorseStartXZ.x, WorldTopology.SampleHeight(WorldTopology.HorseStartXZ.x, WorldTopology.HorseStartXZ.y), WorldTopology.HorseStartXZ.y);
                 horseGo.transform.position = hp;
                 horseGo.transform.eulerAngles = new Vector3(0f, -135f, 0f);
             }
@@ -736,6 +736,8 @@ namespace Echoverse.EditorTools
                     new Vector3(sideX, by - 0.5f, bz), new Vector3(0f, k * 41f, 0f), Vector3.one * 1.25f);
             }
 
+            GroundFloatingGorgeAndAbutmentRocks();
+
             // Sculpted 3-tier stepped waterfall cascade sheet
             var wfGo = GameObject.Find("WaterfallSheet");
             if (wfGo != null)
@@ -826,61 +828,198 @@ namespace Echoverse.EditorTools
             return m;
         }
 
+        public static void RebuildTributaryRibbonOnly()
+        {
+            var trib = GameObject.Find("TributaryWater");
+            if (trib == null) return;
+
+            const int rows = 76;
+            const int cols = 7;
+            const int confluenceRows = 10;
+            var centerXZ = new Vector2[rows];
+            var perpXZ = new Vector2[rows];
+            var wy = new float[rows];
+
+            Vector2 p0 = new Vector2(14.5f, 55.5f);
+            Vector2 p1 = new Vector2(19.5f, 54.5f);
+            Vector2 p2 = new Vector2(24.0f, 54.0f);
+            Vector2 p3 = new Vector2(WorldTopology.GetTributaryCenterX(54f), 54f);
+
+            for (int r = 0; r < rows; r++)
+            {
+                if (r <= confluenceRows)
+                {
+                    float t = r / (float)confluenceRows;
+                    float omt = 1f - t;
+                    centerXZ[r] = (omt * omt * omt) * p0
+                                + (3f * omt * omt * t) * p1
+                                + (3f * omt * t * t) * p2
+                                + (t * t * t) * p3;
+                }
+                else
+                {
+                    float vMain = (r - confluenceRows) / (float)(rows - 1 - confluenceRows);
+                    float z = Mathf.Lerp(54f, 151f, vMain);
+                    centerXZ[r] = new Vector2(WorldTopology.GetTributaryCenterX(z), z);
+                }
+            }
+
+            for (int r = 0; r < rows; r++)
+            {
+                Vector2 prev = centerXZ[Mathf.Max(0, r - 1)];
+                Vector2 next = centerXZ[Mathf.Min(rows - 1, r + 1)];
+                Vector2 tan = (next - prev);
+                tan = tan.sqrMagnitude > 0.0001f ? tan.normalized : Vector2.up;
+                perpXZ[r] = new Vector2(-tan.y, tan.x);
+
+                float hCenter = WorldTopology.SampleHeight(centerXZ[r].x, centerXZ[r].y);
+                if (r <= 8)
+                {
+                    float blend = r / 8f;
+                    wy[r] = Mathf.Lerp(13.26f, Mathf.Min(13.95f, hCenter + 0.28f), blend);
+                }
+                else
+                {
+                    float hL = WorldTopology.SampleHeight(centerXZ[r].x + perpXZ[r].x * 3.6f, centerXZ[r].y + perpXZ[r].y * 3.6f);
+                    float hR = WorldTopology.SampleHeight(centerXZ[r].x - perpXZ[r].x * 3.6f, centerXZ[r].y - perpXZ[r].y * 3.6f);
+                    float clampedBankY = Mathf.Min(hCenter + 0.28f, Mathf.Min(hL, hR) - 0.08f);
+                    wy[r] = Mathf.Max(hCenter + 0.12f, clampedBankY);
+                }
+            }
+
+            for (int pass = 0; pass < 3; pass++)
+            {
+                float[] smoothed = (float[])wy.Clone();
+                for (int r = 1; r < rows - 1; r++)
+                    smoothed[r] = wy[r - 1] * 0.25f + wy[r] * 0.50f + wy[r + 1] * 0.25f;
+                smoothed[0] = 13.26f;
+                wy = smoothed;
+            }
+            for (int r = 1; r < rows; r++)
+            {
+                if (wy[r] < wy[r - 1]) wy[r] = wy[r - 1];
+            }
+
+            var verts = new Vector3[rows * cols];
+            var uvs = new Vector2[rows * cols];
+            var tris = new int[(rows - 1) * (cols - 1) * 6];
+
+            for (int r = 0; r < rows; r++)
+            {
+                float v = r / (float)(rows - 1);
+                float halfW = r <= confluenceRows
+                    ? Mathf.Lerp(2.75f, 2.45f, r / (float)confluenceRows)
+                    : Mathf.Lerp(2.45f, 1.85f, Mathf.InverseLerp(54f, 151f, centerXZ[r].y));
+
+                for (int c = 0; c < cols; c++)
+                {
+                    float u = c / (float)(cols - 1);
+                    float lat;
+                    if (c == 0) lat = -halfW - 0.85f;
+                    else if (c == cols - 1) lat = halfW + 0.85f;
+                    else lat = (((c - 1) / (float)(cols - 3)) * 2f - 1f) * halfW;
+
+                    float vx = centerXZ[r].x + perpXZ[r].x * lat;
+                    float vz = centerXZ[r].y + perpXZ[r].y * lat;
+                    float hTerr = WorldTopology.SampleHeight(vx, vz);
+
+                    float vy;
+                    if (c == 0 || c == cols - 1)
+                        vy = Mathf.Min(wy[r] - 0.20f, hTerr - 0.35f);
+                    else
+                        vy = wy[r];
+
+                    if (r == 0) vy -= 0.08f;
+                    else if (r >= rows - 2) vy = hTerr - 0.45f;
+
+                    int idx = r * cols + c;
+                    verts[idx] = new Vector3(vx, vy, vz);
+                    uvs[idx] = new Vector2(u, v * 16f);
+                }
+            }
+
+            int tIdx = 0;
+            for (int r = 0; r < rows - 1; r++)
+            {
+                for (int c = 0; c < cols - 1; c++)
+                {
+                    int i0 = r * cols + c;
+                    int i1 = i0 + 1;
+                    int i2 = i0 + cols;
+                    int i3 = i2 + 1;
+                    tris[tIdx++] = i0; tris[tIdx++] = i2; tris[tIdx++] = i1;
+                    tris[tIdx++] = i1; tris[tIdx++] = i2; tris[tIdx++] = i3;
+                }
+            }
+
+            var mesh = new Mesh { name = "TributaryRibbon_Pro" };
+            mesh.vertices = verts;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            Directory.CreateDirectory(ProMeshDir);
+            string tribAsset = $"{ProMeshDir}/TributaryRibbon_Pro.asset";
+            var old = AssetDatabase.LoadAssetAtPath<Mesh>(tribAsset);
+            if (old != null) AssetDatabase.DeleteAsset(tribAsset);
+            AssetDatabase.CreateAsset(mesh, tribAsset);
+            AssetDatabase.SaveAssets();
+
+            var mf = trib.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(tribAsset);
+            trib.transform.position = Vector3.zero;
+            trib.transform.rotation = Quaternion.identity;
+            trib.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(trib);
+        }
+
+        public static string GroundFloatingGorgeAndAbutmentRocks()
+        {
+            int grounded = 0;
+            int pruned = 0;
+            var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            foreach (var root in allObjects)
+            {
+                if (root == null || !root.scene.IsValid()) continue;
+                string rn = root.name;
+                bool isTargetRockRoot = rn.StartsWith("GorgeWall_", StringComparison.Ordinal)
+                    || rn.StartsWith("GorgeLedge_", StringComparison.Ordinal)
+                    || rn.StartsWith("PlungeBoulder_", StringComparison.Ordinal)
+                    || rn.StartsWith("WaterGateAbutmentRock_", StringComparison.Ordinal);
+                if (!isTargetRockRoot) continue;
+
+                foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    if (mr == null || !mr.enabled) continue;
+                    Bounds b = mr.bounds;
+                    float groundY = WorldTopology.SampleHeight(b.center.x, b.center.z);
+                    if (b.min.y > groundY - 0.10f)
+                    {
+                        float gap = b.min.y - groundY;
+                        if (gap > 4.0f && mr.transform.parent != null && mr.transform.parent.childCount > 1)
+                        {
+                            mr.gameObject.SetActive(false);
+                            EditorUtility.SetDirty(mr.gameObject);
+                            pruned++;
+                        }
+                        else
+                        {
+                            float deltaY = (groundY - 0.45f) - b.min.y;
+                            mr.transform.position += new Vector3(0f, deltaY, 0f);
+                            EditorUtility.SetDirty(mr.transform);
+                            grounded++;
+                        }
+                    }
+                }
+            }
+            return $"Grounded={grounded}, Pruned={pruned}";
+        }
+
         private static int RebuildTributaryAndShorelines()
         {
-            // 1. Rebuild TributaryWater as a recessed 4.0m wide ribbon inside our widened 6.8m ravine bed
-            var trib = GameObject.Find("TributaryWater");
-            if (trib != null)
-            {
-                const int rows = 36;
-                const int cols = 4;
-                var verts = new Vector3[rows * cols];
-                var norms = new Vector3[rows * cols];
-                var uvs = new Vector2[rows * cols];
-                var tris = new int[(rows - 1) * (cols - 1) * 6];
-
-                for (int r = 0; r < rows; r++)
-                {
-                    float v = r / (float)(rows - 1);
-                    float z = Mathf.Lerp(43f, 151f, v);
-                    float cx = WorldTopology.GetTributaryCenterX(z);
-                    float tNorm = Mathf.InverseLerp(42f, 155f, z);
-                    float wy = Mathf.Lerp(13.0f, 36.8f, tNorm) - 0.14f;
-                    float halfW = Mathf.Lerp(2.15f, 1.55f, v);
-
-                    for (int c = 0; c < cols; c++)
-                    {
-                        float u = c / (float)(cols - 1);
-                        float x = cx + (u * 2f - 1f) * halfW;
-                        int idx = r * cols + c;
-                        verts[idx] = new Vector3(x, wy, z);
-                        norms[idx] = Vector3.up;
-                        uvs[idx] = new Vector2(u, v * 12f);
-                    }
-                }
-                int t = 0;
-                for (int r = 0; r < rows - 1; r++)
-                {
-                    for (int c = 0; c < cols - 1; c++)
-                    {
-                        int i0 = r * cols + c;
-                        int i1 = i0 + 1;
-                        int i2 = i0 + cols;
-                        int i3 = i2 + 1;
-                        tris[t++] = i0; tris[t++] = i2; tris[t++] = i1;
-                        tris[t++] = i1; tris[t++] = i2; tris[t++] = i3;
-                    }
-                }
-                var mesh = new Mesh { name = "TributaryRibbon_Pro" };
-                mesh.vertices = verts; mesh.normals = norms; mesh.uv = uvs; mesh.triangles = tris;
-                mesh.RecalculateBounds();
-
-                string tribAsset = $"{ProMeshDir}/TributaryRibbon_Pro.asset";
-                var old = AssetDatabase.LoadAssetAtPath<Mesh>(tribAsset);
-                if (old != null) AssetDatabase.DeleteAsset(tribAsset);
-                AssetDatabase.CreateAsset(mesh, tribAsset);
-                trib.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(tribAsset);
-            }
+            // 1. Rebuild TributaryWater as a recessed, bank-tucked stream flowing cleanly into PlungePoolWater
+            RebuildTributaryRibbonOnly();
 
             // 2. Dress Lake & River Shorelines cleanly with grounded boulders, gravel scree, reeds & ferns
             int added = 0;

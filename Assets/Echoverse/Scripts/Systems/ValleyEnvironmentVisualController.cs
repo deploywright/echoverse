@@ -46,6 +46,7 @@ namespace Echoverse.Systems
         public AudioSource waterAudioSource;
         public AudioSource windAudioSource;
         public AudioSource birdsAudioSource;
+        public AudioSource cricketsAudioSource;
         public AudioSource thunderAudioSource;
 
         [Header("Shader Textures")]
@@ -422,6 +423,10 @@ namespace Echoverse.Systems
             bool dayBirds = core.TimeOfDayHours > 5.8f && core.TimeOfDayHours < 19.8f
                             && core.RainIntensity < 0.25f && core.SnowIntensity < 0.25f && core.Season != SeasonType.Winter;
             BlendLoopAudio(birdsAudioSource, dayBirds ? 0.34f * (1f - core.WindStrength * 0.5f) : 0f);
+
+            bool nightCrickets = (core.TimeOfDayHours < 6.2f || core.TimeOfDayHours > 18.8f)
+                                 && core.RainIntensity < 0.25f && core.SnowIntensity < 0.25f && core.Season != SeasonType.Winter;
+            BlendLoopAudio(cricketsAudioSource, nightCrickets ? 0.16f * (1f - core.WindStrength * 0.45f) : 0f);
         }
 
         private static void BlendLoopAudio(AudioSource src, float targetVol)

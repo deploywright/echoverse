@@ -276,7 +276,7 @@
       </ui:VisualElement>
 
       <ui:VisualElement class="explore-bottom-row passthrough-layer">
-        <ui:Label name="lbl-explore-hints" text="WASD Move • Shift Sprint/Gait • V 1P/3P • E Interact • H Whistle • Tab Controls • F3 Scenarios • F4 Mode • Esc Settings" class="explore-hint-bar" />
+        <ui:Label name="lbl-explore-hints" text="Mouse Look • WASD Move • Shift Sprint/Gait • Space Jump • C Crouch • V 1P/3P • E Interact • H Horse • M Map • Tab Controls • Esc Menu" class="explore-hint-bar" />
         <ui:VisualElement name="explore-prompt-box" class="explore-prompt-pill panel-glass hidden">
           <ui:Label name="lbl-explore-prompt" text="Press [E] to Mount Horse" class="explore-prompt-lbl" />
         </ui:VisualElement>

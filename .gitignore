@@ -118,6 +118,11 @@ InitTestScene*.unity*
 /DevelopmentFootage/**/*.png
 /DevelopmentFootage/**/*.jpg
 /DevelopmentFootage/**/*.jpeg
+
+# Large screenshot/documentation archives (exceed GitHub 100MB limit)
+/Screenshots/*.zip
+/Screenshots/*.7z
+/Documentation.zip
 /DevelopmentFootage/**/*.zip
 /DevelopmentFootage/**/*.wav
 /Temp/DevFootageBuffer/

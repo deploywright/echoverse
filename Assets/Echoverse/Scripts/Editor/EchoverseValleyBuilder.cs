@@ -1311,7 +1311,8 @@ namespace Echoverse.EditorTools
             cricketsGo.transform.position = new Vector3(110f, 16f, 20f);
             var cricketsAs = cricketsGo.AddComponent<AudioSource>();
             cricketsAs.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Echoverse/Art/Immersive/Audio/RealSFX/SFX_Crickets_Night_Real.wav");
-            cricketsAs.loop = true; cricketsAs.volume = 0.14f; cricketsAs.spatialBlend = 0.65f; cricketsAs.maxDistance = 95f; cricketsAs.playOnAwake = true;
+            cricketsAs.loop = true; cricketsAs.volume = 0f; cricketsAs.spatialBlend = 0.65f; cricketsAs.maxDistance = 95f; cricketsAs.playOnAwake = false;
+            env.cricketsAudioSource = cricketsAs;
         }
 
         private static void ConfigureMusicTracksAndAudio(MusicReactiveController musicCtrl)
