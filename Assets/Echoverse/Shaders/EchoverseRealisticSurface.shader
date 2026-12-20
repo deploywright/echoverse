@@ -3,6 +3,7 @@ Shader "Echoverse/RealisticSurfacePBR"
     Properties
     {
         _BaseMap         ("Albedo (RGB)", 2D) = "white" {}
+        [HideInInspector] _ClothDye ("Market coat dye", Color) = (0,0,0,0)
         _BaseColor       ("Base Tint", Color) = (1, 1, 1, 1)
         _BumpMap         ("NormalGL", 2D) = "bump" {}
         _BumpScale       ("Normal Strength", Range(0.0, 2.0)) = 1.0
@@ -66,6 +67,7 @@ Shader "Echoverse/RealisticSurfacePBR"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
+                half4 _ClothDye;
                 half4 _EmissionColor;
                 float4 _Tiling;
                 float _BumpScale;
@@ -157,6 +159,9 @@ Shader "Echoverse/RealisticSurfacePBR"
                 else
                 {
                     albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv).rgb * _BaseColor.rgb;
+                    // Only dye saturated scarlet fabric on residents. Preserve seams and texture shading.
+                    half fabric = smoothstep(0.62h, 0.86h, 1.0h - max(albedo.g,albedo.b) / max(albedo.r,0.012h));
+                    albedo = lerp(albedo, albedo.r * _ClothDye.rgb, fabric * _ClothDye.a);
                     half3 nTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, IN.uv), _BumpScale);
                     rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, IN.uv).r;
                     ao = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_BaseMap, IN.uv).r;

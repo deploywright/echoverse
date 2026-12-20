@@ -1,0 +1,50 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using Echoverse.World;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Echoverse.Tests.PlayMode
+{
+    public class LivingValleyTests
+    {
+        [UnityTest]
+        public IEnumerator MarketSheltersAndReopensAcrossWeatherChanges()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(LivingValley.HasPass);
+            foreach (float z in new[] { 181.5f, 354f, 449.9f, 450.1f, 487f, 540f })
+                foreach (float x in new[] { -130f, -0.2f, 0.25f, 116.2f })
+                {
+                    var hits = Physics.RaycastAll(new Vector3(x,400,z), Vector3.down, 450);
+                    var ground = hits.First(h => h.transform.name.StartsWith("ValleyTerrain_") ||
+                                                 h.transform.name == "North Pass");
+                    Assert.That(ground.point.y, Is.EqualTo(WorldTopology.SampleHeight(x,z)).Within(0.002f));
+                }
+
+            var market = Object.FindFirstObjectByType<VillageMarket>();
+            var core = WorldEngineHub.Instance.Core;
+            core.SetTimeOfDay(14);
+            core.ApplyWeatherPreset(WeatherPreset.HeavyRain, false);
+            float deadline = Time.realtimeSinceStartup + 15;
+            while (market.AtCover < 6 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(6, market.AtCover);
+            var people = market.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Resident_")).ToArray();
+            Assert.AreEqual(6, people.Length);
+            var positions = people.Select(t => t.position).ToArray();
+            core.ApplyWeatherPreset(WeatherPreset.Clear, false);
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsFalse(market.SeekingShelter);
+            for (int i = 0; i < people.Length; i++)
+                Assert.Greater(Vector3.Distance(people[i].position,positions[i]),0.5f);
+        }
+    }
+}
+#endif

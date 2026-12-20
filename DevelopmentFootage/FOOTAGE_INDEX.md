@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **193** (`189` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **200** (`196` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -197,3 +197,10 @@ Total Indexed Items: **193** (`189` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-191` | `20261220_180330_VISUAL_ORIGINAL_Summit_1a0f8c0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `1a0f8c0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summit market trial |
 | `DF-192` | `20261220_180331_VISUAL_ORIGINAL_Market_1a0f8c0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `1a0f8c0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market market trial |
 | `DF-193` | `20261220_180402_VISUAL_ORIGINAL_Market_1a0f8c0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `1a0f8c0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market market trial |
+| `DF-194` | `20261220_180528_VISUAL_ORIGINAL_Town_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town alpine and market review |
+| `DF-195` | `20261220_180528_VISUAL_ORIGINAL_Lake_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake alpine and market review |
+| `DF-196` | `20261220_180528_VISUAL_ORIGINAL_Wide_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide alpine and market review |
+| `DF-197` | `20261220_180528_VISUAL_ORIGINAL_Pass_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pass alpine and market review |
+| `DF-198` | `20261220_180529_VISUAL_ORIGINAL_Summit_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summit alpine and market review |
+| `DF-199` | `20261220_180531_VISUAL_ORIGINAL_Village_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village alpine and market review |
+| `DF-200` | `20261220_180555_VISUAL_ORIGINAL_Village_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village alpine and market review |

@@ -30,6 +30,8 @@ namespace Echoverse.World
             var player = FindFirstObjectByType<PlayerCharacterController>();
             if (!player || !player.visualRoot) return;
             core = WorldEngineHub.Instance.Core;
+            Color32[] dyes = { new(44,153,142,255), new(232,160,52,255), new(164,51,32,255),
+                new(100,144,187,255), new(179,97,128,255), new(130,154,73,255) };
             var timber = Paint(0x583522);
             var cream = Paint(0xF1DCAD);
             var apple = Paint(0xB33B21);
@@ -79,7 +81,7 @@ namespace Echoverse.World
                     animator.applyRootMotion=false;
                     animator.SetBool("Grounded",true);
                     var props=new MaterialPropertyBlock();
-                    props.SetColor("_BaseColor",Color.HSVToRGB((id*0.19f+0.1f)%1,0.32f,1f));
+                    props.SetColor("_ClothDye",dyes[id]);
                     foreach(var r in body.GetComponentsInChildren<Renderer>(true))
                     {
                         r.enabled=true;
