@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **529** (`525` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **533** (`529` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -533,3 +533,7 @@ Total Indexed Items: **529** (`525` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-527` | `20261221_022606_VISUAL_ORIGINAL_MarketFront_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MarketFront period art review |
 | `DF-528` | `20261221_022643_BTS_ORIGINAL_FruitSeller_c3310af.mp4` | BTS | **ORIGINAL** | `1920x1080` | `16.0s` / `30 fps` | `c3310af` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (FruitSeller; audio: Captured (48000Hz/2ch peak=0.2082)). |
 | `DF-529` | `20261221_022743_BTS_ORIGINAL_MorningTrade_c3310af.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.0s` / `30 fps` | `c3310af` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (MorningTrade; audio: Captured (48000Hz/2ch peak=0.1995)). |
+| `DF-530` | `20261221_023025_VISUAL_ORIGINAL_DockNorth_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode DockNorth period art review |
+| `DF-531` | `20261221_023025_VISUAL_ORIGINAL_BoatWest_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BoatWest period art review |
+| `DF-532` | `20261221_023026_VISUAL_ORIGINAL_Ridge_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Ridge period art review |
+| `DF-533` | `20261221_023026_VISUAL_ORIGINAL_Summits_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summits period art review |
