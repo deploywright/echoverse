@@ -8,6 +8,25 @@ namespace Echoverse.World
     {
         public GameObject fir, broadleaf, shrub;
         public static bool HasPass { get; private set; }
+        static float[] heights;
+        const int Columns = 1025;
+        const int Rim = 512;
+
+        // Use the same diagonal as the collision mesh. Re-evaluating nonlinear noise
+        // between vertices otherwise puts feet well above or below steep ridgelines.
+        public static float Ground(float x, float z)
+        {
+            float u = Mathf.Clamp((x + 450) * 1024 / 900, 0, 1024);
+            float v = z <= 450 ? z * 512 / 450 : Rim + Mathf.Min(64, (z-450)/1.5f);
+            int i = Mathf.Min(1023, Mathf.FloorToInt(u));
+            int j = Mathf.Min(575, Mathf.FloorToInt(v));
+            u -= i;
+            v -= j;
+            int k = j * Columns + i;
+            float a = heights[k], b = heights[k+1], c = heights[k+Columns], d = heights[k+Columns+1];
+            return u + v <= 1 ? a + u*(b-a) + v*(c-a) : d + (1-u)*(c-d) + (1-v)*(b-d);
+        }
+
         Mesh pass;
         readonly Mesh[] slopes = new Mesh[2];
         readonly System.Random random = new System.Random(71403);
@@ -28,10 +47,11 @@ namespace Echoverse.World
                     float y = WorldTopology.SampleHeight(p.x, p.z);
                     child.position += Vector3.up * (WorldTopology.SculptAlpine(p.x,p.z,y) - y);
                 }
+            heights = new float[Columns * (Rim+65)];
             slopes[0] = Sculpt(north);
             slopes[1] = Sculpt(west);
-            HasPass = true;
             BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
+            HasPass = true;
             Plant();
             gameObject.AddComponent<VillageMarket>();
         }
@@ -43,6 +63,12 @@ namespace Echoverse.World
             var points = mesh.vertices;
             for (int i=0; i<points.Length; i++)
                 points[i].y = WorldTopology.SculptAlpine(points[i].x, points[i].z, points[i].y);
+            foreach (Vector3 point in points)
+            {
+                int col = Mathf.RoundToInt((point.x + 450) * 1024 / 900);
+                int row = Mathf.RoundToInt(point.z * 512 / 450);
+                heights[row * Columns + col] = point.y;
+            }
             mesh.vertices = points;
             mesh.RecalculateBounds();
             mesh.RecalculateNormals();
@@ -60,12 +86,13 @@ namespace Echoverse.World
             for (int i = 0; i < width; i++)
             {
                 float x = i * 900f / (width - 1) - 450;
-                float rim = WorldTopology.SampleHeight(x, 450);
+                float rim = heights[Rim * Columns + i];
                 for (int j = 0; j < rows; j++)
                 {
                     int a = j * width + i;
                     float z = 450 + j * 1.5f;
                     vertices[a] = new Vector3(x, WorldTopology.NorthernPass(x, z, rim), z);
+                    heights[(Rim+j)*Columns+i] = vertices[a].y;
                     uv[a] = new Vector2(i / 1024f, 0.999f - j * 0.001f);
                     if (i == width - 1 || j == rows - 1) continue;
                     indices[k++] = a; indices[k++] = a + width; indices[k++] = a + 1;
@@ -84,6 +111,7 @@ namespace Echoverse.World
         void OnDestroy()
         {
             HasPass = false;
+            heights = null;
             if (pass) Destroy(pass);
             foreach (var slope in slopes) if (slope) Destroy(slope);
         }

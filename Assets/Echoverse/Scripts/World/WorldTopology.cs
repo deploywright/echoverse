@@ -254,7 +254,7 @@ namespace Echoverse.World
 
         public static float SampleHeight(float x, float z)
         {
-            if (z > HalfSize) return NorthernPass(x, z, SampleHeight(x, HalfSize));
+            if (z >= 165 && LivingValley.HasPass) return LivingValley.Ground(x,z);
             // 1. Broad valley north-to-south gradient
             float tNorth = Mathf.InverseLerp(-450f, 450f, z);
             float h = Mathf.Lerp(5.8f, 24.0f, tNorth);
@@ -447,8 +447,7 @@ namespace Echoverse.World
                 }
             }
 
-            float original = Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
-            return LivingValley.HasPass ? SculptAlpine(x, z, original) : original;
+            return Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
         }
 
         private static float CarvePolylineCorridor(float currentH, float x, float z, Vector3[] pts, float innerWidth, float outerWidth)
