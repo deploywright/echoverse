@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **452** (`448` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **456** (`452` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -456,3 +456,7 @@ Total Indexed Items: **452** (`448` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-450` | `20261221_020507_VISUAL_ORIGINAL_Gate_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
 | `DF-451` | `20261221_020615_VISUAL_ORIGINAL_LedgeHits0_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LedgeHits0 period art review |
 | `DF-452` | `20261221_020839_VISUAL_ORIGINAL_LedgeHits27_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LedgeHits27 period art review |
+| `DF-453` | `20261221_020940_VISUAL_ORIGINAL_Pear_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pear period art review |
+| `DF-454` | `20261221_020940_VISUAL_ORIGINAL_Spur_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Spur period art review |
+| `DF-455` | `20261221_020940_VISUAL_ORIGINAL_Row_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-456` | `20261221_020940_VISUAL_ORIGINAL_Field_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
