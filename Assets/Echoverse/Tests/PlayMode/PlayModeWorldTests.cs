@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using Echoverse.Exploration;
@@ -1090,6 +1091,46 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsTrue(lakeBoat.ExitBoat());
             yield return null;
             Assert.IsFalse(anim.GetBool("Boating"));
+        }
+
+        [UnityTest]
+        public IEnumerator ProfessionalWorld_RiderPortraitAndMovingTack()
+        {
+            yield return LoadValleyScene();
+            yield return null;
+            var player=UnityEngine.Object.FindFirstObjectByType<PlayerCharacterController>();
+            var face=player.visualRoot.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Assert.AreEqual(0,face.sharedMesh.GetBlendShapeIndex("Blink"));
+            var horse=UnityEngine.Object.FindFirstObjectByType<HorseController>();
+            var body=horse.GetComponentsInChildren<SkinnedMeshRenderer>().First(r=>r.name=="Horse_Body");
+            Assert.AreEqual("Amber cornea",body.sharedMaterials[1].name);
+            Assert.Greater(body.sharedMesh.GetIndexCount(1),90u);
+            var mount=UnityEngine.Object.FindFirstObjectByType<HorseMountSystem>();
+            Assert.IsTrue(mount.Mount(player));
+            var lines=horse.GetComponentsInChildren<LineRenderer>();
+            var reins=lines.Where(x=>x.name=="Bridle strap").ToArray();
+            Assert.AreEqual(2,reins.Length);
+            var bones=player.visualRoot.GetComponentsInChildren<Transform>(true);
+            foreach(var gait in new[]{HorseGait.Walk,HorseGait.Gallop})
+            {
+                horse.SetAutoRide(Vector3.forward,gait);
+                yield return new WaitForSeconds(.6f);
+                // Sample the rendered pose after ChestnutGroom.LateUpdate has followed the new stride.
+                yield return new WaitForEndOfFrame();
+                Assert.IsTrue(reins.All(x=>x.enabled));
+                foreach(string side in new[]{"Left","Right"})
+                {
+                    var toe=bones.First(b=>b.name==side+"ToeBase");
+                    var iron=lines.First(x=>x.name==side+" stirrup iron");
+                    var tread=(iron.GetPosition(0)+iron.GetPosition(1))*.5f;
+                    Assert.That(Vector3.Distance(tread,toe.position),Is.InRange(.025f,.13f), $"{gait} {side}");
+                }
+            }
+            horse.ClearAutoRide();
+            mount.Dismount();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(reins.All(x=>!x.enabled));
         }
 
         [UnityTest]
