@@ -13,6 +13,7 @@ namespace Echoverse.World
         readonly Transform[] hands=new Transform[2];
         readonly LineRenderer[] reins=new LineRenderer[2];
         Material dark, warm;
+        RidingTack tack;
 
         void Start()
         {
@@ -99,6 +100,8 @@ namespace Echoverse.World
             int muzzle=Bone("mouth");
             if (!rider || muzzle<0) return;
             nose=bones[muzzle];
+            int bridge=Bone("nose");
+            if(bridge>=0) tack=new RidingTack(this.horse,bones[neck[4]],bones[bridge],rider);
             var skeleton=rider.visualRoot.GetComponentsInChildren<Transform>();
             for(int i=0;i<2;i++)
             {
@@ -118,6 +121,7 @@ namespace Echoverse.World
         void LateUpdate()
         {
             if(!rider||!nose||!horse) return;
+            tack?.Pose();
             for(int i=0;i<2;i++)
             {
                 if(!hands[i]||!reins[i]) continue;
@@ -125,7 +129,7 @@ namespace Echoverse.World
                 strap.enabled=rider.IsMounted;
                 if(!strap.enabled) continue;
                 float sign=i==0?-1:1;
-                Vector3 start=nose.position+horse.right*(sign*.098f);
+                Vector3 start=tack!=null?tack.Bit(i):nose.position+horse.right*(sign*.098f);
                 Vector3 end=hands[i].position+horse.forward*.062f;
                 for(int j=0;j<strap.positionCount;j++)
                 {
@@ -139,6 +143,7 @@ namespace Echoverse.World
 
         void OnDestroy()
         {
+            tack?.Dispose();
             if(hair) Destroy(hair);
             if(dark) Destroy(dark);
             if(warm) Destroy(warm);

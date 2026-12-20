@@ -73,16 +73,16 @@ namespace Echoverse.World
                     bool scalp=p.y>.63f && p.y<3 && p.z<.64f+Mathf.Clamp01(p.y-1.72f)*.93f
                         && (p.z<-.36f || p.y>2.02f || x<1.35f);
                     bool temple=x>1.16f && x<1.48f && p.z>.46f && p.z<.98f && p.y>.46f && p.y<2.72f;
-                    bool beard=p.y>-.77f && p.y<.008f+x*.68f && p.z>.85f && p.z>1.71f-x*.48f
+                    bool beard=p.y>-.77f && p.y<.051f+x*.63f+Next()*.095f && p.z>.85f && p.z>1.71f-x*.48f
                         && (p.y<.04f || x>.59f);
-                    bool upperLip=p.y>.53f-.28f*x && p.y<.77f-.22f*x && x<.62f && p.z>2;
+                    bool upperLip=p.y>.53f-.28f*x && p.y<.74f-.22f*x+Next()*.044f && x<.62f && p.z>2;
                     if(!scalp && !temple && !beard && !upperLip) continue;
                     Vector3 root=Fit(p);
-                    float length=(scalp?.031f:temple?.016f:upperLip?.012f:.018f)*(.56f+Next()*.71f);
+                    float length=(scalp?.031f:temple?.016f:upperLip?.008f:.014f)*(.56f+Next()*.71f);
                     var direction=new Vector3(side*(upperLip?.8f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
                     var end=root+(direction.normalized+normal*.27f)*length;
                     var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
-                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00065f+Next()*.0013f);
+                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00041f+Next()*.00087f);
                     int n=points.Count;
                     points.Add(root-width);points.Add(root+width);
                     points.Add(mid-width*.7f);points.Add(mid+width*.7f);points.Add(end);
@@ -155,7 +155,7 @@ namespace Echoverse.World
                     for(int j=0;j<=rows;j++)
                     {
                         float t=(float)j/rows;
-                        float y=mid+Mathf.Lerp(-.060f,.080f,t)*arc;
+                        float y=mid+Mathf.Lerp(-.069f,.086f,t)*arc;
                         float bulge=.011f+.037f*arc*Mathf.Sin(Mathf.PI*t);
                         var point=Fit(new Vector3(x,y,Depth(x,y)+bulge));
                         int n=points.Count;
