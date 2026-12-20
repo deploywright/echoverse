@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **253** (`249` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **257** (`253` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -257,3 +257,7 @@ Total Indexed Items: **253** (`249` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-251` | `20261220_183240_VISUAL_ORIGINAL_Field_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
 | `DF-252` | `20261220_183434_VISUAL_ORIGINAL_Gait_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gait period art review |
 | `DF-253` | `20261220_183635_VISUAL_ORIGINAL_Gait_4458fc2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4458fc2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gait period art review |
+| `DF-254` | `20261220_224311_VISUAL_ORIGINAL_Market_dcc90cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `dcc90cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-255` | `20261220_224312_VISUAL_ORIGINAL_Field_dcc90cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `dcc90cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-256` | `20261220_224313_VISUAL_ORIGINAL_Croft_dcc90cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `dcc90cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Croft period art review |
+| `DF-257` | `20261220_224313_VISUAL_ORIGINAL_Mill_dcc90cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `dcc90cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Mill period art review |
