@@ -77,7 +77,9 @@ namespace Echoverse.World
                 Vector3 p = (points[tris[i]]+points[tris[i+1]]+points[tris[i+2]])/3;
                 if(p.y>1 && p.y<1.59f && p.z < -0.07f && Mathf.Abs(p.x)<0.226f) continue;
                 int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
-                if(p.y>1.05f && p.y<1.46f && Mathf.Abs(p.x)>.16f) slot=1;
+                if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
+                if(p.y>1.04f && p.y<1.46f) slot=1;
+                if(p.y>1.44f && p.y<1.6f && p.z<.035f) slot=4;
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).

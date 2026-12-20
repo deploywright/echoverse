@@ -312,8 +312,8 @@ namespace Echoverse.Systems
             if (nightMoonFillLight != null)
             {
                 // Crisp starlit night shadows with warm lantern contrast (never milky daytime night!)
-                nightMoonFillLight.intensity = Mathf.Lerp(0.26f, 0.05f, dayFactor) + storm * 0.14f;
-                nightMoonFillLight.color = new Color(0.42f, 0.54f, 0.80f);
+                nightMoonFillLight.intensity = Mathf.Lerp(0.26f, 0.21f, dayFactor) + storm * 0.14f;
+                nightMoonFillLight.color = Color.Lerp(new Color(0.42f, 0.54f, 0.80f), new Color(0.86f,0.91f,1f), dayFactor);
             }
             if (localNightLights != null)
                 foreach (Light light in localNightLights)
@@ -322,7 +322,7 @@ namespace Echoverse.Systems
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = zCol * (0.48f + dayFactor * 0.46f);
-            RenderSettings.ambientEquatorColor = Color.Lerp(hCol, zCol, 0.25f) * (0.42f + dayFactor * 0.32f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(hCol, zCol, 0.25f) * (0.42f + dayFactor * 0.58f);
             RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.08f, 0.09f, 0.12f), new Color(0.22f, 0.22f, 0.19f), dayFactor);
 
             RenderSettings.fog = true;
