@@ -63,6 +63,14 @@ namespace Echoverse.World
             slopes[2] = Grade(GameObject.Find("ValleyTerrain_SE"));
             slopes[3] = Grade(GameObject.Find("ValleyTerrain_SW"));
             HasPass = true;
+            // Keep the authored boulder and its collider together, outside the riding lane.
+            if (mountain)
+            {
+                var boulder=mountain.transform.Find("Boulder_01");
+                if (boulder && Vector2.Distance(new Vector2(boulder.position.x,boulder.position.z),
+                    new Vector2(142,128))<.5f)
+                    boulder.position=new Vector3(151,Ground(151,125)-.35f,125);
+            }
             Plant();
             gameObject.AddComponent<Orchard>().Grow(pearBark);
             var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();

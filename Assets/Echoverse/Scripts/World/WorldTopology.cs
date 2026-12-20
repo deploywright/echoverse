@@ -287,7 +287,9 @@ namespace Echoverse.World
 
         public static float SampleHeight(float x, float z)
         {
-            if (z >= AlpineStart && LivingValley.HasPass) return LivingValley.Ground(x,z);
+            // The entire north mesh is cached, including the unsculpted shore and
+            // switchbacks. Sampling the analytic curve there can miss triangle edges.
+            if (z >= 0 && LivingValley.HasPass) return LivingValley.Ground(x,z);
             // 1. Broad valley north-to-south gradient
             float tNorth = Mathf.InverseLerp(-450f, 450f, z);
             float h = Mathf.Lerp(5.8f, 24.0f, tNorth);
