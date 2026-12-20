@@ -219,11 +219,7 @@ namespace Echoverse.World
             return baseDist + warp;
         }
 
-        /// <summary>
-        /// Evaluates the exact terrain surface height (meters) at world coordinate (x, z).
-        /// Combines eroded multi-octave alpine valleys, 900m flanking ridges, carved waterways,
-        /// landmark plateaus, and continuous <= 15 deg walkable/rideable trail corridors.
-        /// </summary>
+
         public const float NorthLimit = HalfSize + 96f;
 
         // Match the original rim exactly, then open into a high pass between two ridges.
@@ -233,7 +229,27 @@ namespace Echoverse.World
             float saddle = Mathf.Abs(x - 62f * Mathf.Sin(d * 0.014f));
             float mass = SmoothStep(18f, 134f, saddle);
             float ridge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(8f + x * 0.015f, z * 0.018f) - 1f);
-            return rim + SmoothStep(0, 96, d) * (mass * (22 + ridge * 35) - 8);
+            return Mathf.Lerp(rim, 94f + mass * (36 + ridge * 54), SmoothStep(0, 96, d));
+        }
+
+        // A winding cirque replaces the old 144 m hard cap. Preserve all authored switchbacks.
+        internal static float SculptAlpine(float x, float z, float original)
+        {
+            if (z <= 165f || original <= 42f) return original;
+            float blend = SmoothStep(165, 200, z) * SmoothStep(42, 62, original);
+            float warpedX = x + 19 * Mathf.Sin(z * 0.035f) + 11 * Mathf.Sin(z * 0.083f);
+            float divide = Mathf.Abs(warpedX + 24);
+            float shoulder = SmoothStep(12, 124, divide);
+            float crest = 1f - Mathf.Abs(2 * Mathf.PerlinNoise(warpedX * 0.009f + 12, z * 0.012f) - 1f);
+            float scree = Mathf.PerlinNoise(x * 0.053f + 20, z * 0.047f) - 0.5f;
+            float peaks = 72 * Gaussian2D(x,z,-158,307,73,67)
+                        + 87 * Gaussian2D(x,z,126,358,76,82)
+                        + 53 * Gaussian2D(x,z,-315,400,61,83);
+            float rise = SmoothStep(163, 300, z + 16 * (crest - 0.5f));
+            float basin = 43 + 49 * rise + shoulder * (12 + 33 * rise);
+            float relief = shoulder * (peaks + crest * crest * 34 + scree * 12);
+            float shaped = basin + relief + (original - 100) * 0.18f;
+            return Mathf.Lerp(original, shaped, blend);
         }
 
         public static float SampleHeight(float x, float z)
@@ -431,7 +447,8 @@ namespace Echoverse.World
                 }
             }
 
-            return Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
+            float original = Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
+            return LivingValley.HasPass ? SculptAlpine(x, z, original) : original;
         }
 
         private static float CarvePolylineCorridor(float currentH, float x, float z, Vector3[] pts, float innerWidth, float outerWidth)

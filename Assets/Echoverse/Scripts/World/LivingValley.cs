@@ -9,6 +9,7 @@ namespace Echoverse.World
         public GameObject fir, broadleaf, shrub;
         public static bool HasPass { get; private set; }
         Mesh pass;
+        readonly Mesh[] slopes = new Mesh[2];
         readonly System.Random random = new System.Random(71403);
         float Range(float lo, float hi) => Mathf.Lerp(lo, hi, (float)random.NextDouble());
 
@@ -16,9 +17,37 @@ namespace Echoverse.World
         {
             var north = GameObject.Find("ValleyTerrain_NE");
             if (!north) return;
+            var west = GameObject.Find("ValleyTerrain_NW");
+            if (!west) return;
+            var mountain = GameObject.Find("RegionA_MountainRange");
+            if (mountain)
+                foreach (Transform child in mountain.transform)
+                {
+                    var p = child.position;
+                    if (p.z <= 165 || p.y <= 42) continue;
+                    float y = WorldTopology.SampleHeight(p.x, p.z);
+                    child.position += Vector3.up * (WorldTopology.SculptAlpine(p.x,p.z,y) - y);
+                }
+            slopes[0] = Sculpt(north);
+            slopes[1] = Sculpt(west);
+            HasPass = true;
             BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
             Plant();
             gameObject.AddComponent<VillageMarket>();
+        }
+
+        static Mesh Sculpt(GameObject tile)
+        {
+            var filter = tile.GetComponent<MeshFilter>();
+            var mesh = filter.mesh;
+            var points = mesh.vertices;
+            for (int i=0; i<points.Length; i++)
+                points[i].y = WorldTopology.SculptAlpine(points[i].x, points[i].z, points[i].y);
+            mesh.vertices = points;
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
+            tile.GetComponent<MeshCollider>().sharedMesh = mesh;
+            return mesh;
         }
 
         void BuildPass(Material terrain)
@@ -50,13 +79,13 @@ namespace Echoverse.World
             ridge.AddComponent<MeshFilter>().sharedMesh = pass;
             ridge.AddComponent<MeshRenderer>().sharedMaterial = terrain;
             ridge.AddComponent<MeshCollider>().sharedMesh = pass;
-            HasPass = true;
         }
 
         void OnDestroy()
         {
             HasPass = false;
             if (pass) Destroy(pass);
+            foreach (var slope in slopes) if (slope) Destroy(slope);
         }
 
         void Plant()
