@@ -140,9 +140,10 @@ namespace Echoverse.World
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).
+            bool drape=false, millinery=false;
             void Turn(int slot,int bone,float dx,params Vector4[] profile)
             {
-                const int steps=48;
+                int steps=drape?112:48;
                 for(int j=0;j<profile.Length;j++)
                 {
                     var p=profile[j];
@@ -151,7 +152,23 @@ namespace Echoverse.World
                         float a=i*Mathf.PI*2/steps;
                         float fold=slot==1 ? 1+0.017f*Mathf.Sin(11*a+p.x*5) : 1;
                         int n=points.Count;
-                        points.Add(new Vector3(dx+Mathf.Sin(a)*p.y*fold,p.x,p.w+Mathf.Cos(a)*p.z*fold));
+                        float height=p.x;
+                        float s=Mathf.Sin(a), c=Mathf.Cos(a);
+                        if(drape)
+                        {
+                            // Folds deepen towards the free hem. The back hangs lower than the shoulders.
+                            float drop=Mathf.InverseLerp(1.53f,1.35f,p.x);
+                            float phase=12*a+1.35f*Mathf.Sin(3*a)+.36f*drop+cut;
+                            fold+=drop*(.052f*Mathf.Sin(phase)+.019f*Mathf.Cos(2*phase)
+                                +.026f*Mathf.Sin(7*a-.5f*drop));
+                            height+=drop*(.025f*s*s-.053f*Mathf.Max(0,-c)+.007f*Mathf.Sin(phase));
+                        }
+                        if(millinery)
+                        {
+                            float edge=Mathf.InverseLerp(.105f,.161f,p.y);
+                            height+=edge*(.018f*s*s-.009f*c+.004f*s)-.009f;
+                        }
+                        points.Add(new Vector3(dx+s*p.y*fold,height,p.w+c*p.z*fold));
                         uv.Add(new Vector2(i*3f/steps,p.x*3));
                         float blend=bone==waist?Mathf.InverseLerp(1.09f,1.39f,p.x):0;
                         weights.Add(new BoneWeight{boneIndex0=bone,boneIndex1=spine,weight0=1-blend,weight1=blend});
@@ -166,11 +183,22 @@ namespace Echoverse.World
                 new(1.09f,.19f,.17f,.084f),new(1.26f,.213f,.163f,.068f),
                 new(1.39f,.235f,.166f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
             Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
-            Turn(cut%2==0?4:5,spine,0,new(1.36f,.307f,.201f,.048f),new(1.47f,.243f,.174f,.041f),
+            drape=true;
+            Turn(cut%2==0?4:5,spine,0,new(1.36f,.307f,.201f,.048f),new(1.397f,.291f,.194f,.047f),
+                new(1.438f,.272f,.187f,.044f),new(1.47f,.243f,.174f,.041f),
                 new(1.51f,.144f,.143f,.046f),new(1.55f,.12f,.12f,.055f),new(1.56f,.09f,.082f,.061f));
-            // Rolled neck cloth and a leather band at the lower edge of the cape.
-            Turn(4,head,0,new(1.49f,.13f,.15f,.04f),new(1.535f,.137f,.144f,.04f),new(1.574f,.114f,.117f,.04f));
-            Turn(2,spine,0,new(1.354f,.31f,.204f,.048f),new(1.374f,.302f,.201f,.048f));
+            Turn(2,spine,0,new(1.356f,.308f,.202f,.048f),new(1.36f,.31f,.204f,.048f),
+                new(1.371f,.305f,.202f,.048f));
+            Turn(5,spine,0,new(1.372f,.304f,.201f,.048f),new(1.374f,.303f,.2f,.048f));
+            drape=false;
+            // A folded neckcloth and a clasp fixed to the chest, clear of the rotating jaw.
+            Turn(4,spine,0,new(1.481f,.135f,.156f,.04f),new(1.517f,.145f,.16f,.04f),
+                new(1.528f,.127f,.141f,.04f),new(1.542f,.132f,.145f,.04f),
+                new(1.553f,.115f,.124f,.04f),new(1.554f,.084f,.102f,.04f));
+            Turn(2,spine,0,new(1.412f,.017f,.009f,.242f),new(1.457f,.024f,.012f,.225f),
+                new(1.49f,.014f,.009f,.207f));
+            Turn(3,spine,0,new(1.427f,0,0,.242f),new(1.43f,.012f,.006f,.242f),
+                new(1.441f,.015f,.008f,.239f),new(1.453f,.011f,.006f,.235f),new(1.456f,0,0,.234f));
             for(int i=0;i<6;i++)
             {
                 float y=1.06f+i*.064f,z=i==0?.267f:.26f-i*.009f;
@@ -180,6 +208,20 @@ namespace Echoverse.World
             if(cut==2 || cut==4)
                 Turn(7,head,0,new(1.465f+.014f*(style%3),.024f,.021f,.157f),new(1.505f,.063f,.051f,.143f),
                     new(1.55f,.084f,.073f,.129f),new(1.58f,.079f,.058f,.127f));
+            if(portrait)
+            {
+                millinery=true;
+                Turn(4,head,0,new(1.702f,.072f,.091f,.071f),new(1.7f,.125f,.143f,.071f),
+                    new(1.701f,.158f,.172f,.071f),new(1.706f,.158f,.172f,.071f),
+                    new(1.707f,.122f,.141f,.071f),new(1.71f,.104f,.121f,.071f),
+                    new(1.773f,.096f,.111f,.069f),new(1.792f,.089f,.104f,.068f),
+                    new(1.798f,.077f,.095f,.068f),new(1.791f,.063f,.082f,.068f),
+                    new(1.78f,0,0,.068f));
+                Turn(2,head,0,new(1.711f,.106f,.124f,.071f),new(1.735f,.103f,.12f,.071f));
+                Turn(2,head,0,new(1.7f,.159f,.173f,.071f),new(1.707f,.159f,.173f,.071f));
+            }
+            else
+            {
             float brim=style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f;
             float crown=cut==0?.119f:cut==3?.175f:.095f;
             Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
@@ -187,6 +229,7 @@ namespace Echoverse.World
                 new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),
                 new(1.712f+crown,0,0,.077f));
             Turn(2,head,0,new(1.72f,.13f,.148f,.077f),new(1.748f,.126f,.142f,.077f));
+            }
             var blink=portrait?ValleyPortrait.Append(portrait,head,points,weights,uv,faces):null;
             var mesh=new Mesh{name="Valley coat "+cut};
             if(points.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
