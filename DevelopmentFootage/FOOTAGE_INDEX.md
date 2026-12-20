@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **456** (`452` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **468** (`464` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -460,3 +460,15 @@ Total Indexed Items: **456** (`452` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-454` | `20261221_020940_VISUAL_ORIGINAL_Spur_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Spur period art review |
 | `DF-455` | `20261221_020940_VISUAL_ORIGINAL_Row_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
 | `DF-456` | `20261221_020940_VISUAL_ORIGINAL_Field_8072c3c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `8072c3c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-457` | `20261221_021134_VISUAL_ORIGINAL_FruitSpring_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode FruitSpring period art review |
+| `DF-458` | `20261221_021136_VISUAL_ORIGINAL_Pear_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pear period art review |
+| `DF-459` | `20261221_021136_VISUAL_ORIGINAL_Spur_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Spur period art review |
+| `DF-460` | `20261221_021136_VISUAL_ORIGINAL_Row_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-461` | `20261221_021136_VISUAL_ORIGINAL_Field_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-462` | `20261221_021137_VISUAL_ORIGINAL_FruitSummer_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode FruitSummer period art review |
+| `DF-463` | `20261221_021144_VISUAL_ORIGINAL_FruitAutumn_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode FruitAutumn period art review |
+| `DF-464` | `20261221_021146_VISUAL_ORIGINAL_FruitWinter_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode FruitWinter period art review |
+| `DF-465` | `20261221_021208_VISUAL_ORIGINAL_Pear_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pear period art review |
+| `DF-466` | `20261221_021208_VISUAL_ORIGINAL_Spur_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Spur period art review |
+| `DF-467` | `20261221_021208_VISUAL_ORIGINAL_Row_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-468` | `20261221_021208_VISUAL_ORIGINAL_Field_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
