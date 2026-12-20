@@ -65,7 +65,7 @@ namespace Echoverse.World
         static Mesh Tailor(Mesh original,Transform[] bones,int cut)
         {
             int Bone(string name) => System.Array.FindIndex(bones,b=>b.name==name);
-            int hips=Bone("Hips"), head=Bone("Head"), spine=Bone("Spine"), waist=Bone("Spine02");
+            int head=Bone("Head"), spine=Bone("Spine"), waist=Bone("Spine02");
             var points = new List<Vector3>(original.vertices);
             var weights = new List<BoneWeight>(original.boneWeights);
             var uv = new List<Vector2>(original.uv);
@@ -79,7 +79,7 @@ namespace Echoverse.World
                 int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
                 if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
                 if(p.y>1.04f && p.y<1.46f) slot=1;
-                if(p.y>1.44f && p.y<1.6f && p.z<.035f) slot=4;
+                if(p.y>1.44f && p.y<1.63f && p.z<.074f) slot=4;
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).
@@ -111,6 +111,9 @@ namespace Echoverse.World
             Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
             Turn(cut%2==0?4:5,spine,0,new(1.36f,.288f,.198f,.048f),new(1.47f,.22f,.166f,.041f),
                 new(1.51f,.144f,.143f,.046f),new(1.55f,.12f,.12f,.055f),new(1.56f,.09f,.082f,.061f));
+            // Rolled neck cloth and a leather band at the lower edge of the cape.
+            Turn(4,head,0,new(1.49f,.13f,.15f,.04f),new(1.535f,.137f,.144f,.04f),new(1.574f,.114f,.117f,.04f));
+            Turn(2,spine,0,new(1.354f,.291f,.201f,.048f),new(1.374f,.284f,.198f,.048f));
             for(int i=0;i<6;i++)
             {
                 float y=1.06f+i*.064f,z=i==0?.267f:.26f-i*.009f;

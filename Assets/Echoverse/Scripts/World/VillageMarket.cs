@@ -11,7 +11,7 @@ namespace Echoverse.World
         {
             public Transform body;
             public Animator animator;
-            public Transform head, arm;
+            public Transform head, arm, hand, basket;
             public float phase;
             public Vector3 stall, stop, facing, focus;
             public string settlement;
@@ -88,7 +88,8 @@ namespace Echoverse.World
                     body.name="Resident_"+id+"_"+names[side].Replace(" ","");
                     body.gameObject.SetActive(true);
                     body.localScale *= 0.91f+0.022f*(id%6);
-                    body.SetPositionAndRotation(Vector3.Lerp(stall,stop,0.16f*(id%6)),Quaternion.LookRotation(stop-stall));
+                    var spawn=Vector3.Lerp(stall,stop,0.16f*(id%6));
+                    body.SetPositionAndRotation(Ground(spawn.x,spawn.z),Quaternion.LookRotation(stop-stall));
                     var animator=body.GetComponentInChildren<Animator>();
                     animator.applyRootMotion=false;
                     animator.SetBool("Grounded",true);
@@ -99,7 +100,20 @@ namespace Echoverse.World
                         r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
 
                     }
+                    Transform basket=null;
+                    if(lane==1)
+                    {
+                        basket=new GameObject("Produce pail").transform;
+                        basket.SetParent(transform,false);
+                        Part(basket,timber,new(0,-.25f,0),new(.24f,.108f,.24f),false,PrimitiveType.Cylinder);
+                        for(int j=-1;j<=1;j+=2)
+                            Part(basket,timber,new(j*.11f,-.09f,0),new(.014f,.18f,.014f));
+                        Part(basket,timber,Vector3.zero,new(.24f,.018f,.018f));
+                        for(int j=0;j<5;j++)
+                            Part(basket,j%2==0?apple:pear,new(.07f*Mathf.Cos(j*1.26f),-.136f,.07f*Mathf.Sin(j*1.26f)),Vector3.one*.083f,false,PrimitiveType.Sphere);
+                    }
                     people.Add(new Resident {body=body, animator=animator,stall=stall,stop=stop,
+                        basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
                         settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
@@ -206,6 +220,11 @@ namespace Echoverse.World
                 {
                     float gesture=Mathf.SmoothStep(0,1,Mathf.PingPong(person.wait,1));
                     person.arm.localRotation*=Quaternion.Euler(0,0,-24*gesture);
+                }
+                if(person.basket)
+                {
+                    Vector3 handle=person.hand ? person.hand.position : body.TransformPoint(new Vector3(.34f,.87f,.1f));
+                    person.basket.SetPositionAndRotation(handle+body.right*.05f,body.rotation);
                 }
                 if(!walking && person.head)
                     person.head.localRotation*=Quaternion.Euler(0,Mathf.Sin(Time.time*1.4f+person.pace*12)*19,0);
