@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **200** (`196` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **204** (`200` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -204,3 +204,7 @@ Total Indexed Items: **200** (`196` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-198` | `20261220_180529_VISUAL_ORIGINAL_Summit_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summit alpine and market review |
 | `DF-199` | `20261220_180531_VISUAL_ORIGINAL_Village_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village alpine and market review |
 | `DF-200` | `20261220_180555_VISUAL_ORIGINAL_Village_5926a1e.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5926a1e` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village alpine and market review |
+| `DF-201` | `20261220_180750_VISUAL_ORIGINAL_Village_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village alpine and market review |
+| `DF-202` | `20261220_180751_VISUAL_ORIGINAL_Market_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market alpine and market review |
+| `DF-203` | `20261220_180752_VISUAL_ORIGINAL_Town_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town alpine and market review |
+| `DF-204` | `20261220_180800_VISUAL_ORIGINAL_Market_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market alpine and market review |

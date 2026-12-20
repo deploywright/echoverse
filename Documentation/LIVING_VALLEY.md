@@ -1,0 +1,20 @@
+# Living Valley • ProfessionalWorld
+
+## Reopen the world
+
+1. Fetch the branch `codex/living-valley` with Git LFS installed and run `git lfs pull`.
+2. Open the project with Unity 6000.3.29f1. Open `Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity`.
+3. Enter Play Mode. The additional terrain, planting and market are constructed at runtime by the LivingValley prefab in Resources. Existing Windows executables predate this change.
+4. Visit the well at X 96, Z -76. Set afternoon clear weather, then heavy rain, then clear. The six residents return under two awnings and leave again. Snow, hail and closing hours also request shelter. Residents share the explorer rig and use short authored lanes. They have no language or sound model.
+5. Inspect the high lake from X 38, Y 42, Z 122 looking at (-20,47,148). The northern pass extends to Z 546. For an aerial view use (-65,154,166) facing (2,124,326).
+
+## Verification
+
+Run `Echoverse.Tests.PlayMode.LivingValleyTests` in Unity Test Runner. It checks mesh height and collision on both sides of the original northern seam, heavy rain shelter and departure after clearing. The focused test passed on d908ca3. In a separate Play Mode probe on 5926a1e all 3,116 ground rays hit, with maximum absolute error 0.000107 m. This does not certify all traversal routes.
+
+## Scope and known limits
+
+* The north tiles are cloned in memory. Their authored grid is 513 by 513 per tile with unit scale. Recheck grid layout before regenerating terrain. Existing baked navigation does not cover the new pass.
+* The high-water reflection samples screen-space depth and opaque color. Off-screen objects fall back to sky. Check edge artifacts in motion and profile on target hardware before recording.
+* Resident routes are local. They do not navigate arbitrary obstacles or enter house interiors. The market is in the main settlement only.
+* The raw before/after PNGs live in the local DevelopmentFootage archive. Only the two indexes are versioned. Copy the separate archive backup for editing on another machine.
