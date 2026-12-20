@@ -10,6 +10,7 @@ Shader "Echoverse/RealisticFoliage"
         _SubsurfaceStrength("Subsurface Strength", Range(0.0, 1.5)) = 0.55
         _Cutoff            ("Alpha Cutoff", Range(0.05, 0.9)) = 0.38
         _Smoothness        ("Smoothness", Range(0.0, 0.8)) = 0.24
+        _TipFlex ("Pin leaf base to twig", Float) = 0
         _WindAmplitude     ("Wind Sway Amplitude", Float) = 0.16
         _WindFlutter       ("Leaf Flutter", Float) = 0.045
         _IsDeciduous       ("Seasonal Hue Shift (0=Evergreen,1=Deciduous)", Float) = 0.0
@@ -20,6 +21,20 @@ Shader "Echoverse/RealisticFoliage"
     {
         Tags { "RenderType"="TransparentCutout" "Queue"="AlphaTest" "RenderPipeline"="UniversalPipeline" }
         Cull Off
+
+        HLSLINCLUDE
+        float _ValleyWindStrength;
+        float _ValleyWindDirRad;
+        // The orchard uses a separate static bark material. Flex only the blade,
+        // using the same world-space displacement for colour, shadows and depth.
+        float3 LeafFlex(float3 p, float t, float time, float amplitude)
+        {
+            float phase = dot(p, float3(2.4,1.7,3.1)) + time*(3.2+_ValleyWindStrength*3);
+            float wave = sin(phase)+.36*sin(phase*2.7);
+            float extent = amplitude*t*t*(.24+_ValleyWindStrength);
+            return float3(cos(_ValleyWindDirRad)*wave,.52*cos(phase),sin(_ValleyWindDirRad)*wave)*extent;
+        }
+        ENDHLSL
 
         Pass
         {
@@ -72,10 +87,10 @@ Shader "Echoverse/RealisticFoliage"
                 float _WindFlutter;
                 float _IsDeciduous;
                 float _GrassRootHeight;
+                float _TipFlex;
             CBUFFER_END
 
-            float _ValleyWindStrength;
-            float _ValleyWindDirRad;
+
             float _ValleyWetness;
             float _ValleySnow;
             float _ValleyFrost;
@@ -114,6 +129,8 @@ Shader "Echoverse/RealisticFoliage"
                 // Wind in metres, independent of FBX import scale. Never stretch adjacent UV islands apart.
                 float3 bend = float3(windDir.x*sin(phase),0,windDir.y*cos(phase*0.85))*windMag;
                 bend.xz += float2(1,0.7)*flutter*heightFactor;
+                if (_TipFlex > .5)
+                    bend = LeafFlex(TransformObjectToWorld(posOS), IN.uv.y, _Time.y, _WindFlutter);
                 posOS += mul((float3x3)unity_WorldToObject,bend);
 
                 VertexPositionInputs vpi = GetVertexPositionInputs(posOS);
@@ -257,6 +274,7 @@ Shader "Echoverse/RealisticFoliage"
                 float _WindFlutter;
                 float _IsDeciduous;
                 float _GrassRootHeight;
+                float _TipFlex;
             CBUFFER_END
             float3 _LightDirection;
 
@@ -265,6 +283,7 @@ Shader "Echoverse/RealisticFoliage"
                 Varyings OUT;
                 UNITY_SETUP_INSTANCE_ID(IN);
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                if (_TipFlex > .5) posWS += LeafFlex(posWS, IN.uv.y, _Time.y, _WindFlutter);
                 float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
                 OUT.positionHCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
                 OUT.uv = IN.uv;
@@ -306,13 +325,16 @@ Shader "Echoverse/RealisticFoliage"
                 float _WindFlutter;
                 float _IsDeciduous;
                 float _GrassRootHeight;
+                float _TipFlex;
             CBUFFER_END
 
             Varyings DepthVert(Attributes IN)
             {
                 Varyings OUT;
                 UNITY_SETUP_INSTANCE_ID(IN);
-                OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
+                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                if (_TipFlex > .5) posWS += LeafFlex(posWS, IN.uv.y, _Time.y, _WindFlutter);
+                OUT.positionHCS = TransformWorldToHClip(posWS);
                 OUT.uv = IN.uv;
                 return OUT;
             }
