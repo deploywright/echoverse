@@ -101,7 +101,7 @@ namespace Echoverse.World
             if (!rider || muzzle<0) return;
             nose=bones[muzzle];
             int bridge=Bone("nose");
-            if(bridge>=0) tack=new RidingTack(this.horse,bones[neck[4]],bones[bridge],rider);
+            if(bridge>=0) tack=new RidingTack(this.horse,bones[neck[4]],bones[bridge],rider,body);
             var skeleton=rider.visualRoot.GetComponentsInChildren<Transform>();
             for(int i=0;i<2;i++)
             {

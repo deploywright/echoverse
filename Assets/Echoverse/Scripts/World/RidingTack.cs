@@ -8,6 +8,8 @@ namespace Echoverse.World
     internal sealed class RidingTack
     {
         readonly Transform horse,head,muzzle;
+        readonly float[] noseFit=new float[32], browFit=new float[17];
+        SkinnedMeshRenderer model;
         readonly PlayerCharacterController rider;
         readonly Transform[] toes=new Transform[2], ankles=new Transform[2];
         readonly LineRenderer[] irons=new LineRenderer[2], leathers=new LineRenderer[2],
@@ -17,8 +19,9 @@ namespace Echoverse.World
         readonly Vector3[] attachments=new Vector3[2];
         public Vector3 Bit(int side)=>attachments[side];
 
-        public RidingTack(Transform horse,Transform head,Transform muzzle,PlayerCharacterController player)
+        public RidingTack(Transform horse,Transform head,Transform muzzle,PlayerCharacterController player,SkinnedMeshRenderer body)
         {
+            model=body;
             this.horse=horse;
             this.head=head;
             this.muzzle=muzzle;
@@ -31,13 +34,13 @@ namespace Echoverse.World
                 string side=i==0?"Left":"Right";
                 toes[i]=System.Array.Find(bones,b=>b.name==side+"ToeBase");
                 ankles[i]=System.Array.Find(bones,b=>b.name==side+"Foot");
-                irons[i]=Strap(side+" stirrup iron",bronze,9,.014f,true);
-                leathers[i]=Strap(side+" stirrup leather",leather,4,.044f);
-                cheeks[i]=Strap(side+" cheekpiece",leather,6,.028f);
+                irons[i]=Strap(side+" stirrup iron",bronze,9,.012f,true);
+                leathers[i]=Strap(side+" stirrup leather",leather,4,.031f);
+                cheeks[i]=Strap(side+" cheekpiece",leather,6,.021f);
                 bits[i]=Strap(side+" snaffle ring",bronze,20,.009f,true);
             }
-            brow=Strap("Browband",leather,17,.033f);
-            band=Strap("Cavesson",leather,32,.029f,true);
+            brow=Strap("Browband",leather,17,.023f);
+            band=Strap("Cavesson",leather,32,.022f,true);
             foreach(var r in horse.GetComponentsInChildren<MeshRenderer>(true))
                 if(r.name=="HorseBridle" || r.name=="Stirrup") r.enabled=false;
         }
@@ -66,26 +69,73 @@ namespace Echoverse.World
             return line;
         }
 
+        // Intersect each strap plane with the posed horse once. Store the
+        // radial distance to the first crossing, not a camera-dependent outline.
+        static void Section(Vector3[] vertices,int[] triangles,Vector3 origin,Vector3 axis,
+            Vector3 side,Vector3 up,float[] radii,float fallback)
+        {
+            for(int i=0;i<radii.Length;i++) radii[i]=float.PositiveInfinity;
+            for(int k=0;k<triangles.Length;k+=3)
+            {
+                var a=vertices[triangles[k]]-origin;
+                var b=vertices[triangles[k+1]]-origin;
+                var c=vertices[triangles[k+2]]-origin;
+                float da=Vector3.Dot(a,axis),db=Vector3.Dot(b,axis),dc=Vector3.Dot(c,axis);
+                if((da<0)==(db<0) && (db<0)==(dc<0)) continue;
+                if((da<0)==(db<0)){(a,c)=(c,a);(da,dc)=(dc,da);}
+                else if((da<0)==(dc<0)){(a,b)=(b,a);(da,db)=(db,da);}
+                var start=Vector3.Lerp(a,b,da/(da-db));
+                var step=Vector3.Lerp(a,c,da/(da-dc))-start;
+                if(start.sqrMagnitude>.13f) continue;
+                for(int i=0;i<radii.Length;i++)
+                {
+                    float angle=i*Mathf.PI/16;
+                    var ray=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);
+                    var across=Vector3.Cross(axis,ray);
+                    float denom=Vector3.Dot(step,across);
+                    if(Mathf.Abs(denom)<1e-7f) continue;
+                    float t=-Vector3.Dot(start,across)/denom;
+                    if(t<0 || t>1) continue;
+                    float distance=Vector3.Dot(start+t*step,ray);
+                    if(distance>.042f && distance<.235f) radii[i]=Mathf.Min(radii[i],distance);
+                }
+            }
+            for(int i=0;i<radii.Length;i++)
+                radii[i]=float.IsInfinity(radii[i])?fallback:radii[i]+.005f;
+        }
+
         public void Pose()
         {
             Vector3 axis=(muzzle.position-head.position).normalized;
             Vector3 crest=Vector3.Cross(axis,horse.right).normalized;
             Vector3 side=Vector3.Cross(crest,axis).normalized;
-            Vector3 snout=muzzle.position-axis*.065f;
-            Vector3 poll=head.position+axis*.085f;
+            Vector3 snout=muzzle.position-axis*.065f+crest*.017f;
+            Vector3 poll=head.position+axis*.085f+crest*.052f;
+            if(model)
+            {
+                var mesh=new Mesh();
+                model.BakeMesh(mesh);
+                var vertices=mesh.vertices;
+                var triangles=mesh.triangles;
+                for(int j=0;j<vertices.Length;j++) vertices[j]=model.transform.TransformPoint(vertices[j]);
+                Section(vertices,triangles,snout,axis,side,crest,noseFit,.087f);
+                Section(vertices,triangles,poll,axis,side,crest,browFit,.143f);
+                Object.Destroy(mesh);
+                model=null;
+            }
             for(int i=0;i<32;i++)
             {
                 float a=i*Mathf.PI/16;
-                var p=snout+side*(.111f*Mathf.Cos(a))+crest*(.021f+.139f*Mathf.Sin(a));
-                band.SetPosition(i,p);
+                var direction=side*Mathf.Cos(a)+crest*Mathf.Sin(a);
+                band.SetPosition(i,snout+direction*noseFit[i]);
                 if(i<=16)
-                    brow.SetPosition(i,poll+side*(.151f*Mathf.Cos(a))+crest*(.052f+.176f*Mathf.Sin(a)));
+                    brow.SetPosition(i,poll+direction*browFit[i]);
             }
             for(int i=0;i<2;i++)
             {
                 float sign=i==0?-1:1;
                 var outwards=side*sign;
-                var bit=muzzle.position+outwards*.108f-crest*.035f;
+                var bit=muzzle.position+outwards*.087f-crest*.035f;
                 attachments[i]=bit-axis*.028f;
                 for(int k=0;k<20;k++)
                 {
@@ -94,9 +144,9 @@ namespace Echoverse.World
                 }
                 var cheek=cheeks[i];
                 cheek.SetPosition(0,bit);
-                cheek.SetPosition(1,snout+outwards*.112f+crest*.017f);
-                cheek.SetPosition(2,head.position+axis*.21f+outwards*.143f);
-                cheek.SetPosition(3,poll+outwards*.151f+crest*.052f);
+                cheek.SetPosition(1,band.GetPosition(i==0?16:0));
+                cheek.SetPosition(2,head.position+axis*.21f+outwards*.129f);
+                cheek.SetPosition(3,brow.GetPosition(i==0?16:0));
                 cheek.SetPosition(4,head.position+outwards*.136f+crest*.063f);
                 cheek.SetPosition(5,head.position-axis*.105f+outwards*.09f+crest*.103f);
                 PlaceIron(i,sign);
