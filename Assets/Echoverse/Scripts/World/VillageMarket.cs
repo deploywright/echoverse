@@ -77,6 +77,7 @@ namespace Echoverse.World
         readonly List<Resident> people = new();
         readonly List<Material> materials = new();
         WorldSimulationCore core;
+        PlayerCharacterController explorer;
         bool sheltered;
         public bool SeekingShelter => sheltered;
         public int AtCover { get; private set; }
@@ -88,6 +89,7 @@ namespace Echoverse.World
         {
             var player = FindFirstObjectByType<PlayerCharacterController>();
             if (!player || !player.visualRoot) return;
+            explorer=player;
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
@@ -353,6 +355,53 @@ namespace Echoverse.World
             return part.transform;
         }
 
+        // Steer around the nearest occupied space on the remaining route. The tangent
+        // leads past the obstacle without replacing the resident's actual destination.
+        Vector3 Passage(Resident person, Vector3 delta)
+        {
+            var origin=person.body.position;
+            float distance=delta.magnitude;
+            var forward=delta/distance;
+            var right=Vector3.Cross(Vector3.up,forward);
+            float nearest=3.2f;
+            Vector3 course=forward;
+            void Avoid(Vector3 center,float radius)
+            {
+                var relative=center-origin;
+                if(Mathf.Abs(relative.y)>2.2f) return;
+                relative.y=0;
+                float along=Vector3.Dot(relative,forward);
+                float lateral=Vector3.Dot(relative,right);
+                if(along<=0 || along>=nearest || Mathf.Abs(lateral)>=radius) return;
+                if((relative-delta).sqrMagnitude<radius*radius)
+                {
+                    // A person is standing at the destination. Wait for room without
+                    // starting a trade or counting this resident as already sheltered.
+                    if(relative.sqrMagnitude<Mathf.Pow(radius+.23f,2))
+                    {
+                        course=Vector3.zero;
+                        nearest=along;
+                    }
+                    return;
+                }
+                if(along>distance) return;
+                nearest=along;
+                float d=relative.magnitude;
+                var towards=relative/d;
+                float side=lateral>0?-1:1;
+                float sine=Mathf.Min(1,radius/d);
+                course=towards*Mathf.Sqrt(1-sine*sine)
+                    +Vector3.Cross(Vector3.up,towards)*(side*sine);
+                if(d<radius) course=(course-towards*(radius-d)*2).normalized;
+            }
+            if(explorer && !explorer.IsBoating)
+                Avoid(explorer.transform.position,explorer.IsMounted?1.65f:1.04f);
+            foreach(var other in people)
+                if(other!=person && other.settlement==person.settlement)
+                    Avoid(other.body.position,.82f);
+            return course;
+        }
+
         void LateUpdate()
         {
             if(core==null) return;
@@ -377,15 +426,19 @@ namespace Echoverse.World
                 delta.y=0;
                 bool walking=delta.sqrMagnitude>0.0025f && person.wait<=0;
                 float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
+                var course=walking && !paused ? Passage(person,delta) : Vector3.zero;
+                bool waiting=walking && !paused && course==Vector3.zero;
+                walking &= !waiting;
                 person.animator.speed=paused?0:walking?pace/(close?2.05f:1.43f):1;
                 person.animator.SetFloat("Speed",walking?(close?0.57f:0.42f):0,0.12f,dt);
                 if(paused) { if(close && delta.sqrMagnitude<=0.0025f) AtCover++; continue; }
                 if(walking)
                 {
-                    var p=Vector3.MoveTowards(body.position,target,dt*pace);
+                    var p=body.position+course*Mathf.Min(dt*pace,delta.magnitude);
                     body.position=Ground(p.x,p.z);
-                    person.facing=delta.normalized;
+                    person.facing=course;
                 }
+                else if(waiting) person.facing=delta.normalized;
                 else if(person.wait>0) person.wait-=dt;
                 else if(close) { AtCover++; person.facing=(person.stop-person.stall).normalized; }
                 else
@@ -465,6 +518,13 @@ namespace Echoverse.World
                         person.glanceGoal=person.Range(-31,31);
                     }
                     float look=walking ? person.glanceGoal*.22f : person.glanceGoal;
+                    if(explorer && !close)
+                    {
+                        var offset=explorer.transform.position-body.position;
+                        if(offset.sqrMagnitude<7 && Vector3.Dot(offset,body.forward)>0)
+                            look=Mathf.Clamp(Vector3.SignedAngle(body.forward,
+                                Vector3.ProjectOnPlane(offset,Vector3.up),Vector3.up),-46,46);
+                    }
                     person.glance=Mathf.MoveTowards(person.glance,look,dt*74);
                     float duck=Mathf.Max(core.LightningFlash,walking?Mathf.Max(core.HailIntensity,core.WindStrength-.42f):0);
                     person.head.localRotation*=Quaternion.Euler(duck*19+person.lookDown*18,person.glance*(1-person.lookDown),0);

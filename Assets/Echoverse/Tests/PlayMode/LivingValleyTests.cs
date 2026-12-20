@@ -12,6 +12,38 @@ namespace Echoverse.Tests.PlayMode
     public class LivingValleyTests
     {
         [UnityTest]
+        public IEnumerator PorterDetoursAroundPlayerAndReturnsInRain()
+        {
+            const string scene="Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            var core=WorldEngineHub.Instance.Core;
+            core.ApplyWeatherPreset(WeatherPreset.Clear,false);
+            core.SetTimeOfDay(11);
+            var porter=GameObject.Find("Resident_1_BellSquare").transform;
+            var player=Object.FindFirstObjectByType<Echoverse.Exploration.PlayerCharacterController>();
+            var controller=player.GetComponent<CharacterController>();
+            controller.enabled=false;
+            player.transform.position=new Vector3(90, WorldTopology.SampleHeight(90,-76)+.04f,-76);
+            controller.enabled=true;
+            foreach(bool rain in new[]{false,true})
+            {
+                if(rain) core.ApplyWeatherPreset(WeatherPreset.HeavyRain,false);
+                float deadline=Time.realtimeSinceStartup+18;
+                while(rain ? porter.position.x>86.35f : porter.position.x<92)
+                {
+                    Assert.Less(Time.realtimeSinceStartup,deadline,"Porter stalled at "+porter.position);
+                    var gap=porter.position-player.transform.position;
+                    gap.y=0;
+                    Assert.Greater(gap.magnitude,.87f,"Porter passed through the player");
+                    yield return null;
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CottageDoorsAndLightsFollowVillageState()
         {
             const string scene="Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
