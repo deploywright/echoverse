@@ -74,7 +74,7 @@ namespace Echoverse.World
         // New exploration landmarks anchored onto walkable carved shores
         public static readonly Vector2 HighlandLakeTrailheadXZ = new Vector2(44f, 122f);
         public static readonly Vector2 HighlandLakeDockEntryXZ = new Vector2(38f, 122f);
-        public static readonly Vector2 HighlandLakeBoatSpawnXZ = new Vector2(29f, 121.5f);
+        public static readonly Vector2 HighlandLakeBoatSpawnXZ = new Vector2(27.4f, 121.5f);
         public static readonly Vector2 WaterGateOverlookXZ = new Vector2(14f, 94f);
         public static readonly Vector2 RiverDockEntryXZ = new Vector2(3.5f, -38f);
         public static readonly Vector2 RiverBoatSpawnXZ = new Vector2(-6.5f, -39f);
