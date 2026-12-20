@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **170** (`166` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **173** (`169` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -174,3 +174,6 @@ Total Indexed Items: **170** (`166` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-168` | `20261210_180405_FIX_ORIGINAL_TributaryRecessedRocksGroundedDismountFix_8949f8b.png` | FIX | **ORIGINAL** | `1920x1080` | `N/A (Still)` / `N/A (Still)` | `8949f8b` | Stage 4+ - Active Development | Yes | Post-fix PlayMode 1080p capture from user viewpoint confirming TributaryWater sits tightly inside carved ravine bed merging at z=54-56 into PlungePoolWater without spilling onto grass banks, gorge rocks are grounded, and single [E] dismounts horse cleanly. |
 | `DF-169` | `20261210_181946_SUCCESS_ORIGINAL_Rdr2HorseWhistleRecall_8949f8b.png` | SUCCESS | **ORIGINAL** | `1920x1080` | `N/A (Still)` / `N/A (Still)` | `8949f8b` | Stage 4+ - Active Development | Yes | First success PlayMode 1080p capture of RDR2-inspired [H] Horse Whistle Recall: cowboy whistle audio + delayed horse whinny + 3P hand gesture + NavMesh/obstacle-guided arrival beside player. |
 | `DF-170` | `20261210_184712_BLOOPER_ORIGINAL_SpanishTalkingBirdsFieldRecording_8949f8b.wav` | BLOOPER | **ORIGINAL** | `Audio (44.1kHz 2ch)` | `12.0s` / `Audio` | `8949f8b` | Stage 4+ - Active Development | Yes | Original raw SFX_Birds_Real.wav archived before replacement: 2D daytime bird loop played spoken Spanish researcher slate ('23 de septiembre de 2016, Proyecto Gaia, Santa Sofia') with zero birds alongside whistling wind, sci-fi synth rain, chiptune water, and door-slam creak. |
+| `DF-171` | `20261220_175334_VISUAL_ORIGINAL_Town_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town baseline |
+| `DF-172` | `20261220_175335_VISUAL_ORIGINAL_Lake_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake baseline |
+| `DF-173` | `20261220_175336_VISUAL_ORIGINAL_Wide_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide baseline |
