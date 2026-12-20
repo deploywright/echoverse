@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **500** (`496` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **512** (`508` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -504,3 +504,15 @@ Total Indexed Items: **500** (`496` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-498` | `20261221_022046_VISUAL_ORIGINAL_Resident_9_MillHill_ec99fe0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99fe0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_9_MillHill period art review |
 | `DF-499` | `20261221_022046_VISUAL_ORIGINAL_Resident_10_MillHill_ec99fe0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99fe0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_10_MillHill period art review |
 | `DF-500` | `20261221_022046_VISUAL_ORIGINAL_Resident_11_MillHill_ec99fe0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99fe0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_11_MillHill period art review |
+| `DF-501` | `20261221_022239_VISUAL_ORIGINAL_Resident_0_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_0_BellSquare period art review |
+| `DF-502` | `20261221_022239_VISUAL_ORIGINAL_Resident_1_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_1_BellSquare period art review |
+| `DF-503` | `20261221_022240_VISUAL_ORIGINAL_Resident_2_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_2_BellSquare period art review |
+| `DF-504` | `20261221_022240_VISUAL_ORIGINAL_Resident_3_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_3_BellSquare period art review |
+| `DF-505` | `20261221_022240_VISUAL_ORIGINAL_Resident_4_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_4_BellSquare period art review |
+| `DF-506` | `20261221_022240_VISUAL_ORIGINAL_Resident_5_BellSquare_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_5_BellSquare period art review |
+| `DF-507` | `20261221_022240_VISUAL_ORIGINAL_Resident_6_OrchardEnd_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_6_OrchardEnd period art review |
+| `DF-508` | `20261221_022240_VISUAL_ORIGINAL_Resident_7_OrchardEnd_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_7_OrchardEnd period art review |
+| `DF-509` | `20261221_022240_VISUAL_ORIGINAL_Resident_8_OrchardEnd_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_8_OrchardEnd period art review |
+| `DF-510` | `20261221_022240_VISUAL_ORIGINAL_Resident_9_MillHill_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_9_MillHill period art review |
+| `DF-511` | `20261221_022240_VISUAL_ORIGINAL_Resident_10_MillHill_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_10_MillHill period art review |
+| `DF-512` | `20261221_022241_VISUAL_ORIGINAL_Resident_11_MillHill_5352370.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5352370` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Resident_11_MillHill period art review |
