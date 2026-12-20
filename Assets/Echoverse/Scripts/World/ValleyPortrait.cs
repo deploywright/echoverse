@@ -155,7 +155,7 @@ namespace Echoverse.World
                     for(int j=0;j<=rows;j++)
                     {
                         float t=(float)j/rows;
-                        float y=mid+Mathf.Lerp(-.069f,.086f,t)*arc;
+                        float y=mid+Mathf.Lerp(-.055f,.063f,t)*arc;
                         float bulge=.011f+.037f*arc*Mathf.Sin(Mathf.PI*t);
                         var point=Fit(new Vector3(x,y,Depth(x,y)+bulge));
                         int n=points.Count;

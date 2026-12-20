@@ -13,7 +13,10 @@ namespace Echoverse.World
         Material skin, hide, brass, felt, linen;
         Texture2D weave;
         SkinnedMeshRenderer lead;
-        Material complexion;
+        Material complexion, eyes;
+        Vector2 fixation;
+        float focusTime;
+        readonly System.Random gazeIntervals=new(1817);
         float blinkTimer=2.1f;
         readonly System.Random blinkIntervals=new(1821);
 
@@ -23,6 +26,17 @@ namespace Echoverse.World
             float sun=Mathf.Clamp01((WorldEngineHub.Instance.Core.TimeOfDayHours-6)*.5f)
                 *Mathf.Clamp01((19-WorldEngineHub.Instance.Core.TimeOfDayHours)*.5f);
             complexion.SetColor("_EmissionColor",new Color(.082f,.039f,.02f)*sun);
+            // Both eyes share a fixation. Short saccades alternate with a longer forward gaze.
+            focusTime-=Time.deltaTime;
+            if(focusTime<=0)
+            {
+                bool forward=gazeIntervals.NextDouble()<.48;
+                focusTime=forward?1.6f: .45f+(float)gazeIntervals.NextDouble()*1.15f;
+                fixation=forward?Vector2.zero:new Vector2(
+                    ((float)gazeIntervals.NextDouble()-.5f)*.187f,
+                    ((float)gazeIntervals.NextDouble()-.5f)*.049f);
+            }
+            eyes.mainTextureOffset=Vector2.MoveTowards(eyes.mainTextureOffset,fixation,Time.deltaTime*1.45f);
             blinkTimer-=Time.deltaTime;
             if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
             float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
@@ -73,7 +87,7 @@ namespace Echoverse.World
                 face.SetTexture("_EmissionMap",assets.complexion);
                 face.EnableKeyword("_EMISSION");
                 complexion=face;
-                var eyes=Fabric(0xFFFFFF,.68f);
+                eyes=Fabric(0xFFFFFF,.68f);
                 var map=ValleyPortrait.Iris();
                 owned.Add(map);
                 eyes.mainTexture=map;
