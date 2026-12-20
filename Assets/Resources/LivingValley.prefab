@@ -45,6 +45,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Echoverse::Echoverse.World.LivingValley
   fir: {fileID: 8530271983927802332, guid: 3a779eb7c60390142a483baa8166c5cd, type: 3}
+  pearBark: {fileID: 2800000, guid: c18cae05becfb02479a1db664c2476b4, type: 3}
   broadleaf: {fileID: 2627495891119871900, guid: 2aab694ad852c3943a72ac0092343a3a, type: 3}
   shrub: {fileID: 391648424125290069, guid: ba3eb2d86d7d77849b7344613b4172e1, type: 3}
   cottage: {fileID: 3948323612097723851, guid: f901fc9cbf074ad46bb970782ad737cb, type: 3}

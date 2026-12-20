@@ -11,16 +11,50 @@ namespace Echoverse.World
         readonly System.Random rng=new System.Random(1812);
         float Next(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
 
-        public void Grow()
+        Texture2D leaf;
+
+        // A shared cutout map keeps the fine serrations out of the vertex budget.
+        static Texture2D LeafMap()
+        {
+            const int w=192, h=384;
+            var map=new Texture2D(w,h,TextureFormat.RGBA32,true)
+                {name="Pear leaf", wrapMode=TextureWrapMode.Clamp, anisoLevel=4};
+            var pixels=new Color32[w*h];
+            for(int j=0;j<h;j++)
+            for(int i=0;i<w;i++)
+            {
+                float t=(j+.5f)/h;
+                float x=(i+.5f)*2/w-1+.045f*Mathf.Sin(6*t);
+                float a=Mathf.Abs(x);
+                float blade=Mathf.Clamp01((t-.085f)/.91f);
+                float edge=.95f*Mathf.Pow(Mathf.Sin(blade*3.14159f),.68f)*(1.2f-.52f*blade);
+                edge*=.977f+.023f*Mathf.Sin(147*t+Mathf.Sign(x));
+                float rib=Mathf.Abs(Mathf.Repeat((t-.23f*a-.055f*a*a)*8+.5f+(x>0?.25f:0),1)-.5f);
+                float vein=Mathf.Max(Mathf.Clamp01(1-a*43),Mathf.Clamp01(1-rib*23)*(1-a));
+                float grain=Mathf.PerlinNoise(i*.035f,j*.035f)*.22f+Mathf.PerlinNoise(i*.36f,j*.36f)*.08f;
+                float shade=.62f+grain+.13f*a+.21f*vein;
+                float alpha=a<edge || (a<.018f && t<.15f) ? 1:0;
+                pixels[j*w+i]=new Color(shade,shade-.035f*vein,shade-.19f*vein,alpha);
+            }
+            map.SetPixels32(pixels);
+            map.Apply(true,true);
+            return map;
+        }
+
+        public void Grow(Texture2D bark)
         {
             surfaces[0]=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            surfaces[0].color=new Color32(92,71,51,255);
+            surfaces[0].mainTexture=bark;
+            surfaces[0].color=bark?Color.white:new Color32(92,71,51,255);
+            leaf=LeafMap();
             surfaces[0].SetFloat("_Smoothness",.16f);
             for(int i=0;i<3;i++)
             {
                 trees[i]=Crown(i);
                 var m=new Material(Shader.Find("Echoverse/RealisticFoliage"));
                 m.SetColor("_BaseColor",new[]{new Color32(73,95,43,255),new Color32(114,130,56,255),new Color32(151,153,66,255)}[i]);
+                m.SetTexture("_MainTex",leaf);
+                m.SetFloat("_Cutoff",.43f);
                 m.SetFloat("_IsDeciduous",1);
                 m.SetFloat("_WindAmplitude",.045f);
                 m.SetFloat("_WindFlutter",.012f);
@@ -68,7 +102,7 @@ namespace Echoverse.World
                     float angle=i*Mathf.PI/4;
                     var dir=rot*new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle));
                     int j=v.Count;
-                    Add(a+dir*start,i/8f,0);Add(b+dir*end,i/8f,1);
+                    Add(a+dir*start,i/8f,0);Add(b+dir*end,i/8f,(b-a).magnitude/(6*start));
                     if(i>0) faces[0].AddRange(new[]{j-2,j,j+1,j+1,j-1,j-2});
                 }
             }
@@ -87,20 +121,25 @@ namespace Echoverse.World
                     Vector3 end=elbow+Quaternion.Euler(0,j*42,0)*outwards*Next(.55f,1.36f)*(1-i*.035f)
                         +Vector3.up*Next(.25f,.87f+variation*.14f);
                     Branch(elbow,end,.047f,.012f);
-                    for(int k=0;k<98;k++)
+                    for(int k=0;k<14;k++)
                     {
-                        var offset=Quaternion.Euler(Next(-80,80),Next(0,360),0)*Vector3.forward*Next(.09f,.98f);
-                        offset.y*=.72f;
-                        var p=end+offset;
-                        var q=Quaternion.Euler(Next(-52,42),Next(0,360),Next(-60,60));
-                        var tip=q*Vector3.forward*Next(.19f,.34f);
-                        var width=q*Vector3.right*Next(.046f,.094f);
-                        var mid=p+tip*.47f;
-                        int n=v.Count;
-                        Add(p,0,0);Add(mid-width,.2f,.52f);Add(mid+Vector3.up*.026f,.5f,.51f);
-                        Add(mid+width,.8f,.52f);Add(p+tip,1,1);
-                        faces[1+Mathf.Clamp((int)(offset.y*2+Next(.3f,2.4f)),0,2)].AddRange(
-                            new[]{n,n+1,n+2,n+2,n+1,n+4,n,n+2,n+3,n+3,n+2,n+4});
+                        var offset=Quaternion.Euler(Next(-80,65),Next(0,360),0)*Vector3.forward*Next(.32f,.96f);
+                        var bud=Vector3.Lerp(elbow,end,Next(.64f,1));
+                        Branch(bud,bud+offset,.011f,.0025f);
+                        for(int l=0;l<8;l++)
+                        {
+                            var p=bud+offset*(.3f+.1f*l);
+                            var q=Quaternion.Euler(Next(-45,48),k*137+l*152,Next(-58,58));
+                            float length=Next(.145f,.245f);
+                            var tip=q*Vector3.forward*length;
+                            var width=q*Vector3.right*(length*Next(.26f,.38f));
+                            var fold=q*Vector3.up*(length*.095f);
+                            int n=v.Count;
+                            Add(p-width,0,0);Add(p,.5f,0);Add(p+width,1,0);
+                            Add(p+tip-width-fold,0,1);Add(p+tip,.5f,1);Add(p+tip+width-fold,1,1);
+                            faces[1+Mathf.Clamp((int)(offset.y*2+Next(.3f,2.4f)),0,2)].AddRange(
+                                new[]{n,n+3,n+1,n+1,n+3,n+4,n+1,n+4,n+2,n+2,n+4,n+5});
+                        }
                     }
                 }
             }
@@ -112,6 +151,7 @@ namespace Echoverse.World
         }
         void OnDestroy()
         {
+            if(leaf) Destroy(leaf);
             foreach(var m in trees) if(m) Destroy(m);
             foreach(var m in surfaces) if(m) Destroy(m);
         }

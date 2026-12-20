@@ -6,6 +6,7 @@ namespace Echoverse.World
     // Additive dressing, scoped to the production scene. No scene or terrain assets are overwritten.
     public sealed class LivingValley : MonoBehaviour
     {
+        public Texture2D pearBark;
         public GameObject fir, broadleaf, shrub;
         public GameObject cottage, farmhouse, millHouse, cart, barrel, sacks, bench, lantern, fence, fern, flowers;
         public static bool HasPass { get; private set; }
@@ -56,7 +57,7 @@ namespace Echoverse.World
             slopes[3] = Grade(GameObject.Find("ValleyTerrain_SW"));
             HasPass = true;
             Plant();
-            gameObject.AddComponent<Orchard>().Grow();
+            gameObject.AddComponent<Orchard>().Grow(pearBark);
             var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();
             if(cameraRig)
             {
