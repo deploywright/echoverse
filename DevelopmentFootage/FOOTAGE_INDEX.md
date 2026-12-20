@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **422** (`418` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **430** (`426` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -426,3 +426,11 @@ Total Indexed Items: **422** (`418` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-420` | `20261220_235257_VISUAL_ORIGINAL_Profile_df75b49.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `df75b49` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
 | `DF-421` | `20261220_235259_VISUAL_ORIGINAL_Portrait_df75b49.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `df75b49` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
 | `DF-422` | `20261220_235259_VISUAL_ORIGINAL_Profile_df75b49.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `df75b49` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-423` | `20261221_020000_VISUAL_ORIGINAL_Portrait_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-424` | `20261221_020000_VISUAL_ORIGINAL_Profile_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-425` | `20261221_020001_VISUAL_ORIGINAL_Portrait_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-426` | `20261221_020001_VISUAL_ORIGINAL_Profile_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-427` | `20261221_020003_VISUAL_ORIGINAL_Portrait_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-428` | `20261221_020003_VISUAL_ORIGINAL_Profile_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-429` | `20261221_020005_VISUAL_ORIGINAL_Portrait_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-430` | `20261221_020005_VISUAL_ORIGINAL_Profile_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
