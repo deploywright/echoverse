@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **271** (`267` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **276** (`272` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -275,3 +275,8 @@ Total Indexed Items: **271** (`267` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-269` | `20261220_224555_VISUAL_ORIGINAL_Kitchen_ad87f5f.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ad87f5f` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Kitchen period art review |
 | `DF-270` | `20261220_224555_VISUAL_ORIGINAL_Market_ad87f5f.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ad87f5f` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
 | `DF-271` | `20261220_224605_VISUAL_ORIGINAL_Market_ad87f5f.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ad87f5f` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-272` | `20261220_225430_VISUAL_ORIGINAL_Falls_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
+| `DF-273` | `20261220_225430_VISUAL_ORIGINAL_Lip_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lip period art review |
+| `DF-274` | `20261220_225430_VISUAL_ORIGINAL_Leaves_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Leaves period art review |
+| `DF-275` | `20261220_225430_VISUAL_ORIGINAL_Field_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-276` | `20261220_225431_VISUAL_ORIGINAL_Market_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
