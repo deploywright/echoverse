@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **558** (`554` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **567** (`563` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -562,3 +562,12 @@ Total Indexed Items: **558** (`554` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-556` | `20261221_024403_VISUAL_ORIGINAL_Aboard_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
 | `DF-557` | `20261221_024403_VISUAL_ORIGINAL_PierTop_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
 | `DF-558` | `20261221_024403_VISUAL_ORIGINAL_Hands_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
+| `DF-559` | `20261221_024610_VISUAL_ORIGINAL_SideBoat_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SideBoat period art review |
+| `DF-560` | `20261221_024610_VISUAL_ORIGINAL_Keel_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Keel period art review |
+| `DF-561` | `20261221_024610_VISUAL_ORIGINAL_Bow_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Bow period art review |
+| `DF-562` | `20261221_024613_VISUAL_ORIGINAL_Aboard_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
+| `DF-563` | `20261221_024613_VISUAL_ORIGINAL_PierTop_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
+| `DF-564` | `20261221_024613_VISUAL_ORIGINAL_Hands_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
+| `DF-565` | `20261221_024625_VISUAL_ORIGINAL_Aboard_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
+| `DF-566` | `20261221_024625_VISUAL_ORIGINAL_PierTop_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
+| `DF-567` | `20261221_024625_VISUAL_ORIGINAL_Hands_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
