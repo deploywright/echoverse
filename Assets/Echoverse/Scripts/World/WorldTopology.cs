@@ -224,8 +224,21 @@ namespace Echoverse.World
         /// Combines eroded multi-octave alpine valleys, 900m flanking ridges, carved waterways,
         /// landmark plateaus, and continuous <= 15 deg walkable/rideable trail corridors.
         /// </summary>
+        public const float NorthLimit = HalfSize + 96f;
+
+        // Match the original rim exactly, then open into a high pass between two ridges.
+        public static float NorthernPass(float x, float z, float rim)
+        {
+            float d = z - HalfSize;
+            float saddle = Mathf.Abs(x - 62f * Mathf.Sin(d * 0.014f));
+            float mass = SmoothStep(18f, 134f, saddle);
+            float ridge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(8f + x * 0.015f, z * 0.018f) - 1f);
+            return rim + SmoothStep(0, 96, d) * (mass * (22 + ridge * 35) - 8);
+        }
+
         public static float SampleHeight(float x, float z)
         {
+            if (z > HalfSize) return NorthernPass(x, z, SampleHeight(x, HalfSize));
             // 1. Broad valley north-to-south gradient
             float tNorth = Mathf.InverseLerp(-450f, 450f, z);
             float h = Mathf.Lerp(5.8f, 24.0f, tNorth);

@@ -33,7 +33,8 @@ namespace Echoverse.Exploration
             {
                 float limit = WorldTopology.HalfSize - legacyMargin;
                 position.x = Mathf.Clamp(position.x, -limit, limit);
-                position.z = Mathf.Clamp(position.z, -limit, limit);
+                float north = LivingValley.HasPass ? WorldTopology.NorthLimit - legacyMargin : limit;
+                position.z = Mathf.Clamp(position.z, -limit, north);
                 return position;
             }
 

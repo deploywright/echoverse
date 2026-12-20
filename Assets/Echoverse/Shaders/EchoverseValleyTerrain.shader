@@ -198,7 +198,10 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 cSoil  *= lerp(0.85h, 1.12h, midPatch);
                 half3 roadGravelMix = lerp(cRoad, cSoil * 0.82h, saturate(vnoise(IN.posWS.xz * 0.85) - 0.35) * 0.48h);
                 cRoad  = roadGravelMix * lerp(0.82h, 1.06h, vnoise(IN.posWS.xz * 0.42)) * half3(0.95, 0.89, 0.80);
-                float strataBand = 0.82 + 0.32 * sin(IN.posWS.y * 0.55 + vnoise(IN.posWS.xz * 0.06) * 4.0);
+                float2 fault = IN.posWS.xz + float2(0.47,-0.28) * IN.posWS.y;
+                float strataBand = 0.87 + 0.18 * vnoise(fault * 0.073) + 0.05 * vnoise(fault * 0.29);
+                float granite = smoothstep(40.0, 85.0, IN.posWS.y + (macroPatch - 0.5) * 24.0);
+                cRock = lerp(cRock, dot(cRock, half3(0.299,0.587,0.114)) * half3(0.68,0.75,0.82), granite * 0.86);
                 cRock  *= lerp(0.78h, 1.18h, vnoise(IN.posWS.xz * 0.14 + IN.posWS.y * 0.22)) * strataBand;
 
                 // Subtle moss clinging to damp/lower cliffs and shaded slopes
@@ -250,7 +253,7 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 // Alpine height snow + winter valley snowfall accumulation (smooth organic ridge transition, no triangle teeth)
                 float snowFbm = vnoise(IN.posWS.xz * 0.065) * 0.65 + vnoise(IN.posWS.xz * 0.24) * 0.35;
                 float altSnow = saturate((IN.posWS.y - _ValleySnowLineY + (snowFbm - 0.5) * 8.0) * 0.075);
-                float snowSlope = saturate((baseN.y - 0.30) * 2.2);
+                float snowSlope = smoothstep(0.42, 0.91, baseN.y + (midPatch - 0.5) * 0.25);
                 float snowNoise = (snowFbm - 0.5) * 0.30;
                 float snowFactor = smoothstep(0.10, 0.82, saturate(max(_ValleySnow * 1.18, altSnow) * snowSlope) + snowNoise);
                 albedo = lerp(albedo, cSnow, snowFactor);
@@ -293,6 +296,9 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 surfaceData.alpha = 1.0h;
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
+                // Cool aerial perspective on distant ridges. Follow the live weather and night sky.
+                float haze = 1.0 - exp(-max(0.0, distance(_WorldSpaceCameraPos, IN.posWS) - 38.0) * 0.00185);
+                color.rgb = lerp(color.rgb, unity_FogColor.rgb * half3(0.69,0.81,0.94), haze);
                 color.rgb = MixFog(color.rgb, IN.fogCoord);
                 return color;
             }

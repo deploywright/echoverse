@@ -1,0 +1,104 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Echoverse.World
+{
+    // Additive dressing, scoped to the production scene. No scene or terrain assets are overwritten.
+    public sealed class LivingValley : MonoBehaviour
+    {
+        public GameObject fir, broadleaf, stone, shrub;
+        public static bool HasPass { get; private set; }
+        Mesh pass;
+        readonly System.Random random = new System.Random(71403);
+        float Range(float lo, float hi) => Mathf.Lerp(lo, hi, (float)random.NextDouble());
+
+        void Start()
+        {
+            var north = GameObject.Find("ValleyTerrain_NE");
+            if (!north) return;
+            BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
+            Plant();
+        }
+
+        void BuildPass(Material terrain)
+        {
+            const int width = 1025, rows = 65;
+            var vertices = new Vector3[width * rows];
+            var uv = new Vector2[vertices.Length];
+            var indices = new int[6 * (width - 1) * (rows - 1)];
+            int k = 0;
+            for (int i = 0; i < width; i++)
+            {
+                float x = i * 900f / (width - 1) - 450;
+                float rim = WorldTopology.SampleHeight(x, 450);
+                for (int j = 0; j < rows; j++)
+                {
+                    int a = j * width + i;
+                    float z = 450 + j * 1.5f;
+                    vertices[a] = new Vector3(x, WorldTopology.NorthernPass(x, z, rim), z);
+                    uv[a] = new Vector2(i / 1024f, 0.999f - j * 0.001f);
+                    if (i == width - 1 || j == rows - 1) continue;
+                    indices[k++] = a; indices[k++] = a + width; indices[k++] = a + 1;
+                    indices[k++] = a + 1; indices[k++] = a + width; indices[k++] = a + width + 1;
+                }
+            }
+            pass = new Mesh { name = "North Pass", indexFormat = IndexFormat.UInt32, vertices = vertices, uv = uv, triangles = indices };
+            pass.RecalculateNormals();
+            var ridge = new GameObject("North Pass");
+            ridge.transform.SetParent(transform, false);
+            ridge.AddComponent<MeshFilter>().sharedMesh = pass;
+            ridge.AddComponent<MeshRenderer>().sharedMaterial = terrain;
+            ridge.AddComponent<MeshCollider>().sharedMesh = pass;
+            HasPass = true;
+        }
+
+        void OnDestroy()
+        {
+            HasPass = false;
+            if (pass) Destroy(pass);
+        }
+
+        void Plant()
+        {
+            // Groups follow contours and leave the lake, roads and dock approaches clear.
+            for (int group = 0; group < 58; group++)
+            {
+                float cx = Range(-175, 176), cz = Range(155, 233);
+                for (int i = 0; i < 8; i++)
+                {
+                    float x = cx + Range(-14,14), z = cz + Range(-10,10);
+                    float y = WorldTopology.SampleHeight(x,z);
+                    if (y < 40 || y > 96 || WorldTopology.GetRoadDistance(x,z) < 6 ||
+                        WorldTopology.SampleLakeOrganicFactor(x,z) < 1.15f) continue;
+                    float grade = Mathf.Abs(WorldTopology.SampleHeight(x,z+2) - y);
+                    bool rock = grade > 1.55f || i == 0;
+                    Place(rock ? stone : fir, x,z, rock ? Range(2,5) : Range(7,17));
+                }
+            }
+            foreach (Vector2 point in new Vector2[] {
+                new(73,-75), new(83,-84), new(87,-55), new(104,-54), new(117,-69),
+                new(118,-88), new(104,-96), new(86,-98), new(71,-87), new(127,-85),
+                new(71,-62), new(114,-101), new(122,-56), new(96,-46) })
+            {
+                Place(broadleaf,point.x,point.y, Range(6,11));
+                for (int i=0; i<6; i++)
+                    Place(shrub,point.x+Range(-2,2),point.y+Range(-1.6f,1.6f),Range(0.5f,1.25f));
+            }
+        }
+
+        void Place(GameObject source, float x, float z, float height)
+        {
+            var item = Instantiate(source, transform);
+            var t = item.transform;
+            t.rotation = Quaternion.Euler(0,Range(0,360),0);
+            var renderers = item.GetComponentsInChildren<MeshRenderer>();
+            if (renderers.Length == 0) { Destroy(item); return; }
+            Bounds bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            float scale = height / Mathf.Max(0.1f,bounds.size.y);
+            float bottom = (bounds.min.y - t.position.y) * scale;
+            t.localScale *= scale;
+            t.position = new Vector3(x,WorldTopology.SampleHeight(x,z) - bottom - height * (source == stone ? 0.45f : 0.055f),z);
+        }
+    }
+}

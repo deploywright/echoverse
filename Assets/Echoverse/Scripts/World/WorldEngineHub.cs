@@ -58,6 +58,11 @@ namespace Echoverse.World
                 return;
             }
             Instance = this;
+            if (gameObject.scene.name == "Echoverse_ProfessionalWorld")
+            {
+                var valley = Resources.Load<LivingValley>("LivingValley");
+                if (valley) Instantiate(valley, Vector3.zero, Quaternion.identity, transform);
+            }
             InitializeIfNeeded();
         }
 
