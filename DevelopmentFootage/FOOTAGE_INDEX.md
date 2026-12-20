@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **468** (`464` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **484** (`480` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -472,3 +472,19 @@ Total Indexed Items: **468** (`464` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-466` | `20261221_021208_VISUAL_ORIGINAL_Spur_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Spur period art review |
 | `DF-467` | `20261221_021208_VISUAL_ORIGINAL_Row_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
 | `DF-468` | `20261221_021208_VISUAL_ORIGINAL_Field_3cd7e52.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3cd7e52` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-469` | `20261221_021317_VISUAL_ORIGINAL_PearSpring_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PearSpring period art review |
+| `DF-470` | `20261221_021317_VISUAL_ORIGINAL_SpurSpring_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SpurSpring period art review |
+| `DF-471` | `20261221_021317_VISUAL_ORIGINAL_Row_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-472` | `20261221_021317_VISUAL_ORIGINAL_Field_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-473` | `20261221_021322_VISUAL_ORIGINAL_PearAutumn_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PearAutumn period art review |
+| `DF-474` | `20261221_021322_VISUAL_ORIGINAL_SpurAutumn_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SpurAutumn period art review |
+| `DF-475` | `20261221_021322_VISUAL_ORIGINAL_Row_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-476` | `20261221_021322_VISUAL_ORIGINAL_Field_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-477` | `20261221_021325_VISUAL_ORIGINAL_PearWinter_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PearWinter period art review |
+| `DF-478` | `20261221_021326_VISUAL_ORIGINAL_SpurWinter_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SpurWinter period art review |
+| `DF-479` | `20261221_021326_VISUAL_ORIGINAL_Row_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-480` | `20261221_021326_VISUAL_ORIGINAL_Field_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-481` | `20261221_021329_VISUAL_ORIGINAL_PearSpring_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PearSpring period art review |
+| `DF-482` | `20261221_021329_VISUAL_ORIGINAL_SpurSpring_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SpurSpring period art review |
+| `DF-483` | `20261221_021329_VISUAL_ORIGINAL_Row_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Row period art review |
+| `DF-484` | `20261221_021329_VISUAL_ORIGINAL_Field_187ae25.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187ae25` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
