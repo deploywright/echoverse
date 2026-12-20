@@ -15,7 +15,9 @@ namespace Echoverse.World
             public Animator animator;
             public Transform head, arm, hand, basket;
             public Trade trade;
-            public float phase;
+            public float phase, glance, glanceTimer, glanceGoal, routeFraction=1;
+            public System.Random choices;
+            public float Range(float low,float high) => Mathf.Lerp(low,high,(float)choices.NextDouble());
             public Vector3 stall, stop, facing, focus;
             public string settlement;
             public float wait, pace;
@@ -119,7 +121,7 @@ namespace Echoverse.World
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
-                        trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
+                        choices=new System.Random(1811+id*7919), trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
@@ -204,22 +206,29 @@ namespace Echoverse.World
             bool paused=core.LegacyEngine.Clock.IsPaused;
             float dt=paused ? 0 : Time.deltaTime;
             float rain=Mathf.Max(core.RainIntensity,Mathf.Max(core.HailIntensity,core.SnowIntensity));
-            bool close=rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
+            bool gale=core.WindStrength>(sheltered?.72f:.86f);
+            float caution=Mathf.Max(core.FogDensity,core.SurfaceIceCoverage,core.DustLevel);
+            bool close=gale || rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
             AtCover=0;
             foreach(var person in people)
             {
-                if(close!=sheltered) { person.returning=close; person.wait=0; }
-                var target=person.returning ? person.stall : person.stop;
+                if(close!=sheltered)
+                {
+                    person.returning=close;
+                    person.wait=person.Range(0,close?.85f:.38f);
+                }
+                var target=person.returning ? person.stall : Vector3.Lerp(person.stall,person.stop,person.routeFraction);
                 var body=person.body;
                 var delta=target-body.position;
                 delta.y=0;
                 bool walking=delta.sqrMagnitude>0.0025f && person.wait<=0;
-                person.animator.speed=paused?0:walking?(close?1.28f:0.88f):1;
+                float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
+                person.animator.speed=paused?0:walking?pace/(close?2.05f:1.43f):1;
                 person.animator.SetFloat("Speed",walking?(close?0.57f:0.42f):0,0.12f,dt);
                 if(paused) { if(close && delta.sqrMagnitude<=0.0025f) AtCover++; continue; }
                 if(walking)
                 {
-                    var p=Vector3.MoveTowards(body.position,target,dt*(close?2.65f:person.pace));
+                    var p=Vector3.MoveTowards(body.position,target,dt*pace);
                     body.position=Ground(p.x,p.z);
                     person.facing=delta.normalized;
                 }
@@ -243,7 +252,9 @@ namespace Echoverse.World
                             person.wait=atCounter?3f:7f;
                             break;
                     }
-                    person.wait+=person.phase*.29f;
+                    person.wait=person.wait*person.Range(.68f,1.45f)+person.phase*.12f;
+                    if(atCounter)
+                        person.routeFraction=person.Range(person.trade==Trade.Porter?.86f:.56f,1);
                 }
                 body.rotation=Quaternion.RotateTowards(body.rotation,Quaternion.LookRotation(person.facing),dt*320);
                 if(!walking && !close && person.arm && person.wait>0)
@@ -259,8 +270,19 @@ namespace Echoverse.World
                     Vector3 handle=person.hand ? person.hand.position : body.TransformPoint(new Vector3(.34f,.87f,.1f));
                     person.basket.SetPositionAndRotation(handle+body.right*.05f,body.rotation);
                 }
-                if(!walking && person.head)
-                    person.head.localRotation*=Quaternion.Euler(0,Mathf.Sin(Time.time*1.4f+person.pace*12)*19,0);
+                if(person.head)
+                {
+                    person.glanceTimer-=dt;
+                    if(person.glanceTimer<=0)
+                    {
+                        person.glanceTimer=person.Range(.9f,3.8f);
+                        person.glanceGoal=person.Range(-31,31);
+                    }
+                    float look=walking ? person.glanceGoal*.22f : person.glanceGoal;
+                    person.glance=Mathf.MoveTowards(person.glance,look,dt*74);
+                    float duck=Mathf.Max(core.LightningFlash,walking?Mathf.Max(core.HailIntensity,core.WindStrength-.42f):0);
+                    person.head.localRotation*=Quaternion.Euler(duck*19,person.glance,0);
+                }
             }
             sheltered=close;
         }

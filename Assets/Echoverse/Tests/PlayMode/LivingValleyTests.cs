@@ -46,6 +46,18 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsFalse(market.SeekingShelter);
             for (int i = 0; i < people.Length; i++)
                 Assert.Greater(Vector3.Distance(people[i].position,positions[i]),0.5f);
+
+            core.ApplyWeatherPreset(WeatherPreset.Windy, false);
+            deadline=Time.realtimeSinceStartup+15;
+            while(market.AtCover<12 && Time.realtimeSinceStartup<deadline) yield return null;
+            Assert.AreEqual(12, market.AtCover, "Gale shelter");
+            core.ApplyWeatherPreset(WeatherPreset.DenseFog, false);
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsFalse(market.SeekingShelter);
+            core.SetTimeOfDay(22);
+            deadline=Time.realtimeSinceStartup+15;
+            while(market.AtCover<12 && Time.realtimeSinceStartup<deadline) yield return null;
+            Assert.AreEqual(12,market.AtCover,"Closing time");
         }
     }
 }
