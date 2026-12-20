@@ -33,6 +33,7 @@ Shader "Echoverse/RealisticSurfacePBR"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
 
@@ -187,6 +188,7 @@ Shader "Echoverse/RealisticSurfacePBR"
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = IN.posWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionHCS);
                 inputData.normalWS = N;
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(IN.posWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(IN.posWS);
