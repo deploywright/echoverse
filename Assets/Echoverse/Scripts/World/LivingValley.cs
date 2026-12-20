@@ -63,7 +63,17 @@ namespace Echoverse.World
                 cameraRig.thirdPersonDistance=3.65f;
                 cameraRig.horseFollowDistance=5.5f;
             }
+            gameObject.AddComponent<ChestnutGroom>();
             gameObject.AddComponent<VillageMarket>();
+            var environment=FindFirstObjectByType<Echoverse.Systems.ValleyEnvironmentVisualController>();
+            if(environment && environment.rainParticles)
+            {
+                var rain=environment.rainParticles.main;
+                rain.startSize=new ParticleSystem.MinMaxCurve(.035f,.073f);
+                var streaks=environment.rainParticles.GetComponent<ParticleSystemRenderer>();
+                streaks.velocityScale=.047f;
+                streaks.lengthScale=3.1f;
+            }
         }
 
         static Mesh Grade(GameObject tile)
