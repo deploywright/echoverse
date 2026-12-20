@@ -7,11 +7,14 @@ namespace Echoverse.World
     // Two merchant families share the square. All routes run along clear lanes beside the well.
     public sealed class VillageMarket : MonoBehaviour
     {
+        enum Trade { Vendor, Porter, Buyer }
+
         sealed class Resident
         {
             public Transform body;
             public Animator animator;
             public Transform head, arm, hand, basket;
+            public Trade trade;
             public float phase;
             public Vector3 stall, stop, facing, focus;
             public string settlement;
@@ -36,8 +39,8 @@ namespace Echoverse.World
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
-            Color32[] dyes = { new(44,153,142,255), new(232,160,52,255), new(164,51,32,255),
-                new(100,144,187,255), new(179,97,128,255), new(130,154,73,255) };
+            Color32[] dyes = { new(62,90,80,255), new(153,110,56,255), new(121,56,41,255),
+                new(69,88,107,255), new(117,83,71,255), new(102,103,67,255) };
             var timber = Paint(0x583522);
             var cream = Paint(0xF1DCAD);
             var apple = Paint(0xB33B21);
@@ -83,7 +86,7 @@ namespace Echoverse.World
                     int id=side*3+lane;
                     float z=site.y+(lane-1)*1.44f;
                     var stall=Ground(x+sign*0.2f,z);
-                    var stop=Ground(x+sign*(lane==1?7.8f:6.6f),z+(lane-1)*0.52f);
+                    var stop=Ground(x+sign*(lane==0?2.8f+side*.35f:lane==1?7.8f:6.6f),z+(lane-1)*(lane==2?1.25f:.52f));
                     var body=Instantiate(player.visualRoot,transform);
                     body.name="Resident_"+id+"_"+names[side].Replace(" ","");
                     body.gameObject.SetActive(true);
@@ -116,7 +119,7 @@ namespace Echoverse.World
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
-                        settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
+                        trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
@@ -146,6 +149,20 @@ namespace Echoverse.World
                 Put(i%2==0?v.barrel:v.sacks,-8+i*1.1f,3.8f,i*35,.9f);
                 Put(v.fence,(hill?-1:1)*(6+i*2.4f),-6,0);
                 Put(v.fern,5+i*.6f,3.2f+i*.17f,i*55);
+            }
+            // Kitchen beds on the far side of the lane from the cart.
+            var soil=Paint(0x493323);
+            for(int row=0;row<2;row++)
+            {
+                var centre=new Vector3(hill?5:-5,.055f,-5.4f-row*1.15f);
+                Part(root,soil,centre,new(3.6f,.16f,.92f));
+                for(int s=-1;s<=1;s+=2)
+                {
+                    Part(root,oak,centre+Vector3.forward*s*.47f,new(3.7f,.29f,.07f));
+                    Part(root,oak,centre+Vector3.right*s*1.82f,new(.07f,.29f,.91f));
+                }
+                for(int j=0;j<6;j++)
+                    Put(v.fern,centre.x+(j-2.5f)*.56f,centre.z+.08f*Mathf.Sin(j),j*137,.34f+.06f*((j+row)%3)).position+=Vector3.up*.17f;
             }
             // Split firewood stacked on alternating courses beside the houses.
             for(int row=0;row<4;row++)
@@ -213,13 +230,29 @@ namespace Echoverse.World
                     // Inspect produce at the counter, then chat across the well.
                     person.facing=person.returning ? (person.stall-person.stop).normalized : Vector3.ProjectOnPlane(person.focus-body.position,Vector3.up).normalized;
                     person.returning=!person.returning;
-                    person.wait=(person.returning ? 2.7f : 4.1f)+person.phase*0.44f;
+                    bool atCounter=!person.returning;
+                    switch(person.trade)
+                    {
+                        case Trade.Vendor:
+                            person.wait=atCounter?10f:1.6f;
+                            break;
+                        case Trade.Porter:
+                            person.wait=atCounter?1.5f:2.3f;
+                            break;
+                        default:
+                            person.wait=atCounter?3f:7f;
+                            break;
+                    }
+                    person.wait+=person.phase*.29f;
                 }
                 body.rotation=Quaternion.RotateTowards(body.rotation,Quaternion.LookRotation(person.facing),dt*320);
                 if(!walking && !close && person.arm && person.wait>0)
                 {
                     float gesture=Mathf.SmoothStep(0,1,Mathf.PingPong(person.wait,1));
-                    person.arm.localRotation*=Quaternion.Euler(0,0,-24*gesture);
+                    if(person.trade==Trade.Vendor && !person.returning)
+                        person.arm.localRotation*=Quaternion.Euler(10,12,-43)*Quaternion.Euler(0,gesture*20,-12*gesture);
+                    if(person.trade==Trade.Buyer && person.returning && person.wait<2)
+                        person.arm.localRotation*=Quaternion.Euler(0,0,-38*gesture);
                 }
                 if(person.basket)
                 {

@@ -34,7 +34,7 @@ namespace Echoverse.World
                 felt = Fabric(0x392C25,0.16f);
                 linen = Fabric(0xE7D4AC,0.22f);
             }
-            int cut = style % 5;
+            int cut = style;
             if (!cuts.TryGetValue(cut,out var mesh))
             {
                 mesh = Tailor(source,r.bones,cut);
@@ -44,7 +44,7 @@ namespace Echoverse.World
             var wool = Fabric(0xffffff,0.18f);
             wool.color = colour;
             r.sharedMesh = mesh;
-            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin};
+            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin,Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
             var props = new MaterialPropertyBlock();
             props.SetColor("_ClothDye",colour);
             r.SetPropertyBlock(props,0);
@@ -62,14 +62,26 @@ namespace Echoverse.World
             return m;
         }
 
-        static Mesh Tailor(Mesh original,Transform[] bones,int cut)
+        static Mesh Tailor(Mesh original,Transform[] bones,int style)
         {
+            int cut=style%5;
             int Bone(string name) => System.Array.FindIndex(bones,b=>b.name==name);
             int head=Bone("Head"), spine=Bone("Spine"), waist=Bone("Spine02");
             var points = new List<Vector3>(original.vertices);
+            // Taper the change away from the collar and hat so both still fit.
+            for(int i=0;style>0 && i<points.Count;i++)
+            {
+                var p=points[i];
+                if(p.y<1.51f || p.y>1.7f || Mathf.Abs(p.x)>.13f) continue;
+                float jaw=Mathf.Clamp01(1-Mathf.Abs(p.y-1.57f)/.06f);
+                float cheek=Mathf.Clamp01(1-Mathf.Abs(p.y-1.625f)/.065f);
+                p.x*=1+jaw*(style%4-1.5f)*.065f+cheek*(style/4-1.5f)*.043f;
+                p.z+=cheek*Mathf.InverseLerp(.14f,.2f,p.z)*(style%3-1)*.008f;
+                points[i]=p;
+            }
             var weights = new List<BoneWeight>(original.boneWeights);
             var uv = new List<Vector2>(original.uv);
-            var faces = new List<int>[7];
+            var faces = new List<int>[8];
             for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
             var tris = original.triangles;
             for(int i=0;i<tris.Length;i+=3)
@@ -122,9 +134,9 @@ namespace Echoverse.World
                 Turn(3,waist,0,new(y-radius,0,0,z),new(y,radius,.01f,z),new(y+radius,0,0,z));
             }
             if(cut==2 || cut==4)
-                Turn(4,head,0,new(1.465f,.024f,.021f,.157f),new(1.505f,.063f,.051f,.143f),
+                Turn(7,head,0,new(1.465f+.014f*(style%3),.024f,.021f,.157f),new(1.505f,.063f,.051f,.143f),
                     new(1.55f,.084f,.073f,.129f),new(1.58f,.079f,.058f,.127f));
-            float brim=cut==1?.132f:cut==3?.16f:.185f;
+            float brim=style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f;
             float crown=cut==0?.119f:cut==3?.175f:.095f;
             Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
                 new(1.712f,brim,brim*1.1f,.077f),new(1.719f,.128f,.145f,.077f),
