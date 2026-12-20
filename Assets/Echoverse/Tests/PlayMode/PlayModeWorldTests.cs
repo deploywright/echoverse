@@ -1094,6 +1094,28 @@ namespace Echoverse.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ProfessionalWorld_SpillwayRocksSupportGroundProbes()
+        {
+            yield return LoadValleyScene();
+            yield return null;
+            var bed = GameObject.Find("Spillway rock shelves");
+            Assert.IsNotNull(bed);
+            Assert.Greater(bed.transform.childCount, 0);
+            Physics.SyncTransforms();
+            foreach (Transform rock in bed.transform)
+            {
+                var surface = rock.GetComponent<MeshCollider>();
+                Assert.IsNotNull(surface, rock.name);
+                Assert.AreSame(rock.GetComponent<MeshFilter>().sharedMesh, surface.sharedMesh);
+                var bounds = rock.GetComponent<Renderer>().bounds;
+                Assert.Greater(bounds.min.z, 42f, "Keep the lower boat route clear.");
+                Assert.Less(bounds.max.z, 98.5f, "Keep the upper boat route clear.");
+                var probe = new Ray(bounds.center + Vector3.up * 12f, Vector3.down);
+                Assert.IsTrue(surface.Raycast(probe, out _, 30f), rock.name);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProfessionalWorld_RiderPortraitAndMovingTack()
         {
             yield return LoadValleyScene();

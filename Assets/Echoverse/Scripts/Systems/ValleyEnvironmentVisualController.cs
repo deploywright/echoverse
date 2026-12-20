@@ -142,6 +142,7 @@ namespace Echoverse.Systems
                 float top=lane==0?-.54f:Rand(-.34f,.74f);
                 t.position=new Vector3(x,y+top,z)-t.up*(depth*.47f)-t.TransformVector(mesh.bounds.center);
                 item.AddComponent<MeshFilter>().sharedMesh=mesh;
+                item.AddComponent<MeshCollider>().sharedMesh=mesh;
                 item.AddComponent<MeshRenderer>().sharedMaterial=lane==0?wetRock:source.GetComponent<MeshRenderer>().sharedMaterial;
             }
         }
