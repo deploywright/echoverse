@@ -304,8 +304,16 @@ namespace Echoverse.Exploration
         {
             if (_cc == null || !_cc.enabled) return;
 
-            float dt = Mathf.Min(0.05f, Time.deltaTime);
             EvaluateEnvironmentalStartle();
+            // Preserve scaled elapsed time on slow render frames without taking a large collision step.
+            float elapsed = Time.deltaTime;
+            int count = Mathf.Max(1, Mathf.CeilToInt(elapsed / 0.05f));
+            for (int i = 0; i < count; i++)
+                StepLocomotion(elapsed / count, i == 0);
+        }
+
+        private void StepLocomotion(float dt, bool firstStep)
+        {
 
             if (ExperienceModeManager.Instance != null && ExperienceModeManager.Instance.AllowsFreeCameraOrCreativeBypass)
                 StartleTimer = 0f;
@@ -355,7 +363,7 @@ namespace Echoverse.Exploration
             }
             else if (!uiBlocked)
             {
-                HandleManualMountedInput(dt);
+                HandleManualMountedInput(dt, firstStep);
             }
             else
             {
@@ -369,7 +377,7 @@ namespace Echoverse.Exploration
             StepHoofAudio(dt);
         }
 
-        private void HandleManualMountedInput(float dt)
+        private void HandleManualMountedInput(float dt, bool firstStep)
         {
             var kb = Keyboard.current;
             if (kb == null) return;
@@ -382,9 +390,9 @@ namespace Echoverse.Exploration
             if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steer += 1f;
             if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
 
-            if (kb.leftShiftKey.wasPressedThisFrame && RequestedGait < HorseGait.Gallop)
+            if (firstStep && kb.leftShiftKey.wasPressedThisFrame && RequestedGait < HorseGait.Gallop)
                 RequestedGait = (HorseGait)((int)RequestedGait + 1);
-            if (kb.leftCtrlKey.wasPressedThisFrame && RequestedGait > HorseGait.Walk)
+            if (firstStep && kb.leftCtrlKey.wasPressedThisFrame && RequestedGait > HorseGait.Walk)
                 RequestedGait = (HorseGait)((int)RequestedGait - 1);
 
             if (Mathf.Abs(steer) > 0.01f)

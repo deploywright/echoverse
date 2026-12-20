@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **240** (`236` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **252** (`248` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -244,3 +244,15 @@ Total Indexed Items: **240** (`236` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-238` | `20261220_183032_VISUAL_ORIGINAL_Town_16a998b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16a998b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town period art review |
 | `DF-239` | `20261220_183033_VISUAL_ORIGINAL_Croft_16a998b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16a998b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Croft period art review |
 | `DF-240` | `20261220_183034_VISUAL_ORIGINAL_Mill_16a998b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16a998b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Mill period art review |
+| `DF-241` | `20261220_183224_VISUAL_ORIGINAL_Walker_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Walker period art review |
+| `DF-242` | `20261220_183224_VISUAL_ORIGINAL_Back_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Back period art review |
+| `DF-243` | `20261220_183224_VISUAL_ORIGINAL_Market_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-244` | `20261220_183224_VISUAL_ORIGINAL_Field_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-245` | `20261220_183225_VISUAL_ORIGINAL_Town_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town period art review |
+| `DF-246` | `20261220_183225_VISUAL_ORIGINAL_Croft_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Croft period art review |
+| `DF-247` | `20261220_183225_VISUAL_ORIGINAL_Mill_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Mill period art review |
+| `DF-248` | `20261220_183226_VISUAL_ORIGINAL_Chestnut_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chestnut period art review |
+| `DF-249` | `20261220_183230_VISUAL_ORIGINAL_Rider_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rider period art review |
+| `DF-250` | `20261220_183239_VISUAL_ORIGINAL_Town_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town period art review |
+| `DF-251` | `20261220_183240_VISUAL_ORIGINAL_Field_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-252` | `20261220_183434_VISUAL_ORIGINAL_Gait_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gait period art review |
