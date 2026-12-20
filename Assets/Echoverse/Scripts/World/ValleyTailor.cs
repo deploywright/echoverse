@@ -44,7 +44,7 @@ namespace Echoverse.World
             var wool = Fabric(0xffffff,0.18f);
             wool.color = colour;
             r.sharedMesh = mesh;
-            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen};
+            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin};
             var props = new MaterialPropertyBlock();
             props.SetColor("_ClothDye",colour);
             r.SetPropertyBlock(props,0);
@@ -69,14 +69,16 @@ namespace Echoverse.World
             var points = new List<Vector3>(original.vertices);
             var weights = new List<BoneWeight>(original.boneWeights);
             var uv = new List<Vector2>(original.uv);
-            var faces = new List<int>[6];
+            var faces = new List<int>[7];
             for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
             var tris = original.triangles;
             for(int i=0;i<tris.Length;i+=3)
             {
                 Vector3 p = (points[tris[i]]+points[tris[i+1]]+points[tris[i+2]])/3;
                 if(p.y>1 && p.y<1.59f && p.z < -0.07f && Mathf.Abs(p.x)<0.226f) continue;
-                for(int j=0;j<3;j++) faces[0].Add(tris[i+j]);
+                int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
+                if(p.y>1.05f && p.y<1.46f && Mathf.Abs(p.x)>.16f) slot=1;
+                for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).
             void Turn(int slot,int bone,float dx,params Vector4[] profile)
@@ -103,9 +105,9 @@ namespace Echoverse.World
             float hem=cut==0?0.82f:cut==2?0.74f:0.9f;
             Turn(1,waist,0,new(hem,.243f,.192f,.079f),new(.97f,.206f,.172f,.084f),
                 new(1.09f,.19f,.17f,.084f),new(1.26f,.213f,.163f,.068f),
-                new(1.39f,.244f,.162f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
+                new(1.39f,.235f,.166f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
             Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
-            Turn(cut%2==0?4:5,spine,0,new(1.42f,.264f,.186f,.048f),new(1.47f,.22f,.166f,.041f),
+            Turn(cut%2==0?4:5,spine,0,new(1.36f,.288f,.198f,.048f),new(1.47f,.22f,.166f,.041f),
                 new(1.51f,.144f,.143f,.046f),new(1.55f,.12f,.12f,.055f),new(1.56f,.09f,.082f,.061f));
             for(int i=0;i<6;i++)
             {
@@ -113,9 +115,12 @@ namespace Echoverse.World
                 float radius=i==0?.027f:.010f;
                 Turn(3,waist,0,new(y-radius,0,0,z),new(y,radius,.01f,z),new(y+radius,0,0,z));
             }
-            float brim=cut==1?.132f:cut==3?.16f:.215f;
-            float crown=cut==0?.147f:cut==3?.175f:.095f;
-            Turn(cut==1?1:4,head,0,new(1.696f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
+            if(cut==2 || cut==4)
+                Turn(4,head,0,new(1.465f,.024f,.021f,.157f),new(1.505f,.063f,.051f,.143f),
+                    new(1.55f,.084f,.073f,.129f),new(1.58f,.079f,.058f,.127f));
+            float brim=cut==1?.132f:cut==3?.16f:.185f;
+            float crown=cut==0?.119f:cut==3?.175f:.095f;
+            Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
                 new(1.712f,brim,brim*1.1f,.077f),new(1.719f,.128f,.145f,.077f),
                 new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),
                 new(1.712f+crown,0,0,.077f));

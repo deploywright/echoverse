@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **211** (`207` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **216** (`212` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -215,3 +215,8 @@ Total Indexed Items: **211** (`207` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-209` | `20261220_181707_VISUAL_ORIGINAL_Town_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town pre-1800 art review |
 | `DF-210` | `20261220_181707_VISUAL_ORIGINAL_Lake_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake pre-1800 art review |
 | `DF-211` | `20261220_181707_VISUAL_ORIGINAL_Wide_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide pre-1800 art review |
+| `DF-212` | `20261220_182007_VISUAL_ORIGINAL_Walker_2530173.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `2530173` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Walker period art review |
+| `DF-213` | `20261220_182008_VISUAL_ORIGINAL_Back_2530173.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `2530173` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Back period art review |
+| `DF-214` | `20261220_182008_VISUAL_ORIGINAL_Market_2530173.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `2530173` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-215` | `20261220_182032_VISUAL_ORIGINAL_Croft_2530173.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `2530173` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Croft period art review |
+| `DF-216` | `20261220_182032_VISUAL_ORIGINAL_Mill_2530173.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `2530173` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Mill period art review |
