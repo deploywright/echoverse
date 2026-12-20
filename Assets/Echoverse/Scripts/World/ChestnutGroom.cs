@@ -7,7 +7,68 @@ namespace Echoverse.World
     // Tapered, double sided locks following the same bind poses as the chestnut.
     public sealed class ChestnutGroom : MonoBehaviour
     {
-        Mesh hair;
+        Mesh hair,coat;
+        Material cornea;
+        Texture2D iris;
+
+        // The two eyeballs occupy tiny islands in the original coat atlas.
+        // Give them independent UVs without altering the horse's bone weights.
+        void FitEyes(SkinnedMeshRenderer body)
+        {
+            var mesh=body.sharedMesh;
+            if(mesh.vertexCount!=13495 || mesh.subMeshCount!=1) return;
+            var uv=mesh.uv;
+            var vertices=mesh.vertices;
+            var eyes=new bool[uv.Length];
+            for(int i=0;i<uv.Length;i++)
+            {
+                var p=vertices[i];
+                float u=p.x>0?.937f:.180f;
+                if(Mathf.Abs(uv[i].x-u)>.004f || Mathf.Abs(uv[i].y-.939f)>.005f ||
+                    Mathf.Abs(p.y-1.758f)>.03f || Mathf.Abs(p.z-1.35f)>.03f) continue;
+                eyes[i]=true;
+                uv[i]=new Vector2(.5f+(p.z-1.350f)/.043f,.5f+(p.y-1.757f)/.043f);
+            }
+            var surface=new List<int>();
+            var sockets=new List<int>();
+            var indices=mesh.triangles;
+            for(int i=0;i<indices.Length;i+=3)
+            {
+                int a=indices[i],b=indices[i+1],c=indices[i+2];
+                var slot=eyes[a]&&eyes[b]&&eyes[c]?sockets:surface;
+                slot.Add(a);slot.Add(b);slot.Add(c);
+            }
+            if(sockets.Count<90) return;
+            coat=Instantiate(mesh);
+            coat.name="Bay with separate corneas";
+            coat.uv=uv;
+            coat.subMeshCount=2;
+            coat.SetTriangles(surface,0);
+            coat.SetTriangles(sockets,1);
+            iris=new Texture2D(128,128,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            for(int j=0;j<128;j++)
+            for(int i=0;i<128;i++)
+            {
+                float x=(i-64)/64f,y=(j-64)/64f;
+                float r=Mathf.Sqrt(x*x+y*y);
+                float angle=Mathf.Atan2(y,x);
+                float fleck=.45f+.28f*Mathf.Sin(78*angle+r*5)+.14f*Mathf.Cos(131*angle);
+                Color pixel=Color.Lerp(new Color(.18f,.093f,.045f),new Color(.52f,.294f,.127f),fleck);
+                if(x*x*3.9f+y*y*34<1 || r>.73f) pixel=new Color(.043f,.032f,.03f);
+                pixel+=new Color(.085f,.115f,.14f)*Mathf.SmoothStep(0,1,y*5+.25f);
+                if((x-.12f)*(x-.12f)+(y-.25f)*(y-.25f)<.006f) pixel=new Color(.95f,.96f,1);
+                pixel.a=1;
+                iris.SetPixel(i,j,pixel);
+            }
+            iris.Apply(true,true);
+            cornea=new Material(Shader.Find("Universal Render Pipeline/Lit")){name="Amber cornea",mainTexture=iris};
+            cornea.SetFloat("_Smoothness",.88f);
+            cornea.SetTexture("_EmissionMap",iris);
+            cornea.SetColor("_EmissionColor",Color.white*.17f);
+            cornea.EnableKeyword("_EMISSION");
+            body.sharedMesh=coat;
+            body.sharedMaterials=new[]{body.sharedMaterial,cornea};
+        }
         PlayerCharacterController rider;
         Transform nose, horse;
         readonly Transform[] hands=new Transform[2];
@@ -21,6 +82,7 @@ namespace Echoverse.World
             if (!horse) return;
             var body=horse.GetComponentInChildren<SkinnedMeshRenderer>();
             if (!body || !body.sharedMesh.isReadable) return;
+            FitEyes(body);
             var bones=body.bones;
             int Bone(string key)=>System.Array.FindIndex(bones,b=>b.name==key);
             int[] neck={Bone("spine_3"),Bone("spine_4"),Bone("spine_5"),Bone("spine_6"),Bone("head")};
@@ -144,6 +206,9 @@ namespace Echoverse.World
         void OnDestroy()
         {
             tack?.Dispose();
+            if(coat) Destroy(coat);
+            if(cornea) Destroy(cornea);
+            if(iris) Destroy(iris);
             if(hair) Destroy(hair);
             if(dark) Destroy(dark);
             if(warm) Destroy(warm);
