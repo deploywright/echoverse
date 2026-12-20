@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **252** (`248` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **253** (`249` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -256,3 +256,4 @@ Total Indexed Items: **252** (`248` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-250` | `20261220_183239_VISUAL_ORIGINAL_Town_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town period art review |
 | `DF-251` | `20261220_183240_VISUAL_ORIGINAL_Field_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
 | `DF-252` | `20261220_183434_VISUAL_ORIGINAL_Gait_3147f68.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3147f68` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gait period art review |
+| `DF-253` | `20261220_183635_VISUAL_ORIGINAL_Gait_4458fc2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4458fc2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gait period art review |
