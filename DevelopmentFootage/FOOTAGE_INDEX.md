@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **173** (`169` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **179** (`175` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -177,3 +177,9 @@ Total Indexed Items: **173** (`169` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-171` | `20261220_175334_VISUAL_ORIGINAL_Town_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town baseline |
 | `DF-172` | `20261220_175335_VISUAL_ORIGINAL_Lake_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake baseline |
 | `DF-173` | `20261220_175336_VISUAL_ORIGINAL_Wide_78da4e4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `78da4e4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide baseline |
+| `DF-174` | `20261220_175804_VISUAL_ORIGINAL_Town_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town planting trial |
+| `DF-175` | `20261220_175804_VISUAL_ORIGINAL_Lake_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake planting trial |
+| `DF-176` | `20261220_175804_VISUAL_ORIGINAL_Wide_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide planting trial |
+| `DF-177` | `20261220_175804_VISUAL_ORIGINAL_Pass_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pass planting trial |
+| `DF-178` | `20261220_175827_VISUAL_ORIGINAL_Lake_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake planting trial |
+| `DF-179` | `20261220_175834_VISUAL_ORIGINAL_Town_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town planting trial |

@@ -46,5 +46,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Echoverse::Echoverse.World.LivingValley
   fir: {fileID: 8530271983927802332, guid: 3a779eb7c60390142a483baa8166c5cd, type: 3}
   broadleaf: {fileID: 2627495891119871900, guid: 2aab694ad852c3943a72ac0092343a3a, type: 3}
-  stone: {fileID: 3807093927488986131, guid: 9117ba70ad2eefe48b170c9a27035cac, type: 3}
   shrub: {fileID: 391648424125290069, guid: ba3eb2d86d7d77849b7344613b4172e1, type: 3}

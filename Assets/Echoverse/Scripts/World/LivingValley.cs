@@ -6,7 +6,7 @@ namespace Echoverse.World
     // Additive dressing, scoped to the production scene. No scene or terrain assets are overwritten.
     public sealed class LivingValley : MonoBehaviour
     {
-        public GameObject fir, broadleaf, stone, shrub;
+        public GameObject fir, broadleaf, shrub;
         public static bool HasPass { get; private set; }
         Mesh pass;
         readonly System.Random random = new System.Random(71403);
@@ -61,22 +61,22 @@ namespace Echoverse.World
         void Plant()
         {
             // Groups follow contours and leave the lake, roads and dock approaches clear.
-            for (int group = 0; group < 58; group++)
+            for (int group = 0; group < 82; group++)
             {
-                float cx = Range(-175, 176), cz = Range(155, 233);
+                float cx = Range(-175, 176), cz = Range(143, 217);
                 for (int i = 0; i < 8; i++)
                 {
                     float x = cx + Range(-14,14), z = cz + Range(-10,10);
                     float y = WorldTopology.SampleHeight(x,z);
-                    if (y < 40 || y > 96 || WorldTopology.GetRoadDistance(x,z) < 6 ||
+                    if (y < 40 || y > 106 || WorldTopology.GetRoadDistance(x,z) < 6 ||
                         WorldTopology.SampleLakeOrganicFactor(x,z) < 1.15f) continue;
                     float grade = Mathf.Abs(WorldTopology.SampleHeight(x,z+2) - y);
-                    bool rock = grade > 1.55f || i == 0;
-                    Place(rock ? stone : fir, x,z, rock ? Range(2,5) : Range(7,17));
+                    if (grade > 1.55f) continue;
+                    Place(fir, x,z, Range(8,19));
                 }
             }
             foreach (Vector2 point in new Vector2[] {
-                new(73,-75), new(83,-84), new(87,-55), new(104,-54), new(117,-69),
+                new(77,-73), new(84,-86), new(110,-72), new(112,-82), new(73,-75), new(83,-84), new(87,-55), new(104,-54), new(117,-69),
                 new(118,-88), new(104,-96), new(86,-98), new(71,-87), new(127,-85),
                 new(71,-62), new(114,-101), new(122,-56), new(96,-46) })
             {
@@ -98,7 +98,7 @@ namespace Echoverse.World
             float scale = height / Mathf.Max(0.1f,bounds.size.y);
             float bottom = (bounds.min.y - t.position.y) * scale;
             t.localScale *= scale;
-            t.position = new Vector3(x,WorldTopology.SampleHeight(x,z) - bottom - height * (source == stone ? 0.45f : 0.055f),z);
+            t.position = new Vector3(x,WorldTopology.SampleHeight(x,z) - bottom - height * 0.055f,z);
         }
     }
 }
