@@ -1,0 +1,240 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Echoverse.World
+{
+    // Local coordinates are in metres for the two Quaternius house meshes.
+    // Keep the authored shell, latches, door pivots, lights and colliders intact.
+    public sealed class CottageWorkshop : MonoBehaviour
+    {
+        readonly List<Object> owned=new();
+        readonly Dictionary<Mesh,Mesh> shells=new();
+        readonly List<Material> panes=new();
+        Material wood,stone,iron;
+        LivingValley valley;
+        public int Homes {get;private set;}
+
+        Material Finish(Material source,Color32 tint,float smooth=.19f)
+        {
+            var m=source?new Material(source):new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            owned.Add(m);
+            m.color=tint;
+            m.mainTextureScale=Vector2.one;
+            m.SetFloat("_Smoothness",smooth);
+            return m;
+        }
+
+        public void Dress(LivingValley assets)
+        {
+            valley=assets;
+            if(!assets.joinery || !assets.limewash || !assets.masonry) return;
+            wood=Finish(assets.joinery,new Color32(171,146,123,255));
+            stone=Finish(assets.masonry,new Color32(185,181,167,255));
+            iron=Finish(null,new Color32(54,48,43,255),.34f);
+            iron.SetFloat("_Metallic",.65f);
+            foreach(var filter in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+            {
+                if(filter.name!="House_1" && filter.name!="House_2") continue;
+                var root=filter.transform.parent;
+                while(root && !root.Find("StoneFoundationPlinth")) root=root.parent;
+                if(!root || !filter.sharedMesh || filter.sharedMesh.subMeshCount!=9) continue;
+                DressHome(filter,root);
+            }
+        }
+
+        void DressHome(MeshFilter f,Transform root)
+        {
+            bool deep=f.name=="House_2";
+            int variant=Mathf.Abs(Mathf.RoundToInt(root.position.x*7+root.position.z*3))%4;
+            var paint=Finish(valley.joinery,new Color32[]{new(91,155,150,255),new(184,103,82,255),
+                new(119,149,103,255),new(119,141,167,255)}[variant]);
+            var plaster=Finish(valley.limewash,new Color32[]{new(222,217,195,255),new(224,201,166,255),
+                new(211,211,194,255),new(205,190,167,255)}[variant]);
+            var glass=Finish(null,new Color32(57,74,81,255),.78f);
+            glass.EnableKeyword("_EMISSION");
+            panes.Add(glass);
+            var renderer=f.GetComponent<MeshRenderer>();
+            var mats=renderer.sharedMaterials;
+            for(int i=0;i<mats.Length;i++)
+            {
+                if(i==2) mats[i]=plaster;
+                else if(mats[i] && mats[i].name.Contains("Planks040")) mats[i]=wood;
+                else if(i==4) mats[i]=glass;
+                else if(i==7 || i==8) mats[i]=stone;
+            }
+            renderer.sharedMaterials=mats;
+            var source=f.sharedMesh;
+            if(source.isReadable)
+            {
+                if(!shells.TryGetValue(source,out var copy))
+                {
+                    copy=Instantiate(source);
+                    copy.name=source.name+" metrical UV";
+                    owned.Add(copy);
+                    var pts=source.vertices;
+                    var normals=source.normals;
+                    var uv=new Vector2[pts.Length];
+                    var local=root.worldToLocalMatrix*f.transform.localToWorldMatrix;
+                    for(int i=0;i<pts.Length;i++)
+                    {
+                        var p=local.MultiplyPoint3x4(pts[i]);
+                        var n=local.MultiplyVector(normals[i]).normalized;
+                        float along=Mathf.Abs(n.x)>Mathf.Abs(n.z)?p.z:p.x;
+                        uv[i]=Mathf.Abs(n.y)>.76f?new Vector2(p.x,p.z)*.55f:new Vector2(p.y,along)*.55f;
+                    }
+                    // Run roof courses horizontally along the ridge.
+                    foreach(int i in source.GetTriangles(5))
+                    {
+                        var p=local.MultiplyPoint3x4(pts[i]);
+                        uv[i]=new Vector2(p.z,p.y*1.24f)*.21f;
+                    }
+                    copy.uv=uv;
+                    copy.RecalculateTangents();
+                    shells.Add(source,copy);
+                }
+                f.sharedMesh=copy;
+            }
+            var plinth=root.Find("StoneFoundationPlinth");
+            plinth.GetComponent<MeshRenderer>().sharedMaterial=stone;
+            float unit=plinth.localScale.x/(deep?4.9f:4.736f);
+            var frame=new Joinery();
+            float wall=deep?2.93f:2.03f;
+            float x=deep?-.09f:0;
+            Bay(frame,x,wall,variant);
+            var pivot=root.Find("IntegratedDoorPivot");
+            if(pivot)
+            {
+                float front=pivot.localPosition.z;
+                Porch(frame,front,wall);
+                var leaf=pivot.Find("DoorLeaf");
+                if(leaf)
+                {
+                    leaf.GetComponent<MeshRenderer>().sharedMaterial=wood;
+                    var door=new Joinery();
+                    for(int i=0;i<7;i++)
+                        door.Box(1,new(.08f+i*.157f,1.05f,.131f),new(.151f,2.08f,.027f));
+                    foreach(float y in new[]{.26f,1.82f})
+                    {
+                        door.Box(2,new(.27f,y,.158f),new(.54f,.064f,.024f));
+                        for(int i=0;i<3;i++)
+                            door.Box(2,new(.06f+.19f*i,y,.178f),new(.029f,.031f,.022f));
+                    }
+                    door.Box(2,new(.94f,1.05f,.15f),new(.15f,.31f,.025f));
+                    Install(door,pivot,"Strap hinges",1,paint,glass);
+                }
+            }
+            Install(frame,root,"Glazed bay",unit,paint,glass);
+            Homes++;
+        }
+
+        void Install(Joinery parts,Transform parent,string label,float scale,Material paint,Material glass)
+        {
+            var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
+            go.transform.SetParent(parent,false);
+            go.transform.localScale=Vector3.one*scale;
+            var mesh=parts.Build(label);
+            owned.Add(mesh);
+            go.GetComponent<MeshFilter>().sharedMesh=mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterials=parts.door?
+                new[]{wood,paint,iron}:new[]{wood,paint,iron,glass,stone};
+        }
+
+        void Update()
+        {
+            var hub=WorldEngineHub.Instance;
+            if(!hub || hub.Core==null) return;
+            float hour=hub.Core.TimeOfDayHours;
+            for(int i=0;i<panes.Count;i++)
+            {
+                float evening=Mathf.InverseLerp(17.6f+i%4*.31f,19.4f+i%4*.31f,hour);
+                float dawn=1-Mathf.InverseLerp(5.4f,7.1f,hour);
+                panes[i].SetColor("_EmissionColor",new Color(1,.48f,.16f)*Mathf.Max(evening,dawn)*(.72f+.19f*(i%3)));
+            }
+        }
+
+        void OnDestroy(){foreach(var o in owned) if(o) Destroy(o);}
+
+        static void Porch(Joinery p,float z,float wall)
+        {
+            float depth=z-wall+.38f;
+            for(int s=-1;s<=1;s+=2)
+            {
+                p.Box(4,new(s*.72f,1.04f,z+.1f-depth*.5f),new(.276f,2.1f,depth));
+                p.Box(0,new(s*.633f,1.1f,z+.12f),new(.148f,2.2f,.17f));
+                p.Box(4,new(s*.66f,.26f,z+.145f),new(.225f,.41f,.25f));
+            }
+            p.Box(0,new(0,2.28f,z-.14f),new(1.77f,.16f,.76f));
+            p.Box(4,new(0,.06f,z+.12f),new(1.79f,.24f,.73f));
+            p.Box(4,new(0,-.018f,z+.58f),new(1.95f,.23f,.36f));
+        }
+
+        static void Bay(Joinery p,float x,float z,int variant)
+        {
+            var c=new Vector3(x,3.38f,z+.36f);
+            void Part(int m,float u,float y,float d,float w,float h,float t,float tilt=0)
+                =>p.Box(m,c+new Vector3(u,y,d),new Vector3(w,h,t),tilt);
+            Part(0,0,0,-.168f,1.72f,1.42f,.43f);
+            Part(3,0,0,.055f,1.48f,1.21f,.037f);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Part(0,s*.775f,0,.101f,.1f,1.43f,.16f);
+                Part(0,0,s*.65f,.105f,1.6f,.106f,.15f);
+                Part(0,s*.367f,0,.104f,.029f,1.22f,.055f);
+                Part(0,0,s*.203f,.108f,1.49f,.03f,.06f);
+                for(int j=0;j<4;j++) Part(1,s*(.91f+j*.119f),0,.032f,.114f,1.34f,.07f);
+                foreach(float y in new[]{-.47f,.47f})
+                {
+                    Part(0,s*1.09f,y,.08f,.5f,.068f,.052f);
+                    Part(2,s*.97f,y,.116f,.26f,.037f,.025f);
+                }
+                Part(0,s*.63f,-.847f,-.04f,.13f,.33f,.45f);
+                Part(0,s*.63f,-.99f,-.11f,.135f,.16f,.39f);
+            }
+            Part(0,0,0,.115f,.084f,1.29f,.113f);
+            Part(4,0,-.721f,-.045f,1.96f,.102f,.62f);
+            for(int i=0;i<3;i++)
+                Part(2,0,.885f-.061f*i,-.268f+.247f*i,2.07f,.046f,.29f,14);
+            Part(0,0,.69f,.267f,2.09f,.11f,.074f);
+            if(variant%2==0)
+                Part(1,0,-.54f,.24f,1.58f,.18f,.18f);
+        }
+
+        // Batch trim into a mesh per moving part. UVs follow the long axis of each board.
+        sealed class Joinery
+        {
+            readonly List<Vector3> vertices=new();
+            readonly List<Vector2> uv=new();
+            readonly List<int>[] triangles={new(),new(),new(),new(),new()};
+            public bool door=>triangles[4].Count==0;
+            public void Box(int slot,Vector3 center,Vector3 size,float pitch=0)
+            {
+                var rot=Quaternion.Euler(pitch,0,0);
+                var x=rot*Vector3.right*size.x;
+                var y=rot*Vector3.up*size.y;
+                var z=rot*Vector3.forward*size.z;
+                void Face(Vector3 offset,Vector3 a,Vector3 b)
+                {
+                    int n=vertices.Count;
+                    var start=center+(offset-a-b)*.5f;
+                    vertices.Add(start); vertices.Add(start+a); vertices.Add(start+b); vertices.Add(start+a+b);
+                    float u=a.magnitude*.65f,v=b.magnitude*.65f;
+                    Vector2 p=new(center.y*.47f,center.x*.53f);
+                    Vector2 l=(u>=v?Vector2.right:Vector2.up)*u;
+                    Vector2 h=(u>=v?Vector2.up:Vector2.right)*v;
+                    uv.Add(p);uv.Add(p+l);uv.Add(p+h);uv.Add(p+l+h);
+                    triangles[slot].AddRange(new[]{n,n+1,n+2,n+2,n+1,n+3});
+                }
+                Face(z,x,y); Face(-z,-x,y); Face(x,y,z); Face(-x,-y,z); Face(y,z,x); Face(-y,-z,x);
+            }
+            public Mesh Build(string label)
+            {
+                var m=new Mesh{name=label};
+                m.SetVertices(vertices);m.SetUVs(0,uv);
+                m.subMeshCount=door?3:5;
+                for(int i=0;i<m.subMeshCount;i++) m.SetTriangles(triangles[i],i);
+                m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
+                return m;
+            }
+        }
+    }
+}

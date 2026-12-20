@@ -114,6 +114,7 @@ namespace Echoverse.World
             string[] names={"Bell Square","Bell Square","Orchard End","Mill Hill"};
             BuildHamlet(valley,sites[2],names[2],false,timber);
             BuildHamlet(valley,sites[3],names[3],true,timber);
+            gameObject.AddComponent<CottageWorkshop>().Dress(valley);
             for (int side = 0; side < sites.Length; side++)
             {
                 var site=sites[side];
