@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **391** (`387` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **398** (`394` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -390,8 +390,15 @@ Total Indexed Items: **391** (`387` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-384` | `20261220_233955_VISUAL_ORIGINAL_Harness_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Harness period art review |
 | `DF-385` | `20261220_233955_VISUAL_ORIGINAL_Saddle_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Saddle period art review |
 | `DF-386` | `20261220_233956_VISUAL_ORIGINAL_Rider_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rider period art review |
-| `DF-387` | `20261220_234019_VISUAL_ORIGINAL_RightBoot_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightBoot period art review |
-| `DF-388` | `20261220_234019_VISUAL_ORIGINAL_LeftBoot_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftBoot period art review |
-| `DF-389` | `20261220_234019_VISUAL_ORIGINAL_Muzzle_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Muzzle period art review |
-| `DF-390` | `20261220_234020_VISUAL_ORIGINAL_Harness_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Harness period art review |
-| `DF-391` | `20261220_234020_VISUAL_ORIGINAL_Saddle_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Saddle period art review |
+| `DF-387` | `20261220_234019_VISUAL_ORIGINAL_RightBoot_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld Edit Mode reference only RightBoot period art review |
+| `DF-388` | `20261220_234019_VISUAL_ORIGINAL_LeftBoot_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld Edit Mode reference only LeftBoot period art review |
+| `DF-389` | `20261220_234019_VISUAL_ORIGINAL_Muzzle_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld Edit Mode reference only Muzzle period art review |
+| `DF-390` | `20261220_234020_VISUAL_ORIGINAL_Harness_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld Edit Mode reference only Harness period art review |
+| `DF-391` | `20261220_234020_VISUAL_ORIGINAL_Saddle_53be1f3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld Edit Mode reference only Saddle period art review |
+| `DF-392` | `20261220_234159_VISUAL_ORIGINAL_Harness_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Harness period art review |
+| `DF-393` | `20261220_234159_VISUAL_ORIGINAL_Saddle_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Saddle period art review |
+| `DF-394` | `20261220_234201_VISUAL_ORIGINAL_RightBoot_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightBoot period art review |
+| `DF-395` | `20261220_234201_VISUAL_ORIGINAL_LeftBoot_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftBoot period art review |
+| `DF-396` | `20261220_234201_VISUAL_ORIGINAL_Muzzle_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Muzzle period art review |
+| `DF-397` | `20261220_234202_VISUAL_ORIGINAL_Rider_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rider period art review |
+| `DF-398` | `20261220_234230_VISUAL_ORIGINAL_Equine_3307ccc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53be1f3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Equine period art review |
