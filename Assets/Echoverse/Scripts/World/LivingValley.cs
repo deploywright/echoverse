@@ -66,10 +66,13 @@ namespace Echoverse.World
             // Keep the authored boulder and its collider together, outside the riding lane.
             if (mountain)
             {
-                var boulder=mountain.transform.Find("Boulder_01");
-                if (boulder && Vector2.Distance(new Vector2(boulder.position.x,boulder.position.z),
-                    new Vector2(142,128))<.5f)
+                foreach(Transform boulder in mountain.transform)
+                {
+                    var p=boulder.position;
+                    if (boulder.name!="Boulder_01" || Vector2.Distance(new Vector2(p.x,p.z),
+                        new Vector2(142,128))>=.5f) continue;
                     boulder.position=new Vector3(151,Ground(151,125)-.35f,125);
+                }
             }
             Plant();
             gameObject.AddComponent<Orchard>().Grow(pearBark);

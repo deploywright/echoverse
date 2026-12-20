@@ -1189,6 +1189,10 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsNotNull(grass);
             Assert.GreaterOrEqual(grass.targetGrassClumps, 68000);
 
+            Physics.SyncTransforms();
+            Assert.IsFalse(Physics.OverlapSphere(new Vector3(142,28,128),2.5f)
+                .Any(c=>c.name=="Boulder_01"), "The second switchback is obstructed.");
+
             // Check both sides of the old z=165 interpolation boundary and the tile seam.
             foreach (float x in new[] {-80.25f, -30.4f, -.01f, .01f, 48.46f, 96.91f, 112.21f})
             {
