@@ -214,6 +214,29 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float3 R = reflect(-V, N);
                 half3 skyRefl = GlossyEnvironmentReflection(R, 0.05h, 1.0h) * dayNightVis;
 
+                // Trace the visible banks on the high lake only. Fade to sky near screen edges.
+                if (IN.posWS.y > 36 && _ValleyIceCoverage < 0.95 && NoV < 0.8)
+                {
+                    float3 ray = reflect(-V, normalize(lerp(float3(0,1,0), N, 0.24)));
+                    float travel = 0.8;
+                    [loop] for (int stepIndex = 0; stepIndex < 16; ++stepIndex)
+                    {
+                        float4 clip = TransformWorldToHClip(IN.posWS + travel * ray);
+                        if (clip.w < 0.01) break;
+                        float2 uv = ComputeScreenPos(clip).xy / clip.w;
+                        float border = min(min(uv.x,uv.y),min(1-uv.x,1-uv.y));
+                        if (border <= 0) break;
+                        float depth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                        float delta = clip.w - depth;
+                        if (delta > 0 && delta < travel * 0.36 && depth > IN.eyeDepth)
+                        {
+                            half3 bank = SampleSceneColor(uv);
+                            skyRefl = lerp(skyRefl, bank * half3(0.65,0.82,0.87), smoothstep(0,0.07,border)*0.86);
+                            break;
+                        }
+                        travel *= 1.43;
+                    }
+                }
                 half3 waterCol = lerp(transmitted, skyRefl, saturate(fresnel * 0.85));
 
                 // Raindrop concentric rings on open water
