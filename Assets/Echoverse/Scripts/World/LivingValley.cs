@@ -18,6 +18,7 @@ namespace Echoverse.World
             if (!north) return;
             BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
             Plant();
+            gameObject.AddComponent<VillageMarket>();
         }
 
         void BuildPass(Material terrain)
