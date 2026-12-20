@@ -13,6 +13,7 @@ Shader "Echoverse/ValleyWaterDynamic"
         _ShoreFeather ("Shoreline Feather", Float) = 0.28
         _ShoreFoamStrength ("Shore Foam Strength", Range(0, 1)) = 1
         _ShoreFoamBreakup ("Shore Foam Breakup", Range(0, 1)) = 0
+        _GorgeSpan ("Crest Z, impact Z, unused, enabled", Vector) = (0,0,0,0)
         _CascadeBreakup ("Cascade Stream Breakup", Range(0, 1)) = 0
         _CascadeImpact ("Cascade Impact XZ, Radius, Strength", Vector) = (0, 0, 1, 0)
     }
@@ -67,6 +68,7 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float _ShoreFeather;
                 float _ShoreFoamStrength;
                 float _ShoreFoamBreakup;
+                float4 _GorgeSpan;
                 float _CascadeBreakup;
                 float4 _CascadeImpact;
             CBUFFER_END
@@ -131,6 +133,14 @@ Shader "Echoverse/ValleyWaterDynamic"
                 // ================= WATERFALL ROARING CASCADE BRANCH =================
                 if (_IsWaterfall > 0.5)
                 {
+                    // The sculpted core uses tiled downhill UVs, the side sheets use
+                    // normalized uphill UVs. Use one common height along the gorge.
+                    if (_GorgeSpan.w > 0.5)
+                    {
+                        IN.uv.y = saturate((IN.posWS.z-_GorgeSpan.y)/max(.01,_GorgeSpan.x-_GorgeSpan.y));
+                        float eddy = vnoise(float2(IN.posWS.x*.62, IN.uv.y*9+_Time.y*.8));
+                        IN.uv.x += .07*(eddy-.5);
+                    }
                     float speed = 0.75 + _ValleyWaterFlow * 1.15;
                     float2 uvA = float2(IN.uv.x * 3.5, IN.uv.y * 5.2 + _Time.y * speed * 1.45);
                     float2 uvB = float2(IN.uv.x * 6.0 + 0.25, IN.uv.y * 8.5 + _Time.y * speed * 2.15);
@@ -169,6 +179,23 @@ Shader "Echoverse/ValleyWaterDynamic"
                     wfCol = MixFog(wfCol, IN.fogCoord);
                     half wfAlpha = saturate(lerp(0.52h, 0.94h, foamAmount)) * edgeBreak * topBottomFade;
                     wfAlpha *= lerp(1.0, lerp(0.12, 0.80, ribbons), _CascadeBreakup);
+                    if (_GorgeSpan.w > .5)
+                    {
+                        // Correlate gaps across layers in world space. Fixed shelves
+                        // split the flow while finer bubbles travel downstream.
+                        float x = IN.posWS.x;
+                        float h = IN.uv.y;
+                        float rock = vnoise(float2(x*.7 + .42*sin(h*13),h*3));
+                        float run = h*19 + _Time.y*speed*3.6;
+                        float roll = vnoise(float2(x*2.7,run));
+                        float fleck = vnoise(float2(x*11,run*4));
+                        float chute = smoothstep(.24,.69,rock*.72 + roll*.17 + turbulent*.18);
+                        float froth = smoothstep(.34,.84,roll*.42+fleck*.23+turbulent*.35+plungeBoost*.45);
+                        float shade = .63 + .28*chute + .11*fleck;
+                        wfCol = lerp(coreAqua*.59,foamLit, froth)*shade + mainLight.color*wfSpec;
+                        wfCol = MixFog(wfCol, IN.fogCoord);
+                        wfAlpha = edgeBreak * topBottomFade * (.09 + .82*chute) * (.42 + .51*froth);
+                    }
                     return half4(wfCol, wfAlpha);
                 }
 

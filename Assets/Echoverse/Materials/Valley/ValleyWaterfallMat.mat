@@ -41,6 +41,7 @@ Material:
     - _IsWaterfall: 1
     - _ShoreFeather: 0.52
     m_Colors:
+    - _GorgeSpan: {r: 91.5, g: 57.5, b: 0, a: 1}
     - _DeepColor: {r: 0.32, g: 0.62, b: 0.74, a: 0.92}
     - _FoamColor: {r: 0.92, g: 0.96, b: 1, a: 0.92}
     - _ShallowColor: {r: 0.72, g: 0.88, b: 0.96, a: 0.88}
