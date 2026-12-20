@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **356** (`352` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **363** (`359` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -360,3 +360,10 @@ Total Indexed Items: **356** (`352` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-354` | `20261220_232547_VISUAL_ORIGINAL_West_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode West period art review |
 | `DF-355` | `20261220_232549_VISUAL_ORIGINAL_Lantern_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lantern period art review |
 | `DF-356` | `20261220_232549_VISUAL_ORIGINAL_Homestead_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
+| `DF-357` | `20261220_232724_VISUAL_ORIGINAL_Portrait_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-358` | `20261220_232724_VISUAL_ORIGINAL_Profile_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-359` | `20261220_232725_VISUAL_ORIGINAL_Harness_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Harness period art review |
+| `DF-360` | `20261220_232725_VISUAL_ORIGINAL_Saddle_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Saddle period art review |
+| `DF-361` | `20261220_232727_VISUAL_ORIGINAL_Rider_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rider period art review |
+| `DF-362` | `20261220_232728_VISUAL_ORIGINAL_Harness_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Harness period art review |
+| `DF-363` | `20261220_232728_VISUAL_ORIGINAL_Saddle_7f7cbcf.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Saddle period art review |
