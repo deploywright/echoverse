@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **533** (`529` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **539** (`535` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -537,3 +537,9 @@ Total Indexed Items: **533** (`529` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-531` | `20261221_023025_VISUAL_ORIGINAL_BoatWest_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BoatWest period art review |
 | `DF-532` | `20261221_023026_VISUAL_ORIGINAL_Ridge_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Ridge period art review |
 | `DF-533` | `20261221_023026_VISUAL_ORIGINAL_Summits_c3310af.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c3310af` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summits period art review |
+| `DF-534` | `20261221_023248_VISUAL_ORIGINAL_DockNorth_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode DockNorth period art review |
+| `DF-535` | `20261221_023249_VISUAL_ORIGINAL_BoatWest_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BoatWest period art review |
+| `DF-536` | `20261221_023249_VISUAL_ORIGINAL_Ridge_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Ridge period art review |
+| `DF-537` | `20261221_023249_VISUAL_ORIGINAL_Summits_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Summits period art review |
+| `DF-538` | `20261221_023317_VISUAL_ORIGINAL_Shelf_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Shelf period art review |
+| `DF-539` | `20261221_023317_VISUAL_ORIGINAL_SnowLines_bbbe26c.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `bbbe26c` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SnowLines period art review |
