@@ -12,35 +12,57 @@ namespace Echoverse.World
         Mesh source;
         Material skin, hide, brass, felt, linen;
         Texture2D weave;
-        SkinnedMeshRenderer lead;
-        Material complexion, eyes;
-        Vector2 fixation;
-        float focusTime;
-        readonly System.Random gazeIntervals=new(1817);
-        float blinkTimer=2.1f;
-        readonly System.Random blinkIntervals=new(1821);
+        readonly List<FaceMotion> portraits = new();
+        Texture2D iris;
+
+        sealed class FaceMotion
+        {
+            readonly SkinnedMeshRenderer lead;
+            readonly Material complexion, eyes;
+            readonly System.Random gazeIntervals, blinkIntervals;
+            Vector2 fixation;
+            float focusTime, blinkTimer;
+
+            public FaceMotion(SkinnedMeshRenderer renderer, Material skin, Material gaze, int id)
+            {
+                lead=renderer;
+                complexion=skin;
+                eyes=gaze;
+                gazeIntervals=new System.Random(1817+id*53);
+                blinkIntervals=new System.Random(1821+id*97);
+                blinkTimer=id==0?2.1f:.3f+(id*1.73f)%4.5f;
+                focusTime=(id*.63f)%2;
+            }
+
+            public void Tick(float sun)
+            {
+                if(!lead || !lead.isVisible) return;
+                complexion.SetColor("_EmissionColor",new Color(.082f,.039f,.02f)*sun);
+                // Both eyes share a fixation. Short saccades alternate with a longer forward gaze.
+                focusTime-=Time.deltaTime;
+                if(focusTime<=0)
+                {
+                    bool forward=gazeIntervals.NextDouble()<.48;
+                    focusTime=forward?1.6f: .45f+(float)gazeIntervals.NextDouble()*1.15f;
+                    fixation=forward?Vector2.zero:new Vector2(
+                        ((float)gazeIntervals.NextDouble()-.5f)*.187f,
+                        ((float)gazeIntervals.NextDouble()-.5f)*.049f);
+                }
+                eyes.mainTextureOffset=Vector2.MoveTowards(eyes.mainTextureOffset,fixation,Time.deltaTime*1.45f);
+                blinkTimer-=Time.deltaTime;
+                if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
+                float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
+                lead.SetBlendShapeWeight(0,100*Mathf.SmoothStep(0,1,blink));
+            }
+        }
 
         void LateUpdate()
         {
-            if(!lead || WorldEngineHub.Instance.Core.LegacyEngine.Clock.IsPaused) return;
-            float sun=Mathf.Clamp01((WorldEngineHub.Instance.Core.TimeOfDayHours-6)*.5f)
-                *Mathf.Clamp01((19-WorldEngineHub.Instance.Core.TimeOfDayHours)*.5f);
-            complexion.SetColor("_EmissionColor",new Color(.082f,.039f,.02f)*sun);
-            // Both eyes share a fixation. Short saccades alternate with a longer forward gaze.
-            focusTime-=Time.deltaTime;
-            if(focusTime<=0)
-            {
-                bool forward=gazeIntervals.NextDouble()<.48;
-                focusTime=forward?1.6f: .45f+(float)gazeIntervals.NextDouble()*1.15f;
-                fixation=forward?Vector2.zero:new Vector2(
-                    ((float)gazeIntervals.NextDouble()-.5f)*.187f,
-                    ((float)gazeIntervals.NextDouble()-.5f)*.049f);
-            }
-            eyes.mainTextureOffset=Vector2.MoveTowards(eyes.mainTextureOffset,fixation,Time.deltaTime*1.45f);
-            blinkTimer-=Time.deltaTime;
-            if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
-            float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
-            lead.SetBlendShapeWeight(0,100*Mathf.SmoothStep(0,1,blink));
+            var hub=WorldEngineHub.Instance;
+            if(!hub || hub.Core==null || hub.Core.LegacyEngine.Clock.IsPaused) return;
+            float sun=Mathf.Clamp01((hub.Core.TimeOfDayHours-6)*.5f)
+                *Mathf.Clamp01((19-hub.Core.TimeOfDayHours)*.5f);
+            foreach(var motion in portraits) motion.Tick(sun);
         }
 
         public void Fit(Transform actor, int style, Color colour)
@@ -65,7 +87,7 @@ namespace Echoverse.World
                 linen = Fabric(0xE7D4AC,0.22f);
             }
             var assets=GetComponent<LivingValley>();
-            bool portrait=style==0 && assets && assets.portrait && assets.portrait.isReadable && assets.complexion && assets.pores;
+            bool portrait=assets && assets.portrait && assets.portrait.isReadable && assets.complexion && assets.pores;
             int cut = style;
             if (!cuts.TryGetValue(cut,out var mesh))
             {
@@ -86,10 +108,9 @@ namespace Echoverse.World
                 face.EnableKeyword("_NORMALMAP");
                 face.SetTexture("_EmissionMap",assets.complexion);
                 face.EnableKeyword("_EMISSION");
-                complexion=face;
-                eyes=Fabric(0xFFFFFF,.68f);
-                var map=ValleyPortrait.Iris();
-                owned.Add(map);
+                var eyes=Fabric(0xFFFFFF,.68f);
+                if(!iris){iris=ValleyPortrait.Iris();owned.Add(iris);}
+                var map=iris;
                 eyes.mainTexture=map;
                 eyes.SetTexture("_EmissionMap",map);
                 eyes.SetColor("_EmissionColor",new Color(.085f,.08f,.076f));
@@ -99,7 +120,19 @@ namespace Echoverse.World
                 materials[10]=Fabric(0x65452F,.25f);
                 materials[8]=face;materials[9]=eyes;
                 r.sharedMaterials=materials;
-                lead=r;
+                if(style>0)
+                {
+                    face.color=(style%4) switch
+                    {
+                        1 => new Color32(235,192,151,255),
+                        2 => new Color32(255,224,201,255),
+                        3 => new Color32(197,145,105,255),
+                        _ => new Color32(248,202,166,255)
+                    };
+                    eyes.color=style%2==0?new Color32(244,209,173,255):Color.white;
+                    materials[10].color=Color.Lerp(materials[7].color,Color.white,.14f);
+                }
+                portraits.Add(new FaceMotion(r,face,eyes,style));
             }
             var props = new MaterialPropertyBlock();
             props.SetColor("_ClothDye",colour);
@@ -125,7 +158,7 @@ namespace Echoverse.World
             int head=Bone("Head"), spine=Bone("Spine"), waist=Bone("Spine02");
             var points = new List<Vector3>(original.vertices);
             // Taper the change away from the collar and hat so both still fit.
-            for(int i=0;style>0 && i<points.Count;i++)
+            for(int i=0;!portrait && style>0 && i<points.Count;i++)
             {
                 var p=points[i];
                 if(p.y<1.51f || p.y>1.7f || Mathf.Abs(p.x)>.13f) continue;
@@ -219,10 +252,10 @@ namespace Echoverse.World
                 float radius=i==0?.027f:.010f;
                 Turn(3,waist,0,new(y-radius,0,0,z),new(y,radius,.01f,z),new(y+radius,0,0,z));
             }
-            if(cut==2 || cut==4)
+            if(!portrait && (cut==2 || cut==4))
                 Turn(7,head,0,new(1.465f+.014f*(style%3),.024f,.021f,.157f),new(1.505f,.063f,.051f,.143f),
                     new(1.55f,.084f,.073f,.129f),new(1.58f,.079f,.058f,.127f));
-            if(portrait)
+            if(portrait && style==0)
             {
                 millinery=true;
                 Turn(4,head,0,new(1.702f,.072f,.091f,.071f),new(1.7f,.125f,.143f,.071f),
@@ -244,7 +277,7 @@ namespace Echoverse.World
                 new(1.712f+crown,0,0,.077f));
             Turn(2,head,0,new(1.72f,.13f,.148f,.077f),new(1.748f,.126f,.142f,.077f));
             }
-            var blink=portrait?ValleyPortrait.Append(portrait,head,points,weights,uv,faces):null;
+            var blink=portrait?ValleyPortrait.Append(portrait,style,head,points,weights,uv,faces):null;
             var mesh=new Mesh{name="Valley coat "+cut};
             if(points.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(points);

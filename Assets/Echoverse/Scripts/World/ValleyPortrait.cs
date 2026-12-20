@@ -48,10 +48,10 @@ namespace Echoverse.World
 
         // Scatter tapered locks by triangle area, so the density does not
         // depend on tessellation. Use scan coordinates to separate ears and lips.
-        static void Groom(Vector3[] v,int[] triangles,BoneWeight weight,List<Vector3> points,
+        static void Groom(int style,Vector3[] v,int[] triangles,BoneWeight weight,List<Vector3> points,
             List<BoneWeight> weights,List<Vector2> uv,List<int>[] faces)
         {
-            var rng=new System.Random(1809);
+            var rng=new System.Random(1809+style*71);
             float Next()=>(float)rng.NextDouble();
             for(int i=0;i<triangles.Length;i+=3)
             {
@@ -63,7 +63,7 @@ namespace Echoverse.World
                 var center=(a+b+c)/3;
                 if(center.y<-.87f || center.y>3.05f) continue;
                 if(Vector3.Dot(normal,new Vector3(center.x,0,center.z))<0) normal=-normal;
-                int samples=Mathf.FloorToInt(area*650+Next());
+                int samples=Mathf.FloorToInt(area*(style==0?650:235)+Next());
                 for(int j=0;j<samples;j++)
                 {
                     float u=Next(),t=Next();
@@ -76,9 +76,18 @@ namespace Echoverse.World
                     bool beard=p.y>-.77f && p.y<.051f+x*.63f+Next()*.095f && p.z>.85f && p.z>1.71f-x*.48f
                         && (p.y<.04f || x>.59f);
                     bool upperLip=p.y>.53f-.28f*x && p.y<.74f-.22f*x+Next()*.044f && x<.62f && p.z>2;
+                    if(style!=0)
+                    {
+                        // Vary the hairline, moustache and cheek coverage independently.
+                        if(style%4==1) beard=upperLip=false;
+                        if(style%4==2) beard=false;
+                        if(style%4==3) beard &= x<.57f || p.y<-.25f;
+                        if(style%3==0) temple &= p.y>1.35f;
+                    }
                     if(!scalp && !temple && !beard && !upperLip) continue;
                     Vector3 root=Fit(p);
                     float length=(scalp?.031f:temple?.016f:upperLip?.008f:.014f)*(.56f+Next()*.71f);
+                    if(style!=0 && beard) length*=.64f+.29f*(style%5);
                     var direction=new Vector3(side*(upperLip?.8f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
                     var end=root+(direction.normalized+normal*.27f)*length;
                     var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
@@ -92,9 +101,10 @@ namespace Echoverse.World
             }
         }
 
-        public static Vector3[] Append(Mesh scan,int head,List<Vector3> points,List<BoneWeight> weights,
+        public static Vector3[] Append(Mesh scan,int style,int head,List<Vector3> points,List<BoneWeight> weights,
             List<Vector2> uv,List<int>[] faces)
         {
+            int first=points.Count;
             var v=scan.vertices;
             var tex=scan.uv;
             var indices=scan.triangles;
@@ -118,7 +128,7 @@ namespace Echoverse.World
 
             // Project a curved eye surface onto the closed scan. Keep the upper
             // and lower rim constrained to its skin as the blink shape closes.
-            Groom(v,indices,weight,points,weights,uv,faces);
+            Groom(style,v,indices,weight,points,weights,uv,faces);
             int firstEye=points.Count;
             var closed=new List<Vector3>();
             for(int side=-1;side<=1;side+=2)
@@ -170,6 +180,31 @@ namespace Echoverse.World
             }
             var delta=new Vector3[points.Count];
             closed.CopyTo(delta,firstEye);
+            if(style>0)
+            {
+                // Deform skin, attached hair, open eye and closed eyelid in one space.
+                // Taper at the neck and temples to retain the shared hat and collar fit.
+                Vector3 Shape(Vector3 p)
+                {
+                    float Band(float center,float spread) => Mathf.SmoothStep(0,1,1-Mathf.Abs(p.y-center)/spread);
+                    float jaw=Band(1.558f,.056f);
+                    float cheek=Band(1.615f,.058f);
+                    float eyes=Band(1.639f,.027f);
+                    float nose=Band(1.607f,.034f)*Mathf.InverseLerp(.165f,.19f,p.z);
+                    float mouth=Band(1.57f,.022f)*Mathf.InverseLerp(.14f,.18f,p.z);
+                    p.x*=1+jaw*(style%4-1.5f)*.112f+cheek*((style*5)%7-3)*.034f
+                        +eyes*(style%3-1)*.06f+nose*(style%5-2)*.11f;
+                    p.z+=nose*((style*3)%7-3)*.0035f+jaw*(style%3-1)*.006f;
+                    p.y+=eyes*((style*7)%5-2)*.0016f+mouth*(style%3-1)*.003f;
+                    return p;
+                }
+                for(int i=first;i<points.Count;i++)
+                {
+                    var original=points[i];
+                    points[i]=Shape(original);
+                    if(i>=firstEye) delta[i]=Shape(original+delta[i])-points[i];
+                }
+            }
             return delta;
         }
     }
