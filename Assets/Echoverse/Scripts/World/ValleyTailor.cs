@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Echoverse.World
+{
+    // Generate in the explorer's bind space, retaining its skeleton, hands, boots and animation clips.
+    // All additions live on the original renderer so first-person visibility still works.
+    public sealed class ValleyTailor : MonoBehaviour
+    {
+        readonly List<Object> owned = new();
+        readonly Dictionary<int,Mesh> cuts = new();
+        Mesh source;
+        Material skin, hide, brass, felt, linen;
+        Texture2D weave;
+
+        public void Fit(Transform actor, int style, Color colour)
+        {
+            var r = actor.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (!r || !r.sharedMesh.isReadable) return;
+            if (!source)
+            {
+                source = r.sharedMesh;
+                skin = r.sharedMaterial;
+                weave = new Texture2D(128,128,TextureFormat.RGBA32,true);
+                owned.Add(weave);
+                var rand = new System.Random(1805);
+                for(int y=0;y<128;y++)
+                    for(int x=0;x<128;x++)
+                        weave.SetPixel(x,y,Color.white*(0.78f+(float)rand.NextDouble()*0.16f+((x+y)%4==0?0.06f:0)));
+                weave.Apply(true,true);
+                hide = Fabric(0x562F1B,0.39f);
+                brass = Fabric(0xD6A354,0.62f);
+                brass.SetFloat("_Metallic",0.7f);
+                felt = Fabric(0x392C25,0.16f);
+                linen = Fabric(0xE7D4AC,0.22f);
+            }
+            int cut = style % 5;
+            if (!cuts.TryGetValue(cut,out var mesh))
+            {
+                mesh = Tailor(source,r.bones,cut);
+                owned.Add(mesh);
+                cuts[cut] = mesh;
+            }
+            var wool = Fabric(0xffffff,0.18f);
+            wool.color = colour;
+            r.sharedMesh = mesh;
+            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen};
+            var props = new MaterialPropertyBlock();
+            props.SetColor("_ClothDye",colour);
+            r.SetPropertyBlock(props,0);
+
+        }
+
+        Material Fabric(int rgb,float gloss)
+        {
+            var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            owned.Add(m);
+            m.color = new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+            m.mainTexture = weave;
+            m.SetFloat("_Smoothness",gloss);
+            m.SetFloat("_Cull",0);
+            return m;
+        }
+
+        static Mesh Tailor(Mesh original,Transform[] bones,int cut)
+        {
+            int Bone(string name) => System.Array.FindIndex(bones,b=>b.name==name);
+            int hips=Bone("Hips"), head=Bone("Head"), spine=Bone("Spine"), waist=Bone("Spine02");
+            var points = new List<Vector3>(original.vertices);
+            var weights = new List<BoneWeight>(original.boneWeights);
+            var uv = new List<Vector2>(original.uv);
+            var faces = new List<int>[6];
+            for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
+            var tris = original.triangles;
+            for(int i=0;i<tris.Length;i+=3)
+            {
+                Vector3 p = (points[tris[i]]+points[tris[i+1]]+points[tris[i+2]])/3;
+                if(p.y>1 && p.y<1.59f && p.z < -0.07f && Mathf.Abs(p.x)<0.226f) continue;
+                for(int j=0;j<3;j++) faces[0].Add(tris[i+j]);
+            }
+            // Profile samples are (height, half width, half depth, sagittal offset).
+            void Turn(int slot,int bone,float dx,params Vector4[] profile)
+            {
+                const int steps=48;
+                for(int j=0;j<profile.Length;j++)
+                {
+                    var p=profile[j];
+                    for(int i=0;i<=steps;i++)
+                    {
+                        float a=i*Mathf.PI*2/steps;
+                        float fold=slot==1 ? 1+0.017f*Mathf.Sin(11*a+p.x*5) : 1;
+                        int n=points.Count;
+                        points.Add(new Vector3(dx+Mathf.Sin(a)*p.y*fold,p.x,p.w+Mathf.Cos(a)*p.z*fold));
+                        uv.Add(new Vector2(i*3f/steps,p.x*3));
+                        float blend=bone==waist?Mathf.InverseLerp(1.09f,1.39f,p.x):0;
+                        weights.Add(new BoneWeight{boneIndex0=bone,boneIndex1=spine,weight0=1-blend,weight1=blend});
+                        if(i==0||j==0) continue;
+                        int k=n-steps-1;
+                        faces[slot].AddRange(new[]{k-1,k,n,n,n-1,k-1});
+                    }
+                }
+            }
+            float hem=cut==0?0.82f:cut==2?0.74f:0.9f;
+            Turn(1,waist,0,new(hem,.243f,.192f,.079f),new(.97f,.206f,.172f,.084f),
+                new(1.09f,.19f,.17f,.084f),new(1.26f,.213f,.163f,.068f),
+                new(1.39f,.244f,.162f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
+            Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
+            Turn(cut%2==0?4:5,spine,0,new(1.42f,.264f,.186f,.048f),new(1.47f,.22f,.166f,.041f),
+                new(1.51f,.144f,.143f,.046f),new(1.55f,.12f,.12f,.055f),new(1.56f,.09f,.082f,.061f));
+            for(int i=0;i<6;i++)
+            {
+                float y=1.06f+i*.064f,z=i==0?.267f:.26f-i*.009f;
+                float radius=i==0?.027f:.010f;
+                Turn(3,waist,0,new(y-radius,0,0,z),new(y,radius,.01f,z),new(y+radius,0,0,z));
+            }
+            float brim=cut==1?.132f:cut==3?.16f:.215f;
+            float crown=cut==0?.147f:cut==3?.175f:.095f;
+            Turn(cut==1?1:4,head,0,new(1.696f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
+                new(1.712f,brim,brim*1.1f,.077f),new(1.719f,.128f,.145f,.077f),
+                new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),
+                new(1.712f+crown,0,0,.077f));
+            Turn(2,head,0,new(1.72f,.13f,.148f,.077f),new(1.748f,.126f,.142f,.077f));
+            var mesh=new Mesh{name="Valley coat "+cut};
+            mesh.SetVertices(points);
+            mesh.SetUVs(0,uv);
+            mesh.bindposes=original.bindposes;
+            mesh.boneWeights=weights.ToArray();
+            mesh.subMeshCount=faces.Length;
+            for(int i=0;i<faces.Length;i++) mesh.SetTriangles(faces[i],i);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        void OnDestroy() { foreach(var item in owned) if(item) Destroy(item); }
+    }
+}
