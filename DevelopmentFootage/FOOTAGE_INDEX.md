@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **348** (`344` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **356** (`352` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -352,3 +352,11 @@ Total Indexed Items: **348** (`344` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-346` | `20261220_232425_VISUAL_ORIGINAL_Homestead_25e56ac.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `25e56ac` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
 | `DF-347` | `20261220_232445_VISUAL_ORIGINAL_Lantern_25e56ac.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `25e56ac` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lantern period art review |
 | `DF-348` | `20261220_232445_VISUAL_ORIGINAL_Homestead_25e56ac.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `25e56ac` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
+| `DF-349` | `20261220_232540_VISUAL_ORIGINAL_Lantern_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lantern period art review |
+| `DF-350` | `20261220_232540_VISUAL_ORIGINAL_Homestead_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
+| `DF-351` | `20261220_232546_VISUAL_ORIGINAL_Lantern_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lantern period art review |
+| `DF-352` | `20261220_232546_VISUAL_ORIGINAL_Homestead_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
+| `DF-353` | `20261220_232547_VISUAL_ORIGINAL_Entry_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Entry period art review |
+| `DF-354` | `20261220_232547_VISUAL_ORIGINAL_West_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode West period art review |
+| `DF-355` | `20261220_232549_VISUAL_ORIGINAL_Lantern_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lantern period art review |
+| `DF-356` | `20261220_232549_VISUAL_ORIGINAL_Homestead_801cefc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `801cefc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Homestead period art review |
