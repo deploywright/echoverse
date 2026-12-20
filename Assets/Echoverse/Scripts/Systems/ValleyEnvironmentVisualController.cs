@@ -93,8 +93,62 @@ namespace Echoverse.Systems
         private static readonly int PropLightning = Shader.PropertyToID("_ValleyLightningFlash");
         private static readonly int PropNightHdriExp = Shader.PropertyToID("_NightHdriExposure");
 
+        GameObject ledges;
+        Material wetRock;
+
+        // Use the professional gorge's scanned rock variants. The banks are stationary
+        // even when the simulation narrows or completely shuts off the sheet.
+        void BuildLedges()
+        {
+            if (!waterfallSheet || !waterfallSheet.TryGetComponent<MeshFilter>(out var sheet)
+                || !sheet.sharedMesh || sheet.sharedMesh.name != "WaterfallCascade_Pro") return;
+            var gorge = GameObject.Find("RegionC_WaterfallAndStreams");
+            if (!gorge) return;
+            var stones = System.Array.FindAll(gorge.GetComponentsInChildren<MeshFilter>(),
+                f => f.sharedMesh && f.sharedMesh.name.StartsWith("rock_moss_set_01_rock")
+                    && f.GetComponent<MeshRenderer>());
+            if (stones.Length == 0) return;
+
+            ledges = new GameObject("Spillway rock shelves");
+            ledges.transform.SetParent(gorge.transform, false);
+            wetRock = new Material(stones[0].GetComponent<MeshRenderer>().sharedMaterial);
+            wetRock.name = "Wet gorge stone";
+            if (wetRock.HasProperty("_BaseColor")) wetRock.SetColor("_BaseColor",new Color(.52f,.56f,.57f));
+            if (wetRock.HasProperty("_Smoothness")) wetRock.SetFloat("_Smoothness",.51f);
+            var random = new System.Random(817);
+            float Rand(float min,float max) => Mathf.Lerp(min,max,(float)random.NextDouble());
+
+            // Profile matches BuildSculptedCascadeMesh. Bury the back of each shelf
+            // in the slope and let the rough upper faces break the falling water.
+            for (int row=0; row<9; row++)
+            for (int lane=-1; lane<=1; lane++)
+            {
+                float v=(row+Rand(.38f,.62f))/9;
+                float z=91.5f-34*v;
+                float y=38.95f-25.5f*Mathf.Pow(v,1.25f)
+                    +1.15f*Mathf.Sin(v*Mathf.PI*3)*Mathf.Sin(v*Mathf.PI);
+                float x=lane*(3.35f+v*2.4f)+Rand(-.65f,.65f);
+                var source=stones[random.Next(stones.Length)];
+                var mesh=source.sharedMesh;
+                var size=mesh.bounds.size;
+                var item=new GameObject("Gorge shelf "+row+" "+lane);
+                var t=item.transform;
+                t.SetParent(ledges.transform,false);
+                float depth=Mathf.Lerp(2.1f,7.2f,Mathf.Sin(v*Mathf.PI));
+                float width=lane==0?6.3f:Rand(4,6);
+                t.localScale=new Vector3(width/size.x,depth/size.y,Rand(6,8)/size.z);
+                t.rotation=Quaternion.Euler(-Mathf.Lerp(22,48,v),Rand(-16,16),Rand(-14,14))
+                    * Quaternion.Euler(0,random.Next(2)*180,0);
+                float top=lane==0?-.54f:Rand(-.34f,.74f);
+                t.position=new Vector3(x,y+top,z)-t.up*(depth*.47f)-t.TransformVector(mesh.bounds.center);
+                item.AddComponent<MeshFilter>().sharedMesh=mesh;
+                item.AddComponent<MeshRenderer>().sharedMaterial=lane==0?wetRock:source.GetComponent<MeshRenderer>().sharedMaterial;
+            }
+        }
+
         private void Start()
         {
+            BuildLedges();
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             DynamicGI.UpdateEnvironment();
             var hub = WorldEngineHub.Instance;
@@ -104,6 +158,8 @@ namespace Echoverse.Systems
         private void OnDestroy()
         {
             var hub = WorldEngineHub.Instance;
+            if (ledges) Destroy(ledges);
+            if (wetRock) Destroy(wetRock);
             if (hub != null) hub.OnResetVisualsRequested -= HandleResetVisuals;
         }
 

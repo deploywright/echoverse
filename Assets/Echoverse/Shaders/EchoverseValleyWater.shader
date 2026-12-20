@@ -194,7 +194,12 @@ Shader "Echoverse/ValleyWaterDynamic"
                         float shade = .63 + .28*chute + .11*fleck;
                         wfCol = lerp(coreAqua*.59,foamLit, froth)*shade + mainLight.color*wfSpec;
                         wfCol = MixFog(wfCol, IN.fogCoord);
-                        wfAlpha = edgeBreak * topBottomFade * (.09 + .82*chute) * (.42 + .51*froth);
+                        // Keep a continuous translucent feed under the gate and carry
+                        // the aerated toe down to the pool instead of fading above it.
+                        float feed = (1-smoothstep(.18,.46,abs(IN.uv.x-.5))) * smoothstep(.72,.98,h);
+                        float toe = 1-smoothstep(.01,.14,h);
+                        wfAlpha = edgeBreak * max(.46*feed, (.09 + .82*chute) * (.42 + .51*froth));
+                        wfAlpha = max(wfAlpha,edgeBreak*toe*(.32+.35*fleck));
                     }
                     return half4(wfCol, wfAlpha);
                 }
