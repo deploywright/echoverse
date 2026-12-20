@@ -8,6 +8,10 @@ namespace Echoverse.World
     public sealed class ChestnutGroom : MonoBehaviour
     {
         Mesh hair;
+        PlayerCharacterController rider;
+        Transform nose, horse;
+        readonly Transform[] hands=new Transform[2];
+        readonly LineRenderer[] reins=new LineRenderer[2];
         Material dark, warm;
 
         void Start()
@@ -90,6 +94,47 @@ namespace Echoverse.World
             dark.color=new Color32(40,27,20,255);
             warm=new Material(dark){color=new Color32(82,51,31,255)};
             strands.sharedMaterials=new[]{dark,warm};
+            this.horse=horse.transform;
+            rider=FindFirstObjectByType<PlayerCharacterController>();
+            int muzzle=Bone("mouth");
+            if (!rider || muzzle<0) return;
+            nose=bones[muzzle];
+            var skeleton=rider.visualRoot.GetComponentsInChildren<Transform>();
+            for(int i=0;i<2;i++)
+            {
+                hands[i]=System.Array.Find(skeleton,t=>t.name==(i==0?"LeftHand":"RightHand"));
+                var strap=new GameObject("Bridle strap").AddComponent<LineRenderer>();
+                strap.transform.SetParent(obj.transform,false);
+                strap.positionCount=13;
+                strap.widthMultiplier=.016f;
+                strap.numCornerVertices=2;
+                strap.sharedMaterial=dark;
+                strap.useWorldSpace=true;
+                strap.enabled=false;
+                reins[i]=strap;
+            }
+        }
+
+        void LateUpdate()
+        {
+            if(!rider||!nose||!horse) return;
+            for(int i=0;i<2;i++)
+            {
+                if(!hands[i]||!reins[i]) continue;
+                var strap=reins[i];
+                strap.enabled=rider.IsMounted;
+                if(!strap.enabled) continue;
+                float sign=i==0?-1:1;
+                Vector3 start=nose.position+horse.right*(sign*.098f);
+                Vector3 end=hands[i].position+horse.forward*.062f;
+                for(int j=0;j<strap.positionCount;j++)
+                {
+                    float u=j/12f;
+                    var p=Vector3.Lerp(start,end,u);
+                    p+=(horse.right*(sign*.135f)-Vector3.up*.105f)*(4*u*(1-u));
+                    strap.SetPosition(j,p);
+                }
+            }
         }
 
         void OnDestroy()

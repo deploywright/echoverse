@@ -79,7 +79,8 @@ namespace Echoverse.World
                 int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
                 if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
                 if(p.y>1.04f && p.y<1.46f) slot=1;
-                if(p.y>1.44f && p.y<1.63f && p.z<.074f) slot=4;
+                if(p.y>1.44f && p.y<1.63f && (p.z<.074f || Mathf.Abs(p.x)>.09f)) slot=4;
+                if(p.y>1.57f && p.z<-.016f) continue;
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).

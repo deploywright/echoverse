@@ -244,14 +244,14 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 float mudMask = _ValleyMud * saturate(splat.g * 0.9 + splat.b * 1.05 + splat.r * 0.28) * saturate((baseN.y - 0.58) * 2.4) * lerp(0.55, 1.15, mudNoise);
                 mudMask = saturate(mudMask);
                 albedo = lerp(albedo, cMud * 0.72h, mudMask * 0.82h);
-                float dampSpecMask = _ValleyWetness * (1.0 - steepness * 0.35);
+                float dampSpecMask = _ValleyWetness * (1.0 - steepness * 0.35) * lerp(0.42,0.93,mudNoise);
                 albedo *= lerp(1.0h, 0.54h, dampSpecMask * (1.0h - mudMask * 0.25h));
-                smoothness = lerp(smoothness, 0.62h, dampSpecMask);
-                smoothness = lerp(smoothness, 0.72h, mudMask * 0.75h);
+                smoothness = lerp(smoothness, 0.48h, dampSpecMask);
+                smoothness = lerp(smoothness, 0.55h, mudMask * 0.69h);
 
                 // Standing puddles in low flat areas (true specular mirror reflection pools)
                 float puddlePatch = vnoise(IN.posWS.xz * 0.15) * 0.7 + vnoise(IN.posWS.xz * 0.52) * 0.3;
-                float puddleMask = saturate((puddlePatch - (0.94 - _ValleyPuddles * 0.62)) * 6.5) * saturate((baseN.y - 0.94) * 16.0);
+                float puddleMask = saturate((puddlePatch - (0.96 - _ValleyPuddles * 0.38)) * 6.5) * saturate((baseN.y - 0.94) * 16.0);
                 albedo = lerp(albedo, half3(0.06, 0.08, 0.10), puddleMask * 0.72h);
                 smoothness = lerp(smoothness, 0.94h, puddleMask);
                 N = normalize(lerp(N, float3(0, 1, 0), puddleMask * 0.85));
