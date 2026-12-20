@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **204** (`200` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **211** (`207` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -208,3 +208,10 @@ Total Indexed Items: **204** (`200` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-202` | `20261220_180751_VISUAL_ORIGINAL_Market_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market alpine and market review |
 | `DF-203` | `20261220_180752_VISUAL_ORIGINAL_Town_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town alpine and market review |
 | `DF-204` | `20261220_180800_VISUAL_ORIGINAL_Market_d908ca3.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `d908ca3` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market alpine and market review |
+| `DF-205` | `20261220_181706_VISUAL_ORIGINAL_Walker_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Walker pre-1800 art review |
+| `DF-206` | `20261220_181706_VISUAL_ORIGINAL_Back_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Back pre-1800 art review |
+| `DF-207` | `20261220_181706_VISUAL_ORIGINAL_Horse_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Horse pre-1800 art review |
+| `DF-208` | `20261220_181706_VISUAL_ORIGINAL_Road_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Road pre-1800 art review |
+| `DF-209` | `20261220_181707_VISUAL_ORIGINAL_Town_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town pre-1800 art review |
+| `DF-210` | `20261220_181707_VISUAL_ORIGINAL_Lake_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake pre-1800 art review |
+| `DF-211` | `20261220_181707_VISUAL_ORIGINAL_Wide_74fb5b4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `74fb5b4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide pre-1800 art review |
