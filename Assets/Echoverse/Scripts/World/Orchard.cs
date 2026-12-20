@@ -13,7 +13,9 @@ namespace Echoverse.World
 
         Texture2D leaf, peel;
         readonly Mesh[] harvest=new Mesh[3];
-        readonly List<Renderer> crops=new();
+        readonly Mesh[] dormant=new Mesh[3], flowers=new Mesh[3];
+        readonly List<(MeshFilter tree, MeshFilter crop, int variant)> plants=new();
+        Material blossom;
         Material fruit;
         SeasonType? displayed;
 
@@ -23,8 +25,17 @@ namespace Echoverse.World
             if(!hub || hub.Core==null || displayed==hub.Core.Season || !fruit) return;
             displayed=hub.Core.Season;
             fruit.color=displayed==SeasonType.Summer ? new Color32(156,177,66,255) : new Color32(239,178,57,255);
-            foreach(var crop in crops)
-                crop.enabled=displayed==SeasonType.Summer || displayed==SeasonType.Autumn;
+            bool bare=displayed==SeasonType.Winter;
+            bool bloom=displayed==SeasonType.Spring;
+            foreach(var (tree,crop,variant) in plants)
+            {
+                tree.sharedMesh=bare?dormant[variant]:trees[variant];
+                tree.GetComponent<MeshRenderer>().sharedMaterials=bare?new[]{surfaces[0]}:surfaces;
+                crop.sharedMesh=bloom?flowers[variant]:harvest[variant];
+                var renderer=crop.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial=bloom?blossom:fruit;
+                renderer.enabled=!bare;
+            }
         }
 
         // One mesh of hanging fruit per crown variant. Anchor each stem to a real twig.
@@ -86,12 +97,47 @@ namespace Echoverse.World
             return map;
         }
 
+        static Mesh Blossoms(List<Vector3> anchors,int variant)
+        {
+            var points=new List<Vector3>();
+            var triangles=new List<int>();
+            var uv=new List<Vector2>();
+            var rng=new System.Random(904+variant);
+            foreach(var center in anchors)
+            {
+                var axis=Quaternion.Euler(rng.Next(-65,65),rng.Next(360),rng.Next(-45,45));
+                for(int petal=0;petal<5;petal++)
+                {
+                    var q=axis*Quaternion.Euler(0,72*petal,0);
+                    int n=points.Count;
+                    points.Add(center);
+                    uv.Add(Vector2.zero);
+                    for(int i=0;i<=6;i++)
+                    {
+                        float a=(i-3)*.81f;
+                        var rim=new Vector3(.011f*Mathf.Sin(a),.004f+.003f*Mathf.Cos(a),.015f+.012f*Mathf.Cos(a));
+                        points.Add(center+q*rim);
+                        uv.Add(Vector2.up);
+                        if(i>0) triangles.AddRange(new[]{n,n+i,n+i+1});
+                    }
+                }
+            }
+            var mesh=new Mesh{name="Pear blossom "+variant};
+            mesh.SetVertices(points);
+            mesh.SetUVs(0,uv);
+            mesh.SetTriangles(triangles,0);
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
         public void Grow(Texture2D bark)
         {
             surfaces[0]=new Material(Shader.Find("Universal Render Pipeline/Lit"));
             surfaces[0].mainTexture=bark;
             surfaces[0].color=bark?Color.white:new Color32(92,71,51,255);
             leaf=LeafMap();
+            blossom=new Material(surfaces[0]){mainTexture=null,color=new Color32(255,235,226,255)};
+            blossom.SetFloat("_Cull",0);
             fruit=new Material(surfaces[0]);
             peel=new Texture2D(128,128,TextureFormat.RGBA32,true);
             var speckles=new System.Random(1823);
@@ -147,7 +193,7 @@ namespace Echoverse.World
             var crop=cluster.AddComponent<MeshRenderer>();
             crop.sharedMaterial=fruit;
             crop.enabled=false;
-            crops.Add(crop);
+            plants.Add((o.GetComponent<MeshFilter>(),cluster.GetComponent<MeshFilter>(),variant));
             o.AddComponent<MeshRenderer>().sharedMaterials=surfaces;
             var trunk=o.AddComponent<CapsuleCollider>();
             trunk.center=Vector3.up*1.15f;
@@ -158,6 +204,7 @@ namespace Echoverse.World
         Mesh Crown(int variation)
         {
             var anchors=new List<Vector3>();
+            var buds=new List<Vector3>();
             var v=new List<Vector3>();
             var uv=new List<Vector2>();
             var faces=new[]{new List<int>(),new List<int>(),new List<int>(),new List<int>()};
@@ -194,6 +241,7 @@ namespace Echoverse.World
                         var offset=Quaternion.Euler(Next(-80,65),Next(0,360),0)*Vector3.forward*Next(.32f,.96f);
                         var bud=Vector3.Lerp(elbow,end,Next(.64f,1));
                         Branch(bud,bud+offset,.008f,.0018f);
+                        if(k%2==0) buds.Add(bud+offset);
                         if(k==(i+variation)%14 || (j==1 && k==(i+6)%14))
                             anchors.Add(bud+offset*.72f);
                         for(int l=0;l<8;l++)
@@ -214,6 +262,14 @@ namespace Echoverse.World
                     }
                 }
             }
+            flowers[variation]=Blossoms(buds,variation);
+            var winter=new Mesh{name="Dormant pear "+variation};
+            winter.SetVertices(v);
+            winter.SetUVs(0,uv);
+            winter.SetTriangles(faces[0],0);
+            winter.RecalculateNormals();
+            winter.RecalculateTangents();
+            dormant[variation]=winter;
             harvest[variation]=Pears(anchors,variation);
             var mesh=new Mesh{name="Pear crown "+variation};
             mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.subMeshCount=4;
@@ -226,6 +282,9 @@ namespace Echoverse.World
             if(leaf) Destroy(leaf);
             if(peel) Destroy(peel);
             if(fruit) Destroy(fruit);
+            if(blossom) Destroy(blossom);
+            foreach(var m in flowers) if(m) Destroy(m);
+            foreach(var m in dormant) if(m) Destroy(m);
             foreach(var m in harvest) if(m) Destroy(m);
             foreach(var m in trees) if(m) Destroy(m);
             foreach(var m in surfaces) if(m) Destroy(m);
