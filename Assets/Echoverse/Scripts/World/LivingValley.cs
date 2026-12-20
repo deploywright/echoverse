@@ -7,6 +7,7 @@ namespace Echoverse.World
     public sealed class LivingValley : MonoBehaviour
     {
         public GameObject fir, broadleaf, shrub;
+        public GameObject cottage, farmhouse, millHouse, cart, barrel, sacks, bench, lantern, fence, fern, flowers;
         public static bool HasPass { get; private set; }
         static float[] heights;
         const int Columns = 1025;
@@ -53,6 +54,12 @@ namespace Echoverse.World
             BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
             HasPass = true;
             Plant();
+            var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();
+            if(cameraRig)
+            {
+                cameraRig.thirdPersonDistance=3.65f;
+                cameraRig.horseFollowDistance=5.5f;
+            }
             gameObject.AddComponent<VillageMarket>();
         }
 
@@ -136,11 +143,11 @@ namespace Echoverse.World
             foreach (Vector2 point in new Vector2[] {
                 new(77,-73), new(84,-86), new(110,-72), new(112,-82), new(73,-75), new(83,-84), new(87,-55), new(104,-54), new(117,-69),
                 new(118,-88), new(104,-96), new(86,-98), new(71,-87), new(127,-85),
-                new(71,-62), new(114,-101), new(122,-56), new(96,-46) })
+                new(71,-62), new(114,-101), new(122,-56), new(101,-42) })
             {
                 Place(broadleaf,point.x,point.y, Range(6,11));
                 for (int i=0; i<6; i++)
-                    Place(shrub,point.x+Range(-2,2),point.y+Range(-1.6f,1.6f),Range(0.5f,1.25f));
+                    Place(i%3==0 ? flowers : fern,point.x+Range(-2,2),point.y+Range(-1.6f,1.6f),Range(0.34f,0.72f));
             }
         }
 

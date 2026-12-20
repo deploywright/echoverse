@@ -13,7 +13,8 @@ namespace Echoverse.World
             public Animator animator;
             public Transform head, arm;
             public float phase;
-            public Vector3 stall, stop, facing;
+            public Vector3 stall, stop, facing, focus;
+            public string settlement;
             public float wait, pace;
             public bool returning;
         }
@@ -24,6 +25,9 @@ namespace Echoverse.World
         bool sheltered;
         public bool SeekingShelter => sheltered;
         public int AtCover { get; private set; }
+        public int Population => people.Count;
+        public int ShelteredIn(string place) => people.FindAll(p => p.settlement==place &&
+            (p.body.position-p.stall).sqrMagnitude<0.01f).Count;
 
         void Start()
         {
@@ -38,15 +42,21 @@ namespace Echoverse.World
             var cream = Paint(0xF1DCAD);
             var apple = Paint(0xB33B21);
             var pear = Paint(0xC6A536);
-            for (int side = 0; side < 2; side++)
+            var valley=GetComponent<LivingValley>();
+            var sites = new[] {new Vector2(96,-76),new Vector2(96,-76),new Vector2(109,-124),new Vector2(-122,-159)};
+            string[] names={"Bell Square","Bell Square","Orchard End","Mill Hill"};
+            BuildHamlet(valley,sites[2],names[2],false,timber);
+            BuildHamlet(valley,sites[3],names[3],true,timber);
+            for (int side = 0; side < sites.Length; side++)
             {
-                float x = side == 0 ? 86 : 106;
-                float sign = side == 0 ? 1 : -1;
+                var site=sites[side];
+                float sign = side%2 == 0 ? 1 : -1;
+                float x=site.x-sign*(side<2?10:4.7f);
                 var booth = new GameObject(side == 0 ? "Orchard market" : "Harvest market").transform;
                 booth.SetParent(transform, false);
-                booth.position = Ground(x, -76);
+                booth.position = Ground(x, site.y);
                 booth.rotation = Quaternion.Euler(0, sign * 90, 0);
-                var canvas = Paint(side == 0 ? 0xA5472A : 0x256358);
+                var canvas = Paint(new[]{0x914329,0x365A50,0x87703D,0x675344}[side]);
                 foreach (float u in new[] {-2.1f,2.1f})
                     foreach (float v in new[] {-1.1f,1.1f})
                         Part(booth,timber,new(u,1.26f,v),new(0.11f,2.72f,0.11f),true);
@@ -71,18 +81,18 @@ namespace Echoverse.World
                 for(int lane=0;lane<3;lane++)
                 {
                     int id=side*3+lane;
-                    float z=-76+(lane-1)*1.44f;
+                    float z=site.y+(lane-1)*1.44f;
                     var stall=Ground(x+sign*0.2f,z);
                     var stop=Ground(x+sign*(lane==1?7.8f:6.6f),z+(lane-1)*0.52f);
                     var body=Instantiate(player.visualRoot,transform);
-                    body.name="Resident_"+id;
+                    body.name="Resident_"+id+"_"+names[side].Replace(" ","");
                     body.gameObject.SetActive(true);
-                    body.localScale *= 0.9f+0.022f*id;
-                    body.SetPositionAndRotation(Vector3.Lerp(stall,stop,0.16f*id),Quaternion.LookRotation(stop-stall));
+                    body.localScale *= 0.91f+0.022f*(id%6);
+                    body.SetPositionAndRotation(Vector3.Lerp(stall,stop,0.16f*(id%6)),Quaternion.LookRotation(stop-stall));
                     var animator=body.GetComponentInChildren<Animator>();
                     animator.applyRootMotion=false;
                     animator.SetBool("Grounded",true);
-                    tailor.Fit(body,id+1,dyes[id]);
+                    tailor.Fit(body,id+1,dyes[(id*5+side)%6]);
                     foreach(var r in body.GetComponentsInChildren<Renderer>(true))
                     {
                         r.enabled=true;
@@ -92,9 +102,46 @@ namespace Echoverse.World
                     people.Add(new Resident {body=body, animator=animator,stall=stall,stop=stop,
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
-                        phase=id*1.57f, pace=1.05f+id*0.087f,wait=0.54f*id, facing=Vector3.right*sign});
+                        settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
+                        phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
+        }
+
+        void BuildHamlet(LivingValley v,Vector2 site,string name,bool hill,Material oak)
+        {
+            var root=new GameObject(name).transform;
+            root.SetParent(transform,false);
+            root.position=Ground(site.x,site.y);
+            Transform Put(GameObject asset,float x,float z,float yaw,float scale=1)
+            {
+                var item=Instantiate(asset,root).transform;
+                item.position=Ground(site.x+x,site.y+z)-Vector3.up*.07f;
+                item.rotation=Quaternion.Euler(0,yaw,0);
+                item.localScale*=scale;
+                return item;
+            }
+            Put(hill?v.millHouse:v.cottage,-7,8,168,.86f);
+            Put(hill?v.cottage:v.farmhouse,7,8,204,.87f);
+            Put(v.farmhouse,hill?12:-13,-3,hill?-83:85,.84f);
+            Put(v.cart,hill?-7:7,-3,hill?115:42);
+            Put(v.bench,0,4,174);
+            Put(v.lantern,hill?2:-2,3,0);
+            for(int i=0;i<4;i++)
+            {
+                Put(i%2==0?v.barrel:v.sacks,-8+i*1.1f,3.8f,i*35,.9f);
+                Put(v.fence,(hill?-1:1)*(6+i*2.4f),-6,0);
+                Put(v.fern,5+i*.6f,3.2f+i*.17f,i*55);
+            }
+            // Split firewood stacked on alternating courses beside the houses.
+            for(int row=0;row<4;row++)
+                for(int i=0;i<7-row;i++)
+                {
+                    float x=5+.17f*i+.085f*row;
+                    var local=Ground(site.x+x,site.y+4.2f)-root.position;
+                    var log=Part(root,oak,local+Vector3.up*(.08f+.145f*row),new(.17f,.34f,.17f),false,PrimitiveType.Cylinder);
+                    log.localRotation=Quaternion.Euler(90,0,0);
+                }
         }
 
         static Vector3 Ground(float x,float z) => new(x,WorldTopology.SampleHeight(x,z),z);
@@ -150,7 +197,7 @@ namespace Echoverse.World
                 else
                 {
                     // Inspect produce at the counter, then chat across the well.
-                    person.facing=person.returning ? (person.stall-person.stop).normalized : new Vector3(96,body.position.y,-76)-body.position;
+                    person.facing=person.returning ? (person.stall-person.stop).normalized : Vector3.ProjectOnPlane(person.focus-body.position,Vector3.up).normalized;
                     person.returning=!person.returning;
                     person.wait=(person.returning ? 2.7f : 4.1f)+person.phase*0.44f;
                 }

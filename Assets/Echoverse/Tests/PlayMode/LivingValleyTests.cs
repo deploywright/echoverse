@@ -34,10 +34,12 @@ namespace Echoverse.Tests.PlayMode
             core.SetTimeOfDay(14);
             core.ApplyWeatherPreset(WeatherPreset.HeavyRain, false);
             float deadline = Time.realtimeSinceStartup + 15;
-            while (market.AtCover < 6 && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.AreEqual(6, market.AtCover);
+            while (market.AtCover < 12 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(12, market.AtCover);
+            Assert.AreEqual(3,market.ShelteredIn("Mill Hill"));
+            Assert.AreEqual(3,market.ShelteredIn("Orchard End"));
             var people = market.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Resident_")).ToArray();
-            Assert.AreEqual(6, people.Length);
+            Assert.AreEqual(12, people.Length);
             var positions = people.Select(t => t.position).ToArray();
             core.ApplyWeatherPreset(WeatherPreset.Clear, false);
             yield return new WaitForSeconds(1.5f);

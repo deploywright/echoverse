@@ -47,3 +47,14 @@ MonoBehaviour:
   fir: {fileID: 8530271983927802332, guid: 3a779eb7c60390142a483baa8166c5cd, type: 3}
   broadleaf: {fileID: 2627495891119871900, guid: 2aab694ad852c3943a72ac0092343a3a, type: 3}
   shrub: {fileID: 391648424125290069, guid: ba3eb2d86d7d77849b7344613b4172e1, type: 3}
+  cottage: {fileID: 3948323612097723851, guid: f901fc9cbf074ad46bb970782ad737cb, type: 3}
+  farmhouse: {fileID: 4859325747907488014, guid: 40e18eba624a052459fc3105a48b347a, type: 3}
+  millHouse: {fileID: 6471188004991336142, guid: eab26c14671a0dd45a4b57e10a19d4be, type: 3}
+  cart: {fileID: 1710246930188485427, guid: fe8026b8fd79f174386f35fb03c8f714, type: 3}
+  barrel: {fileID: 6614513874001696515, guid: cef0884cbfc5f524fa71b3d38f599327, type: 3}
+  sacks: {fileID: 7339455735655207379, guid: 10f0c6b1acf6e594d8c5278962df9224, type: 3}
+  bench: {fileID: 7575473124996077559, guid: b743f9970c3315647a0e2194e038e5df, type: 3}
+  lantern: {fileID: 2474805923262516492, guid: a2509399d7530e243bbdbba2ae9e1a3b, type: 3}
+  fence: {fileID: 2249393660278089852, guid: c21890049fa3ddb4280cb7f5dac4fd4b, type: 3}
+  fern: {fileID: 5464960501458619755, guid: 98b4981d493dd0948a2e0842cb6ee66e, type: 3}
+  flowers: {fileID: 864074906894730766, guid: 0080ec3dd75940c4db9d552a6910d25d, type: 3}
