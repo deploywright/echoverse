@@ -206,9 +206,18 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 cRoad  = roadGravelMix * lerp(0.82h, 1.06h, vnoise(IN.posWS.xz * 0.42)) * half3(0.95, 0.89, 0.80);
                 float2 fault = IN.posWS.xz + float2(0.47,-0.28) * IN.posWS.y;
                 float strataBand = 0.87 + 0.18 * vnoise(fault * 0.073) + 0.05 * vnoise(fault * 0.29);
-                float granite = smoothstep(40.0, 85.0, IN.posWS.y + (macroPatch - 0.5) * 24.0);
+                float granite = smoothstep(32.0, 60.0, IN.posWS.y + (macroPatch - 0.5) * 15.0);
                 cRock = lerp(cRock, dot(cRock, half3(0.299,0.587,0.114)) * half3(0.68,0.75,0.82), granite * 0.86);
                 cRock  *= lerp(0.78h, 1.18h, vnoise(IN.posWS.xz * 0.14 + IN.posWS.y * 0.22)) * strataBand;
+
+                // Trace tilted bedding planes across the cliff instead of repeating
+                // moss-green detail up the entire face of the northern cirque.
+                float strata = IN.posWS.y*.31 + dot(IN.posWS.xz,float2(.046,-.032))
+                             + macroPatch*1.45 + midPatch*.34;
+                float joint = 1-smoothstep(.015,.095+fwidth(strata),abs(frac(strata)-.5));
+                float broken = smoothstep(.31,.73,midPatch);
+                cRock *= 1 - granite * joint * broken * .30;
+                cRock *= lerp(half3(1,1,1),half3(.96,.92,.87),granite*macroPatch);
 
                 // Subtle moss clinging to damp/lower cliffs and shaded slopes
                 float mossMask = saturate(1.0 - (IN.posWS.y - 10.0) * 0.025) * saturate(vnoise(IN.posWS.xz * 0.16 + IN.posWS.y * 0.12) - 0.32) * 1.8 * saturate(baseN.z * -0.4 + 0.75);

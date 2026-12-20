@@ -52,7 +52,7 @@ namespace Echoverse.World
                 foreach (Transform child in mountain.transform)
                 {
                     var p = child.position;
-                    if (p.z <= 165 || p.y <= 42) continue;
+                    if (p.z <= 133 || p.y <= 42) continue;
                     float y = WorldTopology.SampleHeight(p.x, p.z);
                     child.position += Vector3.up * (WorldTopology.SculptAlpine(p.x,p.z,y) - y);
                 }

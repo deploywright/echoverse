@@ -235,7 +235,7 @@ namespace Echoverse.World
         // A winding cirque replaces the old 144 m hard cap. Preserve all authored switchbacks.
         internal static float SculptAlpine(float x, float z, float original)
         {
-            if (z <= 165f || original <= 42f) return original;
+            if (z <= 133f || original <= 42f) return original;
             float blend = SmoothStep(165, 200, z) * SmoothStep(42, 62, original);
             float warpedX = x + 19 * Mathf.Sin(z * 0.035f) + 11 * Mathf.Sin(z * 0.083f);
             float divide = Mathf.Abs(warpedX + 24);
@@ -249,7 +249,27 @@ namespace Echoverse.World
             float basin = 43 + 49 * rise + shoulder * (12 + 33 * rise);
             float relief = shoulder * (peaks + crest * crest * 34 + scree * 12);
             float shaped = basin + relief + (original - 100) * 0.18f;
-            return Mathf.Lerp(original, shaped, blend);
+            float height = Mathf.Lerp(original, shaped, blend);
+
+            // The baked basin rises almost vertically along the same latitude. Cut
+            // through the rim at two saddles, keeping the lake bed and trails fixed.
+            float apron = SmoothStep(133, 161, z) * SmoothStep(42, 58, original);
+            float bend = 9f * Mathf.Sin(z*.073f) + 4f * Mathf.Sin(z*.147f);
+            float inlet = Gaussian2D(x+bend,z,-28,174,24,21)
+                        + .78f*Gaussian2D(x-bend,z,56,179,16,25);
+            float cut = Mathf.Min(29f*inlet, Mathf.Max(0,height-44)*.81f);
+
+            // Long branching gullies, then narrow ribs and ledges on their flanks.
+            // Evaluate in world space so neighbouring tiles share their seam.
+            float u = x + bend + 6f*Mathf.Sin(x*.084f+z*.061f);
+            float drainage = Mathf.PerlinNoise(u*.036f+18,z*.014f+9);
+            float ravine = 1-SmoothStep(.015f,.19f,Mathf.Abs(drainage-.49f));
+            float ribs = 1-Mathf.Abs(2*Mathf.PerlinNoise(u*.099f+33,z*.044f)-1);
+            float weathering = Mathf.PerlinNoise(x*.25f+12,z*.23f+8)-.5f;
+            float rock = SmoothStep(43,76,height-cut);
+            float reliefDetail = (drainage-.45f)*13 - ravine*7 + (ribs*ribs-.53f)*4.1f
+                               + weathering*2.4f;
+            return height + apron*(rock*reliefDetail-cut);
         }
 
         public static float HamletGrade(float x,float z,float ground)
