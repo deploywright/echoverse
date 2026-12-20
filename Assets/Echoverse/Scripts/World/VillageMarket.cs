@@ -11,7 +11,8 @@ namespace Echoverse.World
         {
             public Transform body;
             public Animator animator;
-            public Transform head;
+            public Transform head, arm;
+            public float phase;
             public Vector3 stall, stop, facing;
             public float wait, pace;
             public bool returning;
@@ -78,7 +79,7 @@ namespace Echoverse.World
                     animator.applyRootMotion=false;
                     animator.SetBool("Grounded",true);
                     var props=new MaterialPropertyBlock();
-                    props.SetColor("_BaseColor",Color.HSVToRGB((id*0.19f+0.1f)%1,0.55f,0.92f));
+                    props.SetColor("_BaseColor",Color.HSVToRGB((id*0.19f+0.1f)%1,0.32f,1f));
                     foreach(var r in body.GetComponentsInChildren<Renderer>(true))
                     {
                         r.enabled=true;
@@ -87,7 +88,8 @@ namespace Echoverse.World
                     }
                     people.Add(new Resident {body=body, animator=animator,stall=stall,stop=stop,
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
-                        pace=1.05f+id*0.087f,wait=0.27f*id, facing=Vector3.right*sign});
+                        arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
+                        phase=id*1.57f, pace=1.05f+id*0.087f,wait=0.54f*id, facing=Vector3.right*sign});
                 }
             }
         }
@@ -133,7 +135,7 @@ namespace Echoverse.World
                 bool walking=delta.sqrMagnitude>0.0025f && person.wait<=0;
                 person.animator.speed=paused?0:walking?(close?1.28f:0.88f):1;
                 person.animator.SetFloat("Speed",walking?(close?0.57f:0.42f):0,0.12f,dt);
-                if(paused) continue;
+                if(paused) { if(close && delta.sqrMagnitude<=0.0025f) AtCover++; continue; }
                 if(walking)
                 {
                     var p=Vector3.MoveTowards(body.position,target,dt*(close?2.65f:person.pace));
@@ -145,11 +147,16 @@ namespace Echoverse.World
                 else
                 {
                     // Inspect produce at the counter, then chat across the well.
-                    person.facing=person.returning ? (person.stall-person.stop).normalized : Vector3.forward;
+                    person.facing=person.returning ? (person.stall-person.stop).normalized : new Vector3(96,body.position.y,-76)-body.position;
                     person.returning=!person.returning;
-                    person.wait=person.returning ? 2.7f : 4.1f;
+                    person.wait=(person.returning ? 2.7f : 4.1f)+person.phase*0.44f;
                 }
                 body.rotation=Quaternion.RotateTowards(body.rotation,Quaternion.LookRotation(person.facing),dt*320);
+                if(!walking && !close && person.arm && person.wait>0)
+                {
+                    float gesture=Mathf.SmoothStep(0,1,Mathf.PingPong(person.wait,1));
+                    person.arm.localRotation*=Quaternion.Euler(0,0,-24*gesture);
+                }
                 if(!walking && person.head)
                     person.head.localRotation*=Quaternion.Euler(0,Mathf.Sin(Time.time*1.4f+person.pace*12)*19,0);
             }

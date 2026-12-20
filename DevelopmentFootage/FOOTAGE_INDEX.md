@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **179** (`175` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **186** (`182` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -183,3 +183,10 @@ Total Indexed Items: **179** (`175` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-177` | `20261220_175804_VISUAL_ORIGINAL_Pass_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pass planting trial |
 | `DF-178` | `20261220_175827_VISUAL_ORIGINAL_Lake_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake planting trial |
 | `DF-179` | `20261220_175834_VISUAL_ORIGINAL_Town_c68a673.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `c68a673` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town planting trial |
+| `DF-180` | `20261220_180059_VISUAL_ORIGINAL_Town_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town market trial |
+| `DF-181` | `20261220_180100_VISUAL_ORIGINAL_Lake_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Lake market trial |
+| `DF-182` | `20261220_180100_VISUAL_ORIGINAL_Wide_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Wide market trial |
+| `DF-183` | `20261220_180100_VISUAL_ORIGINAL_Pass_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pass market trial |
+| `DF-184` | `20261220_180101_VISUAL_ORIGINAL_Market_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market market trial |
+| `DF-185` | `20261220_180124_VISUAL_ORIGINAL_Market_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market market trial |
+| `DF-186` | `20261220_180125_VISUAL_ORIGINAL_Town_5423063.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5423063` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town market trial |
