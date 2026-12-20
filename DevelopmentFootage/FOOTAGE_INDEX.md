@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **295** (`291` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **298** (`294` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -299,3 +299,6 @@ Total Indexed Items: **295** (`291` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-293` | `20261220_230407_VISUAL_ORIGINAL_Chute_a471d73.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
 | `DF-294` | `20261220_230414_VISUAL_ORIGINAL_Falls_a471d73.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
 | `DF-295` | `20261220_230414_VISUAL_ORIGINAL_Chute_a471d73.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-296` | `20261220_230634_VISUAL_ORIGINAL_Work_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Work period art review |
+| `DF-297` | `20261220_230635_VISUAL_ORIGINAL_Market_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-298` | `20261220_230643_VISUAL_ORIGINAL_Work_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Work period art review |
