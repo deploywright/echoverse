@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **552** (`548` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **558** (`554` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -556,3 +556,9 @@ Total Indexed Items: **552** (`548` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-550` | `20261221_023939_VISUAL_ORIGINAL_TrailGap_3c3704b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3c3704b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode TrailGap period art review |
 | `DF-551` | `20261221_023949_VISUAL_ORIGINAL_TrailBend_3c3704b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3c3704b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode TrailBend period art review |
 | `DF-552` | `20261221_024220_VISUAL_ORIGINAL_TrailBend_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode TrailBend period art review |
+| `DF-553` | `20261221_024341_VISUAL_ORIGINAL_SideBoat_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SideBoat period art review |
+| `DF-554` | `20261221_024341_VISUAL_ORIGINAL_Keel_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Keel period art review |
+| `DF-555` | `20261221_024341_VISUAL_ORIGINAL_Bow_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Bow period art review |
+| `DF-556` | `20261221_024403_VISUAL_ORIGINAL_Aboard_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
+| `DF-557` | `20261221_024403_VISUAL_ORIGINAL_PierTop_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
+| `DF-558` | `20261221_024403_VISUAL_ORIGINAL_Hands_745a80d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `745a80d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
