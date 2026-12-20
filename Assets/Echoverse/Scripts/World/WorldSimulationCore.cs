@@ -411,7 +411,9 @@ namespace Echoverse.World
 
             // Controllable Water Gate + natural spillway overflow
             float spillwayOverflow = Mathf.Max(0f, LakeVolume - LakeSpillThreshold) * 0.35f;
-            float gateDischargeRate = (LakeVolume > 20f ? WaterGateOpening * 6.5f * (0.4f + 0.6f * HighlandLakeLevel) : 0f);
+            // Taper discharge near the sill to prevent flashing on each spring refill.
+            float head = Mathf.InverseLerp(20f, 34f, LakeVolume);
+            float gateDischargeRate = WaterGateOpening * 6.5f * (0.4f + 0.6f * HighlandLakeLevel) * head;
             float freezeDamp = 1f - SurfaceIceCoverage * 0.65f;
             float actualLakeRelease = Mathf.Min(Mathf.Max(0f, LakeVolume - 15f), (gateDischargeRate + spillwayOverflow) * freezeDamp * dt);
 

@@ -37,6 +37,23 @@ namespace Echoverse.Tests.EditMode
         }
 
         [Test]
+        public void Hydrology_SpringFedGateSettlesWithoutFlashing()
+        {
+            var core = new WorldSimulationCore();
+            core.ApplyWeatherPreset(WeatherPreset.Clear, false);
+            core.SetWaterGateOpening(.55f);
+            for (int i=0; i<1600; i++) core.Step(.1f);
+            for (int i=0; i<200; i++)
+            {
+                core.Step(.1f);
+                Assert.That(core.WaterfallFlow, Is.EqualTo(.55f*.55f*.14f).Within(.003f));
+            }
+            core.SetWaterGateOpening(0);
+            core.Step(.1f);
+            Assert.LessOrEqual(core.WaterfallFlow, .03f);
+        }
+
+        [Test]
         public void Hydrology_WaterGate_ControlsWaterfallAndRiverFlow()
         {
             var closed = new WorldSimulationCore();

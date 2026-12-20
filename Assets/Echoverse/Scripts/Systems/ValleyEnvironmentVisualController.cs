@@ -405,15 +405,17 @@ namespace Echoverse.Systems
             UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f * qMult, windVec * 0.85f + Vector3.down * 30f);
             UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, groundHeight + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
 
+            // Stop generating impact particles below the visible flow threshold.
+            float turbulence = Mathf.InverseLerp(0.03f, 0.65f, core.WaterfallFlow);
             if (mistParticles != null)
             {
                 var em = mistParticles.emission;
-                em.rateOverTime = (14f + core.WaterfallFlow * 68f) * qMult;
+                em.rateOverTime = (14f + core.WaterfallFlow * 68f) * Mathf.Sqrt(turbulence) * qMult;
             }
             if (waterfallSprayParticles != null)
             {
                 var em = waterfallSprayParticles.emission;
-                em.rateOverTime = (14f + core.WaterfallFlow * 72f) * qMult;
+                em.rateOverTime = (14f + core.WaterfallFlow * 72f) * turbulence * qMult;
             }
 
             BlendLoopAudio(rainAudioSource, Mathf.Clamp01(core.RainIntensity * 0.75f + core.HailIntensity * 0.65f));

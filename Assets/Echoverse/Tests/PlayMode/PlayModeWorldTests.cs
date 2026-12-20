@@ -333,6 +333,9 @@ namespace Echoverse.Tests.PlayMode
             visuals.waterfallImpactPool.GetPropertyBlock(impactProperties);
             float closedFoam = impactProperties.GetVector("_CascadeImpact").w;
             float closedSpray = visuals.waterfallSprayParticles.emission.rateOverTime.constant;
+            Assert.IsFalse(visuals.waterfallSheet.gameObject.activeSelf);
+            Assert.Zero(closedMist);
+            Assert.Zero(closedSpray);
 
             hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_water_gate", Value = 1f });
             hub.Core.Step(0.1f);
