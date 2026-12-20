@@ -7,6 +7,8 @@ namespace Echoverse.World
     public sealed class LivingValley : MonoBehaviour
     {
         public Texture2D pearBark;
+        public GameObject motionRig;
+        public AnimationClip reachMotion, restMotion;
         public GameObject fir, broadleaf, shrub;
         public GameObject cottage, farmhouse, millHouse, cart, barrel, sacks, bench, lantern, fence, fern, flowers;
         public static bool HasPass { get; private set; }

@@ -7,13 +7,60 @@ namespace Echoverse.World
     // Two merchant families share the square. All routes run along clear lanes beside the well.
     public sealed class VillageMarket : MonoBehaviour
     {
+        // Sample the source skeleton once. Directions in actor space transfer
+        // across different bind rotations without copying scales or root motion.
+        sealed class ArmTrack
+        {
+            readonly Vector3[] upper, lower;
+            public readonly float duration;
+            public ArmTrack(GameObject rig, AnimationClip clip)
+            {
+                duration=clip.length;
+                int frames=Mathf.CeilToInt(duration*30);
+                upper=new Vector3[frames+1];
+                lower=new Vector3[frames+1];
+                var bones=rig.GetComponentsInChildren<Transform>(true);
+                Transform Bone(string name)=>System.Array.Find(bones,b=>b.name==name);
+                var shoulder=Bone("upperarm_l");
+                var elbow=Bone("lowerarm_l");
+                var wrist=Bone("hand_l");
+                for(int i=0;i<=frames;i++)
+                {
+                    clip.SampleAnimation(rig,duration*i/frames);
+                    upper[i]=(elbow.position-shoulder.position).normalized;
+                    lower[i]=(wrist.position-elbow.position).normalized;
+                }
+            }
+
+            public void Pose(Resident person,float time,float weight)
+            {
+                if(weight<=0 || !person.shoulder || !person.elbow || !person.wrist) return;
+                float t=Mathf.Clamp01(time/duration)*(upper.Length-1);
+                int i=Mathf.Min((int)t,upper.Length-2);
+                Align(person.shoulder,person.elbow,upper);
+                Align(person.elbow,person.wrist,lower);
+                void Align(Transform joint,Transform child,Vector3[] samples)
+                {
+                    var goal=person.body.TransformDirection(Vector3.Lerp(samples[i],samples[i+1],t-i));
+                    var delta=Quaternion.FromToRotation(child.position-joint.position,goal);
+                    joint.rotation=Quaternion.Slerp(Quaternion.identity,delta,weight)*joint.rotation;
+                }
+            }
+        }
+
+        ArmTrack reach,rest;
+        public int VendorsWorking {get;private set;}
+        public bool HasWorkMotion => reach!=null && rest!=null;
+
         enum Trade { Vendor, Porter, Buyer }
 
         sealed class Resident
         {
             public Transform body;
             public Animator animator;
-            public Transform head, arm, hand, basket;
+            public Transform head, arm, hand, basket, shoulder, elbow, wrist;
+            public float restBlend,workClock,cycle,lookDown;
+            public Vector3 counterDirection;
             public Trade trade;
             public float phase, glance, glanceTimer, glanceGoal, routeFraction=1;
             public System.Random choices;
@@ -48,6 +95,16 @@ namespace Echoverse.World
             var apple = Paint(0xB33B21);
             var pear = Paint(0xC6A536);
             var valley=GetComponent<LivingValley>();
+            if(valley.motionRig && valley.reachMotion && valley.restMotion)
+            {
+                var source=Instantiate(valley.motionRig);
+                try
+                {
+                    reach=new ArmTrack(source,valley.reachMotion);
+                    rest=new ArmTrack(source,valley.restMotion);
+                }
+                finally { Destroy(source); }
+            }
             var sites = new[] {new Vector2(96,-76),new Vector2(96,-76),new Vector2(109,-124),new Vector2(-122,-159)};
             string[] names={"Bell Square","Bell Square","Orchard End","Mill Hill"};
             BuildHamlet(valley,sites[2],names[2],false,timber);
@@ -87,7 +144,7 @@ namespace Echoverse.World
                 {
                     int id=side*3+lane;
                     float z=site.y+(lane-1)*1.44f;
-                    var stall=Ground(x+sign*0.2f,z);
+                    var stall=Ground(x+sign*(lane==0?-.235f:.2f),z);
                     var stop=Ground(x+sign*(lane==0?2.8f+side*.35f:lane==1?7.8f:6.6f),z+(lane-1)*(lane==2?1.25f:.52f));
                     var body=Instantiate(player.visualRoot,transform);
                     body.name="Resident_"+id+"_"+names[side].Replace(" ","");
@@ -118,6 +175,10 @@ namespace Echoverse.World
                             Part(basket,j%2==0?apple:pear,new(.07f*Mathf.Cos(j*1.26f),-.136f,.07f*Mathf.Sin(j*1.26f)),Vector3.one*.083f,false,PrimitiveType.Sphere);
                     }
                     people.Add(new Resident {body=body, animator=animator,stall=stall,stop=stop,
+                        counterDirection=-sign*Vector3.right,
+                        shoulder=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftArm"),
+                        elbow=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftForeArm"),
+                        wrist=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftHand"),
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
@@ -210,6 +271,7 @@ namespace Echoverse.World
             float caution=Mathf.Max(core.FogDensity,core.SurfaceIceCoverage,core.DustLevel);
             bool close=gale || rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
             AtCover=0;
+            VendorsWorking=0;
             foreach(var person in people)
             {
                 if(close!=sheltered)
@@ -237,13 +299,15 @@ namespace Echoverse.World
                 else
                 {
                     // Inspect produce at the counter, then chat across the well.
-                    person.facing=person.returning ? (person.stall-person.stop).normalized : Vector3.ProjectOnPlane(person.focus-body.position,Vector3.up).normalized;
+                    person.facing=person.returning ? person.counterDirection : Vector3.ProjectOnPlane(person.focus-body.position,Vector3.up).normalized;
                     person.returning=!person.returning;
                     bool atCounter=!person.returning;
                     switch(person.trade)
                     {
                         case Trade.Vendor:
                             person.wait=atCounter?10f:1.6f;
+                            person.workClock=-.45f;
+                            person.cycle=person.Range(3.1f,4.6f);
                             break;
                         case Trade.Porter:
                             person.wait=atCounter?1.5f:2.3f;
@@ -260,10 +324,28 @@ namespace Echoverse.World
                 if(!walking && !close && person.arm && person.wait>0)
                 {
                     float gesture=Mathf.SmoothStep(0,1,Mathf.PingPong(person.wait,1));
-                    if(person.trade==Trade.Vendor && !person.returning)
-                        person.arm.localRotation*=Quaternion.Euler(10,12,-43)*Quaternion.Euler(0,gesture*20,-12*gesture);
                     if(person.trade==Trade.Buyer && person.returning && person.wait<2)
                         person.arm.localRotation*=Quaternion.Euler(0,0,-38*gesture);
+                }
+                if(HasWorkMotion)
+                {
+                    person.restBlend=Mathf.MoveTowards(person.restBlend,walking?0:.58f,dt*3);
+                    rest.Pose(person,Mathf.Repeat(Time.time+person.phase,rest.duration),person.restBlend);
+                    float work=0;
+                    if(!walking && !close && !person.returning && person.trade==Trade.Vendor && person.cycle>0)
+                    {
+                        person.workClock+=dt;
+                        float t=Mathf.Max(0,person.workClock);
+                        if(t>person.cycle)
+                        {
+                            person.workClock=t=0;
+                            person.cycle=person.Range(3.1f,4.6f);
+                        }
+                        work=Mathf.SmoothStep(0,1,Mathf.Min(t,Mathf.Min(person.wait,reach.duration-t))*4);
+                        reach.Pose(person,t,work);
+                        if(work>.8f) VendorsWorking++;
+                    }
+                    person.lookDown=Mathf.MoveTowards(person.lookDown,work,dt*3);
                 }
                 if(person.basket)
                 {
@@ -281,7 +363,7 @@ namespace Echoverse.World
                     float look=walking ? person.glanceGoal*.22f : person.glanceGoal;
                     person.glance=Mathf.MoveTowards(person.glance,look,dt*74);
                     float duck=Mathf.Max(core.LightningFlash,walking?Mathf.Max(core.HailIntensity,core.WindStrength-.42f):0);
-                    person.head.localRotation*=Quaternion.Euler(duck*19,person.glance,0);
+                    person.head.localRotation*=Quaternion.Euler(duck*19+person.lookDown*18,person.glance*(1-person.lookDown),0);
                 }
             }
             sheltered=close;
