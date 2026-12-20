@@ -8,6 +8,12 @@
 4. Visit the well at X 96, Z -76. Set afternoon clear weather, then heavy rain, then clear. The six residents here return under two awnings and leave again. Check Orchard End (109, -124) and Mill Hill (-122, -159) for three workers per site, including a produce carrier. Snow, hail, strong wind and closing hours also request shelter. Fog and ice slow the walk. Residents share the explorer rig and use short authored lanes. They have no language or sound model.
 5. Inspect the high lake from X 38, Y 42, Z 122 looking at (-20,47,148). The northern pass extends to Z 546. For an aerial view use (-65,154,166) facing (2,124,326).
 
+## Cottage inspection
+
+At runtime CottageWorkshop fits the nine House_1 and House_2 shells under the three cottage prefabs. The bay, shutters, entrance and lamp are batched by material. Door trim remains a child of the moving hinge. The two cottages without door pivots only receive the fixed details. The facade dimensions and nine source material slots are specific to these imported meshes. Recheck after replacing a house model. The interiors are not accessible.
+
+Check the entry at (116, 13.58, -116) and the adjacent yard at (102, 13.58, -116) in daylight and at 20:30. The four oak casks are beside the approaches to the two hamlets. Check that none intersects the vendor lanes. The window and entrance lights should follow VillageLightsOn, including fog, festivals and lighting outages.
+
 ## Market motion
 
 The LivingValley prefab references the Mesh2Motion interaction skeleton, Interact and Idle_Subtle. The fourteen original animation GLBs require the Meshopt package pinned in Packages/manifest.json. In a new checkout, let Unity resolve packages before inspecting the prefab. The two clips are sampled once on a temporary rig. Vendor reaches and resting left arms use the sampled directions, with the explorer animator retaining the lower body. Each vendor lifts one apple and returns it to the counter. A seeded sequence varies the intervals. Fingers are part of the explorer mesh and do not individually curl.

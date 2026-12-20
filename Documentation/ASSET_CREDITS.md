@@ -4,6 +4,7 @@ All assets acquired during the Realistic Visual Overhaul carry verified **CC0 1.
 
 | Asset Name | Category | Source URL | Author | License | Download Date | Original Filename | Destination in Unity |
 |---|---|---|---|---|---|---|---|
+| wine_barrel_01 | Hamlet yard | https://polyhaven.com/a/wine_barrel_01 | James Ray Cock | CC0 1.0 | Pre-existing, verified 2026-12-20 | wine_barrel_01.fbx | Assets/ThirdParty/PolyHaven/Models/wine_barrel_01/ |
 | rock_moss_set_01 | Rocks | https://polyhaven.com/a/rock_moss_set_01 | Kless Gyzen | CC0 1.0 | 2026-12-03 | rock_moss_set_01_1k.gltf | Assets/Echoverse/Art/External/Rocks/rock_moss_set_01/rock_moss_set_01.gltf |
 | namaqualand_cliff_02 | Rocks | https://polyhaven.com/a/namaqualand_cliff_02 | Dario Barresi, Rico Cilliers | CC0 1.0 | 2026-12-03 | namaqualand_cliff_02_1k.gltf | Assets/Echoverse/Art/External/Rocks/namaqualand_cliff_02/namaqualand_cliff_02.gltf |
 | kloofendal_overcast_puresky | HDRI | https://polyhaven.com/a/kloofendal_overcast_puresky | Greg Zaal | CC0 1.0 | 2026-12-03 | kloofendal_overcast_puresky_2k.exr | Assets/Echoverse/Art/External/HDRI/kloofendal_overcast_puresky_2k.exr |
