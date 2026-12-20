@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **372** (`368` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **376** (`372` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -376,3 +376,7 @@ Total Indexed Items: **372** (`368` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-370` | `20261220_233202_VISUAL_ORIGINAL_Quarter_ae6e8e1.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Quarter period art review |
 | `DF-371` | `20261220_233214_VISUAL_ORIGINAL_Face_ae6e8e1.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Face period art review |
 | `DF-372` | `20261220_233214_VISUAL_ORIGINAL_Quarter_ae6e8e1.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `7f7cbcf` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Quarter period art review |
+| `DF-373` | `20261220_233352_VISUAL_ORIGINAL_Portrait_187e64b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-374` | `20261220_233352_VISUAL_ORIGINAL_Profile_187e64b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-375` | `20261220_233353_VISUAL_ORIGINAL_Face_187e64b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Face period art review |
+| `DF-376` | `20261220_233353_VISUAL_ORIGINAL_Quarter_187e64b.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `187e64b` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Quarter period art review |
