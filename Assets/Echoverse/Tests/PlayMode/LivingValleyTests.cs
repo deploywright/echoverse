@@ -12,6 +12,51 @@ namespace Echoverse.Tests.PlayMode
     public class LivingValleyTests
     {
         [UnityTest]
+        public IEnumerator CottageDoorsAndLightsFollowVillageState()
+        {
+            const string scene="Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene,new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+            var core=WorldEngineHub.Instance.Core;
+            var workshop=Object.FindFirstObjectByType<CottageWorkshop>();
+            Assert.AreEqual(9,workshop.Homes);
+            var windows=Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+                .Where(r=>r.name=="Glazed bay").ToArray();
+            Assert.AreEqual(9,windows.Length);
+            var lights=windows.Select(r=>r.transform.parent.Find("InteriorWarmLight").GetComponent<Light>()).ToArray();
+            int hinged=0;
+            foreach(var window in windows)
+            {
+                var pivot=window.transform.parent.Find("IntegratedDoorPivot");
+                if(!pivot) continue;
+                Assert.IsNotNull(pivot.Find("Strap hinges"));
+                Assert.IsNotNull(pivot.Find("DoorLeaf"));
+                hinged++;
+            }
+            Assert.AreEqual(7,hinged);
+            core.ApplyWeatherPreset(WeatherPreset.Clear,false);
+            core.SetTimeOfDay(21);
+            foreach(bool outage in new[]{false,true,false})
+            {
+                core.TriggerSpecialEvent(SpecialEventType.LightingOutage,outage);
+                core.Step(.1f);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(!outage,core.VillageLightsOn);
+                Assert.IsTrue(lights.All(l=>l.enabled==!outage));
+                foreach(var window in windows)
+                    Assert.AreEqual(!outage,window.sharedMaterials[3].GetColor("_EmissionColor").r>0);
+            }
+            core.SetTimeOfDay(13);
+            core.Step(.1f);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(lights.All(l=>!l.enabled));
+        }
+
+        [UnityTest]
         public IEnumerator MarketSheltersAndReopensAcrossWeatherChanges()
         {
             const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";

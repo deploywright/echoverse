@@ -10,6 +10,7 @@ namespace Echoverse.World
         readonly List<Object> owned=new();
         readonly Dictionary<Mesh,Mesh> shells=new();
         readonly List<Material> panes=new();
+        readonly List<Light> entrances=new();
         Material wood,stone,iron;
         LivingValley valley;
         public int Homes {get;private set;}
@@ -31,6 +32,7 @@ namespace Echoverse.World
             if(!assets.joinery || !assets.limewash || !assets.masonry) return;
             wood=Finish(assets.joinery,new Color32(171,146,123,255));
             stone=Finish(assets.masonry,new Color32(185,181,167,255));
+            stone.SetFloat("_TriplanarScale",.12f);
             iron=Finish(null,new Color32(54,48,43,255),.34f);
             iron.SetFloat("_Metallic",.65f);
             foreach(var filter in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
@@ -135,6 +137,27 @@ namespace Echoverse.World
                     Install(door,pivot,"Strap hinges",1,paint,glass);
                 }
             }
+            var lamp=root.Find("InteriorWarmLight");
+            if(lamp && lamp.TryGetComponent<Light>(out var sourceLight))
+            {
+                // A projecting bracket keeps the flame clear of the lintel and opening leaf.
+                Vector3 center=new(.73f,1.83f,pivot?pivot.localPosition.z+.47f:wall+.48f);
+                frame.Box(2,center+new Vector3(0,.237f,-.15f),new(.044f,.046f,.43f));
+                frame.Box(2,center+Vector3.up*.186f,new(.021f,.116f,.021f));
+                frame.Box(3,center,new(.148f,.231f,.148f));
+                for(int s=-1;s<=1;s+=2)
+                {
+                    frame.Box(2,center+Vector3.up*(s*.135f),new(.203f,.045f,.203f));
+                    for(int t=-1;t<=1;t+=2)
+                        frame.Box(2,center+new Vector3(.076f*s,0,.076f*t),new(.015f,.25f,.015f));
+                }
+                lamp.localPosition=(center+Vector3.forward*.22f)*unit;
+                sourceLight.color=new Color(1,.68f,.35f);
+                sourceLight.range=4.6f;
+                sourceLight.intensity=3.4f;
+                sourceLight.shadows=LightShadows.None;
+                entrances.Add(sourceLight);
+            }
             Install(frame,root,"Glazed bay",unit,paint,glass);
             Homes++;
         }
@@ -156,11 +179,15 @@ namespace Echoverse.World
             var hub=WorldEngineHub.Instance;
             if(!hub || hub.Core==null) return;
             float hour=hub.Core.TimeOfDayHours;
+            bool lit=hub.Core.VillageLightsOn;
+            foreach(var light in entrances)
+                if(light && light.enabled!=lit) light.enabled=lit;
             for(int i=0;i<panes.Count;i++)
             {
                 float evening=Mathf.InverseLerp(17.6f+i%4*.31f,19.4f+i%4*.31f,hour);
                 float dawn=1-Mathf.InverseLerp(5.4f,7.1f,hour);
-                panes[i].SetColor("_EmissionColor",new Color(1,.48f,.16f)*Mathf.Max(evening,dawn)*(.72f+.19f*(i%3)));
+                float brightness=lit?Mathf.Max(.24f,Mathf.Max(evening,dawn)):0;
+                panes[i].SetColor("_EmissionColor",new Color(1,.48f,.16f)*brightness*(.72f+.19f*(i%3)));
             }
         }
 
