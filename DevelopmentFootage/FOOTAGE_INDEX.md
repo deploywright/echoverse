@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **276** (`272` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **287** (`283` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -280,3 +280,14 @@ Total Indexed Items: **276** (`272` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-274` | `20261220_225430_VISUAL_ORIGINAL_Leaves_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Leaves period art review |
 | `DF-275` | `20261220_225430_VISUAL_ORIGINAL_Field_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
 | `DF-276` | `20261220_225431_VISUAL_ORIGINAL_Market_81cd337.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `81cd337` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-277` | `20261220_230155_VISUAL_ORIGINAL_Falls_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
+| `DF-278` | `20261220_230155_VISUAL_ORIGINAL_Chute_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-279` | `20261220_230156_VISUAL_ORIGINAL_Leaves_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Leaves period art review |
+| `DF-280` | `20261220_230156_VISUAL_ORIGINAL_Bough_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Bough period art review |
+| `DF-281` | `20261220_230157_VISUAL_ORIGINAL_Field_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Field period art review |
+| `DF-282` | `20261220_230218_VISUAL_ORIGINAL_Falls_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
+| `DF-283` | `20261220_230218_VISUAL_ORIGINAL_Chute_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-284` | `20261220_230229_VISUAL_ORIGINAL_Falls_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
+| `DF-285` | `20261220_230229_VISUAL_ORIGINAL_Chute_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-286` | `20261220_230235_VISUAL_ORIGINAL_Falls_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Falls period art review |
+| `DF-287` | `20261220_230236_VISUAL_ORIGINAL_Chute_4ca413d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4ca413d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
