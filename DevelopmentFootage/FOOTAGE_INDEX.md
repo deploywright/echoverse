@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **320** (`316` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **329** (`325` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -324,3 +324,12 @@ Total Indexed Items: **320** (`316` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-318` | `20261220_231349_VISUAL_ORIGINAL_Cottage_764e7cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `764e7cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Cottage period art review |
 | `DF-319` | `20261220_231349_VISUAL_ORIGINAL_Farm_764e7cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `764e7cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Farm period art review |
 | `DF-320` | `20261220_231349_VISUAL_ORIGINAL_Yard_764e7cb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `764e7cb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Yard period art review |
+| `DF-321` | `20261220_231800_VISUAL_ORIGINAL_Cottage_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Cottage period art review |
+| `DF-322` | `20261220_231806_VISUAL_ORIGINAL_Farm_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Farm period art review |
+| `DF-323` | `20261220_231806_VISUAL_ORIGINAL_Yard_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Yard period art review |
+| `DF-324` | `20261220_231807_VISUAL_ORIGINAL_Entry_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Entry period art review |
+| `DF-325` | `20261220_231807_VISUAL_ORIGINAL_West_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode West period art review |
+| `DF-326` | `20261220_231824_VISUAL_ORIGINAL_Entry_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Entry period art review |
+| `DF-327` | `20261220_231824_VISUAL_ORIGINAL_West_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode West period art review |
+| `DF-328` | `20261220_231840_VISUAL_ORIGINAL_YardStock_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode YardStock period art review |
+| `DF-329` | `20261220_231840_VISUAL_ORIGINAL_Logs_e92a96d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e92a96d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Logs period art review |
