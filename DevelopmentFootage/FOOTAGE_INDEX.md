@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **298** (`294` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **305** (`301` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -302,3 +302,10 @@ Total Indexed Items: **298** (`294` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-296` | `20261220_230634_VISUAL_ORIGINAL_Work_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Work period art review |
 | `DF-297` | `20261220_230635_VISUAL_ORIGINAL_Market_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
 | `DF-298` | `20261220_230643_VISUAL_ORIGINAL_Work_386d102.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `386d102` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Work period art review |
+| `DF-299` | `20261220_230851_VISUAL_ORIGINAL_Vendor_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Vendor period art review |
+| `DF-300` | `20261220_230857_VISUAL_ORIGINAL_Vendor_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Vendor period art review |
+| `DF-301` | `20261220_230859_VISUAL_ORIGINAL_Gesture0_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gesture0 period art review |
+| `DF-302` | `20261220_230859_VISUAL_ORIGINAL_Gesture1_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gesture1 period art review |
+| `DF-303` | `20261220_230900_VISUAL_ORIGINAL_Gesture2_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gesture2 period art review |
+| `DF-304` | `20261220_230904_VISUAL_ORIGINAL_Vendor_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Vendor period art review |
+| `DF-305` | `20261220_230918_VISUAL_ORIGINAL_Vendor_88cca16.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `88cca16` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Vendor period art review |
