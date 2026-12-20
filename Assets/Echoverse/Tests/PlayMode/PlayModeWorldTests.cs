@@ -1188,6 +1188,19 @@ namespace Echoverse.Tests.PlayMode
             var grass = UnityEngine.Object.FindFirstObjectByType<ValleyGrassInstancer>();
             Assert.IsNotNull(grass);
             Assert.GreaterOrEqual(grass.targetGrassClumps, 68000);
+
+            // Check both sides of the old z=165 interpolation boundary and the tile seam.
+            foreach (float x in new[] {-80.25f, -30.4f, -.01f, .01f, 48.46f, 112.21f})
+            {
+                var tile = GameObject.Find(x < 0 ? "ValleyTerrain_NW" : "ValleyTerrain_NE");
+                var surface = tile.GetComponent<MeshCollider>();
+                foreach (float z in new[] {133.1f, 152.39f, 164.14f, 165.01f, 185.37f, 232.5f})
+                {
+                    var ray = new Ray(new Vector3(x, 400, z), Vector3.down);
+                    Assert.IsTrue(surface.Raycast(ray, out var hit, 500));
+                    Assert.AreEqual(hit.point.y, WorldTopology.SampleHeight(x,z), .005f, $"Cliff at {x}, {z}");
+                }
+            }
         }
 
         [UnityTest]

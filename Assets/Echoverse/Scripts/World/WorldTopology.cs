@@ -233,9 +233,11 @@ namespace Echoverse.World
         }
 
         // A winding cirque replaces the old 144 m hard cap. Preserve all authored switchbacks.
+        internal const float AlpineStart = 133f;
+
         internal static float SculptAlpine(float x, float z, float original)
         {
-            if (z <= 133f || original <= 42f) return original;
+            if (z <= AlpineStart || original <= 42f) return original;
             float blend = SmoothStep(165, 200, z) * SmoothStep(42, 62, original);
             float warpedX = x + 19 * Mathf.Sin(z * 0.035f) + 11 * Mathf.Sin(z * 0.083f);
             float divide = Mathf.Abs(warpedX + 24);
@@ -253,7 +255,7 @@ namespace Echoverse.World
 
             // The baked basin rises almost vertically along the same latitude. Cut
             // through the rim at two saddles, keeping the lake bed and trails fixed.
-            float apron = SmoothStep(133, 161, z) * SmoothStep(42, 58, original);
+            float apron = SmoothStep(AlpineStart, 161, z) * SmoothStep(42, 58, original);
             float bend = 9f * Mathf.Sin(z*.073f) + 4f * Mathf.Sin(z*.147f);
             float inlet = Gaussian2D(x+bend,z,-28,174,24,21)
                         + .78f*Gaussian2D(x-bend,z,56,179,16,25);
@@ -269,7 +271,9 @@ namespace Echoverse.World
             float rock = SmoothStep(43,76,height-cut);
             float reliefDetail = (drainage-.45f)*13 - ravine*7 + (ribs*ribs-.53f)*4.1f
                                + weathering*2.4f;
-            return height + apron*(rock*reliefDetail-cut);
+            float upper = SmoothStep(190,255,z);
+            float detail = Mathf.Lerp(reliefDetail, .16f*reliefDetail + 2.4f*weathering,upper);
+            return height + apron*(rock*detail-cut);
         }
 
         public static float HamletGrade(float x,float z,float ground)
@@ -283,7 +287,7 @@ namespace Echoverse.World
 
         public static float SampleHeight(float x, float z)
         {
-            if (z >= 165 && LivingValley.HasPass) return LivingValley.Ground(x,z);
+            if (z >= AlpineStart && LivingValley.HasPass) return LivingValley.Ground(x,z);
             // 1. Broad valley north-to-south gradient
             float tNorth = Mathf.InverseLerp(-450f, 450f, z);
             float h = Mathf.Lerp(5.8f, 24.0f, tNorth);
