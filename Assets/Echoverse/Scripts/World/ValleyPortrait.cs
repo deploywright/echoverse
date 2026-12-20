@@ -63,7 +63,8 @@ namespace Echoverse.World
                 var center=(a+b+c)/3;
                 if(center.y<-.87f || center.y>3.05f) continue;
                 if(Vector3.Dot(normal,new Vector3(center.x,0,center.z))<0) normal=-normal;
-                int samples=Mathf.FloorToInt(area*(style==0?650:235)+Next());
+                bool lipZone=center.z>1.88f && center.y>.22f && center.y<.93f && Mathf.Abs(center.x-.07f)<.86f;
+                int samples=Mathf.FloorToInt(area*(lipZone?1550:style==0?650:285)+Next());
                 for(int j=0;j<samples;j++)
                 {
                     float u=Next(),t=Next();
@@ -88,10 +89,10 @@ namespace Echoverse.World
                     Vector3 root=Fit(p);
                     float length=(scalp?.031f:temple?.016f:upperLip?.008f:.014f)*(.56f+Next()*.71f);
                     if(style!=0 && beard) length*=.64f+.29f*(style%5);
-                    var direction=new Vector3(side*(upperLip?.8f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
+                    var direction=new Vector3(side*(upperLip?1.25f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
                     var end=root+(direction.normalized+normal*.27f)*length;
                     var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
-                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00041f+Next()*.00087f);
+                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00041f+Next()*.00087f)*(upperLip?.65f:1);
                     int n=points.Count;
                     points.Add(root-width);points.Add(root+width);
                     points.Add(mid-width*.7f);points.Add(mid+width*.7f);points.Add(end);

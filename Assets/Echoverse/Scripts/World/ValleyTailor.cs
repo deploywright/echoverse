@@ -113,7 +113,7 @@ namespace Echoverse.World
                 var map=iris;
                 eyes.mainTexture=map;
                 eyes.SetTexture("_EmissionMap",map);
-                eyes.SetColor("_EmissionColor",new Color(.085f,.08f,.076f));
+                eyes.SetColor("_EmissionColor",new Color(.056f,.052f,.049f));
                 eyes.EnableKeyword("_EMISSION");
                 var materials=r.sharedMaterials;
                 System.Array.Resize(ref materials,11);
@@ -215,6 +215,14 @@ namespace Echoverse.World
                             float edge=Mathf.InverseLerp(.105f,.161f,p.y);
                             height+=edge*(.018f*s*s-.009f*c+.004f*s)-.009f;
                         }
+                        if(portrait && style>0 && bone==head && p.x>1.69f)
+                        {
+                            // Fit the felt to the scanned forehead and curl the unsupported edge.
+                            float edge=Mathf.InverseLerp(.11f,.16f,p.y);
+                            height-=.018f+.004f*c;
+                            height+=edge*(.017f*s*s+.005f*s);
+                            fold*=.89f;
+                        }
                         points.Add(new Vector3(dx+s*p.y*fold,height,p.w+c*p.z*fold));
                         uv.Add(new Vector2(i*3f/steps,p.x*3));
                         float blend=bone==waist?Mathf.InverseLerp(1.09f,1.39f,p.x):0;
@@ -270,7 +278,7 @@ namespace Echoverse.World
             else
             {
             float brim=style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f;
-            float crown=cut==0?.119f:cut==3?.175f:.095f;
+            float crown=cut==0?.119f:cut==3?.136f:.095f;
             Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
                 new(1.712f,brim,brim*1.1f,.077f),new(1.719f,.128f,.145f,.077f),
                 new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),
