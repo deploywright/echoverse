@@ -13,12 +13,16 @@ namespace Echoverse.World
         Material skin, hide, brass, felt, linen;
         Texture2D weave;
         SkinnedMeshRenderer lead;
+        Material complexion;
         float blinkTimer=2.1f;
         readonly System.Random blinkIntervals=new(1821);
 
         void LateUpdate()
         {
             if(!lead || WorldEngineHub.Instance.Core.LegacyEngine.Clock.IsPaused) return;
+            float sun=Mathf.Clamp01((WorldEngineHub.Instance.Core.TimeOfDayHours-6)*.5f)
+                *Mathf.Clamp01((19-WorldEngineHub.Instance.Core.TimeOfDayHours)*.5f);
+            complexion.SetColor("_EmissionColor",new Color(.082f,.039f,.02f)*sun);
             blinkTimer-=Time.deltaTime;
             if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
             float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
@@ -61,11 +65,14 @@ namespace Echoverse.World
             r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin,Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
             if(portrait)
             {
-                var face=Fabric(0xF4E3D5,.32f);
+                var face=Fabric(0xFFDEBA,.27f);
                 face.mainTexture=assets.complexion;
                 face.SetTexture("_BumpMap",assets.pores);
                 face.SetFloat("_BumpScale",.57f);
                 face.EnableKeyword("_NORMALMAP");
+                face.SetTexture("_EmissionMap",assets.complexion);
+                face.EnableKeyword("_EMISSION");
+                complexion=face;
                 var eyes=Fabric(0xFFFFFF,.68f);
                 var map=ValleyPortrait.Iris();
                 owned.Add(map);
@@ -74,7 +81,8 @@ namespace Echoverse.World
                 eyes.SetColor("_EmissionColor",new Color(.085f,.08f,.076f));
                 eyes.EnableKeyword("_EMISSION");
                 var materials=r.sharedMaterials;
-                System.Array.Resize(ref materials,10);
+                System.Array.Resize(ref materials,11);
+                materials[10]=Fabric(0x65452F,.25f);
                 materials[8]=face;materials[9]=eyes;
                 r.sharedMaterials=materials;
                 lead=r;
@@ -115,7 +123,7 @@ namespace Echoverse.World
             }
             var weights = new List<BoneWeight>(original.boneWeights);
             var uv = new List<Vector2>(original.uv);
-            var faces = new List<int>[portrait?10:8];
+            var faces = new List<int>[portrait?11:8];
             for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
             var tris = original.triangles;
             for(int i=0;i<tris.Length;i+=3)

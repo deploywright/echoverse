@@ -16,7 +16,7 @@ namespace Echoverse.World
             for(int i=0;i<size;i++)
             {
                 float x=(i+.5f)/size-.5f,y=(j+.5f)/size-.52f;
-                float radius=Mathf.Sqrt(x*x+y*y)*5.1f;
+                float radius=Mathf.Sqrt(x*x+y*y)*4.71f;
                 float a=Mathf.Atan2(y,x);
                 float strands=.5f+.22f*Mathf.Sin(63*a+2*radius)+.12f*Mathf.Sin(157*a+4*radius)
                     +.15f*Mathf.Cos(99*a-6*radius);
@@ -42,8 +42,54 @@ namespace Echoverse.World
             // to the explorer's upright axis before weighting it to the head joint.
             float jaw=Mathf.Clamp01(1-Mathf.Abs(p.y-.25f)*.85f);
             float nose=Mathf.Clamp01((p.z-2.15f)*2.3f)*Mathf.Clamp01(1-Mathf.Abs(p.y-1.1f));
-            return new Vector3((p.x-.071f)*(.0515f+.0038f*jaw),
+            return new Vector3((p.x-.071f)*(.0515f-.0018f*jaw),
                 1.551f+.052f*p.y+.0016f*p.x,.066f+p.z*.052f-.004f*nose);
+        }
+
+        // Scatter tapered locks by triangle area, so the density does not
+        // depend on tessellation. Use scan coordinates to separate ears and lips.
+        static void Groom(Vector3[] v,int[] triangles,BoneWeight weight,List<Vector3> points,
+            List<BoneWeight> weights,List<Vector2> uv,List<int>[] faces)
+        {
+            var rng=new System.Random(1809);
+            float Next()=>(float)rng.NextDouble();
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                Vector3 a=v[triangles[i]],b=v[triangles[i+1]],c=v[triangles[i+2]];
+                var normal=Vector3.Cross(b-a,c-a);
+                float area=normal.magnitude*.5f;
+                normal.Normalize();
+                if(area<1e-7f) continue;
+                var center=(a+b+c)/3;
+                if(center.y<-.87f || center.y>3.05f) continue;
+                if(Vector3.Dot(normal,new Vector3(center.x,0,center.z))<0) normal=-normal;
+                int samples=Mathf.FloorToInt(area*650+Next());
+                for(int j=0;j<samples;j++)
+                {
+                    float u=Next(),t=Next();
+                    if(u+t>1){u=1-u;t=1-t;}
+                    var p=a+u*(b-a)+t*(c-a);
+                    float x=Mathf.Abs(p.x-.07f),side=Mathf.Sign(p.x-.07f);
+                    bool scalp=p.y>.63f && p.y<3 && p.z<.64f+Mathf.Clamp01(p.y-1.72f)*.93f
+                        && (p.z<-.36f || p.y>2.02f || x<1.35f);
+                    bool temple=x>1.16f && x<1.48f && p.z>.46f && p.z<.98f && p.y>.46f && p.y<2.72f;
+                    bool beard=p.y>-.77f && p.y<.008f+x*.68f && p.z>.85f && p.z>1.71f-x*.48f
+                        && (p.y<.04f || x>.59f);
+                    bool upperLip=p.y>.53f-.28f*x && p.y<.77f-.22f*x && x<.62f && p.z>2;
+                    if(!scalp && !temple && !beard && !upperLip) continue;
+                    Vector3 root=Fit(p);
+                    float length=(scalp?.031f:temple?.016f:upperLip?.012f:.018f)*(.56f+Next()*.71f);
+                    var direction=new Vector3(side*(upperLip?.8f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
+                    var end=root+(direction.normalized+normal*.27f)*length;
+                    var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
+                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00065f+Next()*.0013f);
+                    int n=points.Count;
+                    points.Add(root-width);points.Add(root+width);
+                    points.Add(mid-width*.7f);points.Add(mid+width*.7f);points.Add(end);
+                    for(int k=0;k<5;k++){weights.Add(weight);uv.Add(new Vector2(k%2,k*.25f));}
+                    faces[Next()<.76f?7:10].AddRange(new[]{n,n+2,n+1,n+1,n+2,n+3,n+2,n+4,n+3});
+                }
+            }
         }
 
         public static Vector3[] Append(Mesh scan,int head,List<Vector3> points,List<BoneWeight> weights,
@@ -72,6 +118,7 @@ namespace Echoverse.World
 
             // Project a curved eye surface onto the closed scan. Keep the upper
             // and lower rim constrained to its skin as the blink shape closes.
+            Groom(v,indices,weight,points,weights,uv,faces);
             int firstEye=points.Count;
             var closed=new List<Vector3>();
             for(int side=-1;side<=1;side+=2)
@@ -108,7 +155,7 @@ namespace Echoverse.World
                     for(int j=0;j<=rows;j++)
                     {
                         float t=(float)j/rows;
-                        float y=mid+Mathf.Lerp(-.073f,.101f,t)*arc;
+                        float y=mid+Mathf.Lerp(-.060f,.080f,t)*arc;
                         float bulge=.011f+.037f*arc*Mathf.Sin(Mathf.PI*t);
                         var point=Fit(new Vector3(x,y,Depth(x,y)+bulge));
                         int n=points.Count;
