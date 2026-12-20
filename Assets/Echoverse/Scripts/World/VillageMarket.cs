@@ -246,9 +246,11 @@ namespace Echoverse.World
                 for(int i=0;i<10;i++)
                 for(int j=0;j<4;j++)
                 {
-                    var pos=center+new Vector3((i-4.5f)*.115f,.018f,(j-1.5f)*.113f);
+                    if(rng.Next(10)==0) continue;
+                    var pos=center+new Vector3((i-4.5f)*.115f+rng.Next(-6,7)*.001f,.018f,
+                        (j-1.5f)*.113f+rng.Next(-6,7)*.001f);
                     var rotation=Quaternion.Euler(rng.Next(-9,10),rng.Next(360),rng.Next(-8,9));
-                    float size=.87f+.23f*(float)rng.NextDouble();
+                    float size=.78f+.31f*(float)rng.NextDouble();
                     items.Add(new CombineInstance{mesh=green?pearMesh:appleMesh,
                         transform=Matrix4x4.TRS(pos,rotation,Vector3.one*size)});
                 }
@@ -381,7 +383,7 @@ namespace Echoverse.World
                     {
                         case Trade.Vendor:
                             person.wait=atCounter?10f:1.6f;
-                            person.workClock=-.45f;
+                            person.workClock=-person.Range(.42f,1.43f);
                             person.cycle=person.Range(3.1f,4.6f);
                             break;
                         case Trade.Porter:
@@ -426,7 +428,9 @@ namespace Echoverse.World
                     {
                         person.grip=Mathf.MoveTowards(person.grip,grip,dt*7);
                         var palm=person.wrist.position+(person.wrist.position-person.elbow.position).normalized*.078f;
-                        var held=palm-Vector3.up*.074f;
+                        // Fruit origin is at the stem-opposite base. Nest the center
+                        // against the inside of the left palm rather than under the wrist.
+                        var held=palm+body.right*.043f-Vector3.up*.039f;
                         held.y=Mathf.Max(held.y,person.fruitHome.y);
                         person.fruit.position=Vector3.Lerp(person.fruitHome,held,person.grip);
                     }

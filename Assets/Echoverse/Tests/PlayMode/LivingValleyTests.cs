@@ -32,10 +32,25 @@ namespace Echoverse.Tests.PlayMode
             var market = Object.FindFirstObjectByType<VillageMarket>();
             var core = WorldEngineHub.Instance.Core;
             core.SetTimeOfDay(14);
+            core.ApplyWeatherPreset(WeatherPreset.Clear, false);
+            Assert.IsTrue(market.HasWorkMotion);
+            var samples=market.GetComponentsInChildren<Transform>().Where(t=>t.name=="Inspection apple").ToArray();
+            Assert.AreEqual(4,samples.Length);
+            var lifted=new bool[samples.Length];
+            float workDeadline=Time.time+32;
+            while(Time.time<workDeadline && lifted.Any(done=>!done))
+            {
+                for(int i=0;i<samples.Length;i++)
+                    lifted[i]|=samples[i].localPosition.y>1.02f;
+                yield return null;
+            }
+            Assert.IsTrue(lifted.All(done=>done),"Every vendor should lift the sample above the tray");
             core.ApplyWeatherPreset(WeatherPreset.HeavyRain, false);
             float deadline = Time.realtimeSinceStartup + 15;
             while (market.AtCover < 12 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.AreEqual(12, market.AtCover);
+            foreach(var sample in samples)
+                Assert.That(sample.localPosition.y,Is.EqualTo(.89f).Within(.002f));
             Assert.AreEqual(3,market.ShelteredIn("Mill Hill"));
             Assert.AreEqual(3,market.ShelteredIn("Orchard End"));
             var people = market.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Resident_")).ToArray();
