@@ -54,6 +54,9 @@ MonoBehaviour:
   joinery: {fileID: 2100000, guid: 5c7df8ddaa07e894597112b06e4eed7a, type: 2}
   limewash: {fileID: 2100000, guid: 2b24f392dff5ae04480266c27ac1b5fa, type: 2}
   masonry: {fileID: 2100000, guid: 6ec8df3141cffe04680568994f9e58f3, type: 2}
+  portrait: {fileID: -4305993241309760835, guid: 9664b8d9d1f42264b8a8a864c6f344ce, type: 3}
+  complexion: {fileID: 2800000, guid: e676edfced01cc44983b76f6917f1ed2, type: 3}
+  pores: {fileID: 2800000, guid: e0b459f7095a50a409bdb05e0f9e4410, type: 3}
   pearBark: {fileID: 2800000, guid: c18cae05becfb02479a1db664c2476b4, type: 3}
   broadleaf: {fileID: 2627495891119871900, guid: 2aab694ad852c3943a72ac0092343a3a, type: 3}
   shrub: {fileID: 391648424125290069, guid: ba3eb2d86d7d77849b7344613b4172e1, type: 3}

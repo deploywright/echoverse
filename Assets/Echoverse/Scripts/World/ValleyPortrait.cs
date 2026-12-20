@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Echoverse.World
+{
+    // Bind-space adaptation of Infinite by Lee Perry-Smith (CC BY 3.0).
+    // See Documentation/ASSET_CREDITS.md for source and modifications.
+    internal static class ValleyPortrait
+    {
+        public static Texture2D Iris()
+        {
+            const int size=256;
+            var map=new Texture2D(size,size,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            var pixels=new Color32[size*size];
+            for(int j=0;j<size;j++)
+            for(int i=0;i<size;i++)
+            {
+                float x=(i+.5f)/size-.5f,y=(j+.5f)/size-.52f;
+                float radius=Mathf.Sqrt(x*x+y*y)*5.1f;
+                float a=Mathf.Atan2(y,x);
+                float strands=.5f+.22f*Mathf.Sin(63*a+2*radius)+.12f*Mathf.Sin(157*a+4*radius)
+                    +.15f*Mathf.Cos(99*a-6*radius);
+                Color color=Color.Lerp(new Color(.71f,.57f,.5f),new Color(.88f,.84f,.765f),1-Mathf.Abs(x)*2);
+                if(radius<1.04f)
+                {
+                    color=Color.Lerp(new Color(.12f,.17f,.16f),new Color(.37f,.49f,.43f),strands);
+                    if(radius<.44f) color=new Color(.046f,.035f,.032f);
+                    if(radius>.91f) color*=.48f;
+                }
+                color*=1-.46f*Mathf.SmoothStep(0,1,y*7+.12f);
+                if((x+.051f)*(x+.051f)+(y-.048f)*(y-.048f)<.00042f) color=Color.white;
+                color.a=1;
+                pixels[j*size+i]=color;
+            }
+            map.SetPixels32(pixels);map.Apply(true,true);
+            return map;
+        }
+
+        static Vector3 Fit(Vector3 p)
+        {
+            // Narrow the temple, square the jaw and shorten the nose. Align the scan
+            // to the explorer's upright axis before weighting it to the head joint.
+            float jaw=Mathf.Clamp01(1-Mathf.Abs(p.y-.25f)*.85f);
+            float nose=Mathf.Clamp01((p.z-2.15f)*2.3f)*Mathf.Clamp01(1-Mathf.Abs(p.y-1.1f));
+            return new Vector3((p.x-.071f)*(.0515f+.0038f*jaw),
+                1.551f+.052f*p.y+.0016f*p.x,.066f+p.z*.052f-.004f*nose);
+        }
+
+        public static Vector3[] Append(Mesh scan,int head,List<Vector3> points,List<BoneWeight> weights,
+            List<Vector2> uv,List<int>[] faces)
+        {
+            var v=scan.vertices;
+            var tex=scan.uv;
+            var indices=scan.triangles;
+            var weight=new BoneWeight{boneIndex0=head,weight0=1};
+            var lookup=new int[v.Length];
+            int Vertex(int i)
+            {
+                if(lookup[i]!=0) return lookup[i];
+                lookup[i]=points.Count;
+                points.Add(Fit(v[i]));
+                uv.Add(new Vector2(tex[i].x,1-tex[i].y));
+                weights.Add(weight);
+                return lookup[i];
+            }
+            for(int i=0;i<indices.Length;i+=3)
+            {
+                int a=indices[i],b=indices[i+1],c=indices[i+2];
+                if((v[a].y+v[b].y+v[c].y)/3 < -1.14f) continue;
+                faces[8].Add(Vertex(a));faces[8].Add(Vertex(b));faces[8].Add(Vertex(c));
+            }
+
+            // Project a curved eye surface onto the closed scan. Keep the upper
+            // and lower rim constrained to its skin as the blink shape closes.
+            int firstEye=points.Count;
+            var closed=new List<Vector3>();
+            for(int side=-1;side<=1;side+=2)
+            {
+                float cx=side<0?-.526f:.682f,cy=side<0?1.676f:1.707f;
+                var patch=new List<int>();
+                for(int i=0;i<indices.Length;i+=3)
+                {
+                    var p=v[indices[i]];
+                    if(Mathf.Abs(p.x-cx)<.6f && Mathf.Abs(p.y-cy)<.45f && p.z>1.36f) patch.Add(i);
+                }
+                float Depth(float x,float y)
+                {
+                    float z=1.57f;
+                    foreach(int index in patch)
+                    {
+                        var a=v[indices[index]];var b=v[indices[index+1]];var c=v[indices[index+2]];
+                        float d=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
+                        if(Mathf.Abs(d)<.0000001f) continue;
+                        float u=((b.y-c.y)*(x-c.x)+(c.x-b.x)*(y-c.y))/d;
+                        float t=((c.y-a.y)*(x-c.x)+(a.x-c.x)*(y-c.y))/d;
+                        if(u>=0 && t>=0 && u+t<=1) z=Mathf.Max(z,u*a.z+t*b.z+(1-u-t)*c.z);
+                    }
+                    return z;
+                }
+                const int columns=32,rows=10;
+                for(int i=0;i<=columns;i++)
+                {
+                    float s=i*2f/columns-1;
+                    float x=cx+s*.259f;
+                    float mid=cy+.016f*s*side;
+                    float arc=Mathf.Pow(Mathf.Max(0,1-s*s),.78f);
+                    var shut=Fit(new Vector3(x,mid,Depth(x,mid)-.03f));
+                    for(int j=0;j<=rows;j++)
+                    {
+                        float t=(float)j/rows;
+                        float y=mid+Mathf.Lerp(-.073f,.101f,t)*arc;
+                        float bulge=.011f+.037f*arc*Mathf.Sin(Mathf.PI*t);
+                        var point=Fit(new Vector3(x,y,Depth(x,y)+bulge));
+                        int n=points.Count;
+                        points.Add(point);weights.Add(weight);
+                        uv.Add(new Vector2(.5f+(x-cx)/.55f,.5f+(y-cy)/.55f));
+                        closed.Add(shut-point);
+                        if(i==0 || j==0) continue;
+                        int k=n-rows-1;
+                        faces[9].AddRange(new[]{k-1,n-1,n,n,k,k-1});
+                    }
+                }
+            }
+            var delta=new Vector3[points.Count];
+            closed.CopyTo(delta,firstEye);
+            return delta;
+        }
+    }
+}

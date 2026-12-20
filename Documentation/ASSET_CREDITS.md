@@ -1,9 +1,12 @@
 # ECHOVERSE — External Realistic Asset Credits
 
-All assets acquired during the Realistic Visual Overhaul carry verified **CC0 1.0 Public Domain** licenses.
+See the license for each asset. Include the following attribution in distributed builds and video credits that use the portrait. Original license text is packaged with the source scan.
+
+Infinite, 3D Head Scan by Lee Perry-Smith, based on www.triplegangers.com, via [three.js](https://github.com/mrdoob/three.js/tree/9130e1e0485d17bc521edc22ce53d7a9f7020ab7/examples/models/gltf/LeePerrySmith), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Echoverse adapted the proportions, cropped the neck, remapped textures, added eyes and blinking, and bound the head to the explorer.
 
 | Asset Name | Category | Source URL | Author | License | Download Date | Original Filename | Destination in Unity |
 |---|---|---|---|---|---|---|---|
+| Infinite head, colour and tangent normal | Player | https://github.com/mrdoob/three.js/tree/9130e1e0485d17bc521edc22ce53d7a9f7020ab7/examples/models/gltf/LeePerrySmith | Lee Perry-Smith | CC BY 3.0 | 2026-12-20 | LeePerrySmith.glb, Map-COL.jpg, Infinite-Level_02_Tangent_SmoothUV.jpg | Assets/Echoverse/Art/Professional/Characters/Portrait/ |
 | wine_barrel_01 | Hamlet yard | https://polyhaven.com/a/wine_barrel_01 | James Ray Cock | CC0 1.0 | Pre-existing, verified 2026-12-20 | wine_barrel_01.fbx | Assets/ThirdParty/PolyHaven/Models/wine_barrel_01/ |
 | rock_moss_set_01 | Rocks | https://polyhaven.com/a/rock_moss_set_01 | Kless Gyzen | CC0 1.0 | 2026-12-03 | rock_moss_set_01_1k.gltf | Assets/Echoverse/Art/External/Rocks/rock_moss_set_01/rock_moss_set_01.gltf |
 | namaqualand_cliff_02 | Rocks | https://polyhaven.com/a/namaqualand_cliff_02 | Dario Barresi, Rico Cilliers | CC0 1.0 | 2026-12-03 | namaqualand_cliff_02_1k.gltf | Assets/Echoverse/Art/External/Rocks/namaqualand_cliff_02/namaqualand_cliff_02.gltf |

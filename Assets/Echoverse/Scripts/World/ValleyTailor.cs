@@ -12,6 +12,18 @@ namespace Echoverse.World
         Mesh source;
         Material skin, hide, brass, felt, linen;
         Texture2D weave;
+        SkinnedMeshRenderer lead;
+        float blinkTimer=2.1f;
+        readonly System.Random blinkIntervals=new(1821);
+
+        void LateUpdate()
+        {
+            if(!lead || WorldEngineHub.Instance.Core.LegacyEngine.Clock.IsPaused) return;
+            blinkTimer-=Time.deltaTime;
+            if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
+            float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
+            lead.SetBlendShapeWeight(0,100*Mathf.SmoothStep(0,1,blink));
+        }
 
         public void Fit(Transform actor, int style, Color colour)
         {
@@ -34,10 +46,12 @@ namespace Echoverse.World
                 felt = Fabric(0x392C25,0.16f);
                 linen = Fabric(0xE7D4AC,0.22f);
             }
+            var assets=GetComponent<LivingValley>();
+            bool portrait=style==0 && assets && assets.portrait && assets.portrait.isReadable && assets.complexion && assets.pores;
             int cut = style;
             if (!cuts.TryGetValue(cut,out var mesh))
             {
-                mesh = Tailor(source,r.bones,cut);
+                mesh = Tailor(source,r.bones,cut,portrait?assets.portrait:null);
                 owned.Add(mesh);
                 cuts[cut] = mesh;
             }
@@ -45,6 +59,26 @@ namespace Echoverse.World
             wool.color = colour;
             r.sharedMesh = mesh;
             r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin,Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
+            if(portrait)
+            {
+                var face=Fabric(0xF4E3D5,.32f);
+                face.mainTexture=assets.complexion;
+                face.SetTexture("_BumpMap",assets.pores);
+                face.SetFloat("_BumpScale",.57f);
+                face.EnableKeyword("_NORMALMAP");
+                var eyes=Fabric(0xFFFFFF,.68f);
+                var map=ValleyPortrait.Iris();
+                owned.Add(map);
+                eyes.mainTexture=map;
+                eyes.SetTexture("_EmissionMap",map);
+                eyes.SetColor("_EmissionColor",new Color(.085f,.08f,.076f));
+                eyes.EnableKeyword("_EMISSION");
+                var materials=r.sharedMaterials;
+                System.Array.Resize(ref materials,10);
+                materials[8]=face;materials[9]=eyes;
+                r.sharedMaterials=materials;
+                lead=r;
+            }
             var props = new MaterialPropertyBlock();
             props.SetColor("_ClothDye",colour);
             r.SetPropertyBlock(props,0);
@@ -62,7 +96,7 @@ namespace Echoverse.World
             return m;
         }
 
-        static Mesh Tailor(Mesh original,Transform[] bones,int style)
+        static Mesh Tailor(Mesh original,Transform[] bones,int style,Mesh portrait)
         {
             int cut=style%5;
             int Bone(string name) => System.Array.FindIndex(bones,b=>b.name==name);
@@ -81,12 +115,13 @@ namespace Echoverse.World
             }
             var weights = new List<BoneWeight>(original.boneWeights);
             var uv = new List<Vector2>(original.uv);
-            var faces = new List<int>[8];
+            var faces = new List<int>[portrait?10:8];
             for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
             var tris = original.triangles;
             for(int i=0;i<tris.Length;i+=3)
             {
                 Vector3 p = (points[tris[i]]+points[tris[i+1]]+points[tris[i+2]])/3;
+                if(portrait && p.y>1.48f && Mathf.Abs(p.x)<.195f) continue;
                 if(p.y>1 && p.y<1.59f && p.z < -0.07f && Mathf.Abs(p.x)<0.226f) continue;
                 int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
                 if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
@@ -144,7 +179,9 @@ namespace Echoverse.World
                 new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),
                 new(1.712f+crown,0,0,.077f));
             Turn(2,head,0,new(1.72f,.13f,.148f,.077f),new(1.748f,.126f,.142f,.077f));
+            var blink=portrait?ValleyPortrait.Append(portrait,head,points,weights,uv,faces):null;
             var mesh=new Mesh{name="Valley coat "+cut};
+            if(points.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(points);
             mesh.SetUVs(0,uv);
             mesh.bindposes=original.bindposes;
@@ -154,6 +191,7 @@ namespace Echoverse.World
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
+            if(blink!=null) mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
             return mesh;
         }
 

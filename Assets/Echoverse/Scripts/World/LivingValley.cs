@@ -6,6 +6,8 @@ namespace Echoverse.World
     // Additive dressing, scoped to the production scene. No scene or terrain assets are overwritten.
     public sealed class LivingValley : MonoBehaviour
     {
+        public Mesh portrait;
+        public Texture2D complexion, pores;
         public Texture2D pearBark;
         public Material joinery, limewash, masonry;
         public GameObject cooperedCask;
