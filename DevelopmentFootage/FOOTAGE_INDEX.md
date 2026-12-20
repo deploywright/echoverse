@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **438** (`434` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **450** (`446` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -442,3 +442,15 @@ Total Indexed Items: **438** (`434` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-436` | `20261221_020213_VISUAL_ORIGINAL_Banks_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
 | `DF-437` | `20261221_020213_VISUAL_ORIGINAL_Pool_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
 | `DF-438` | `20261221_020213_VISUAL_ORIGINAL_Gate_3870a13.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3870a13` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-439` | `20261221_020429_VISUAL_ORIGINAL_Rapids_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rapids period art review |
+| `DF-440` | `20261221_020429_VISUAL_ORIGINAL_Banks_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
+| `DF-441` | `20261221_020429_VISUAL_ORIGINAL_Pool_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
+| `DF-442` | `20261221_020430_VISUAL_ORIGINAL_Gate_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-443` | `20261221_020456_VISUAL_ORIGINAL_Closed_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Closed period art review |
+| `DF-444` | `20261221_020456_VISUAL_ORIGINAL_Banks_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
+| `DF-445` | `20261221_020456_VISUAL_ORIGINAL_Pool_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
+| `DF-446` | `20261221_020456_VISUAL_ORIGINAL_Gate_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-447` | `20261221_020507_VISUAL_ORIGINAL_Full_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Full period art review |
+| `DF-448` | `20261221_020507_VISUAL_ORIGINAL_Banks_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
+| `DF-449` | `20261221_020507_VISUAL_ORIGINAL_Pool_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
+| `DF-450` | `20261221_020507_VISUAL_ORIGINAL_Gate_4afc0a9.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4afc0a9` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
