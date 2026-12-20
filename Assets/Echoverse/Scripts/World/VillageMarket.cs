@@ -60,7 +60,9 @@ namespace Echoverse.World
             public Animator animator;
             public Transform head, arm, hand, basket, shoulder, elbow, wrist;
             public float restBlend,workClock,cycle,lookDown;
-            public Vector3 counterDirection;
+            public Vector3 counterDirection, fruitHome;
+            public Transform fruit;
+            public float grip;
             public Trade trade;
             public float phase, glance, glanceTimer, glanceGoal, routeFraction=1;
             public System.Random choices;
@@ -71,6 +73,7 @@ namespace Echoverse.World
             public bool returning;
         }
 
+        readonly List<Mesh> produceMeshes = new();
         readonly List<Resident> people = new();
         readonly List<Material> materials = new();
         WorldSimulationCore core;
@@ -93,7 +96,9 @@ namespace Echoverse.World
             var timber = Paint(0x583522);
             var cream = Paint(0xF1DCAD);
             var apple = Paint(0xB33B21);
-            var pear = Paint(0xC6A536);
+            var pear = Paint(0xB29B40);
+            var appleMesh=FruitShape(false);
+            var pearMesh=FruitShape(true);
             var valley=GetComponent<LivingValley>();
             if(valley.motionRig && valley.reachMotion && valley.restMotion)
             {
@@ -135,10 +140,7 @@ namespace Echoverse.World
                 Part(booth,timber,new(0,2.55f,0),new(4.5f,0.15f,0.14f));
                 Part(booth,timber,new(0,0.42f,-0.89f),new(4.1f,0.86f,0.62f),true);
                 Part(booth,cream,new(0,0.86f,-0.89f),new(4.2f,0.06f,0.7f));
-                for(int i=0;i<18;i++)
-                    for(int j=0;j<2;j++)
-                        Part(booth,(i/6+side)%2==0 ? apple : pear,new(-1.8f+i*0.21f,0.98f,-1+j*0.22f),
-                            new(0.18f,0.17f,0.18f),false,PrimitiveType.Sphere);
+                var fruit=Stock(booth,side,timber,apple,pear,appleMesh,pearMesh);
 
                 for(int lane=0;lane<3;lane++)
                 {
@@ -176,6 +178,7 @@ namespace Echoverse.World
                     }
                     people.Add(new Resident {body=body, animator=animator,stall=stall,stop=stop,
                         counterDirection=-sign*Vector3.right,
+                        fruit=lane==0?fruit:null,fruitHome=fruit.position,
                         shoulder=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftArm"),
                         elbow=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftForeArm"),
                         wrist=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="LeftHand"),
@@ -186,6 +189,78 @@ namespace Echoverse.World
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
+        }
+
+        // A dimpled apple and a tapered pear, including a short tilted stalk.
+        Mesh FruitShape(bool pear)
+        {
+            var v=new List<Vector3>();
+            var indices=new List<int>();
+            const int sides=12;
+            void Ring(float radius,float y,float lean=0)
+            {
+                int start=v.Count;
+                for(int i=0;i<sides;i++)
+                {
+                    float a=i*2*Mathf.PI/sides;
+                    float r=radius*(1+.037f*Mathf.Cos(5*a));
+                    v.Add(new Vector3(r*Mathf.Sin(a)+lean,y,r*Mathf.Cos(a)));
+                    if(start==0) continue;
+                    int a0=start+i,b0=start+(i+1)%sides;
+                    indices.AddRange(new[]{a0-sides,b0-sides,a0,a0,b0-sides,b0});
+                }
+            }
+            Ring(0,.004f);Ring(.025f,0);Ring(.042f,.018f);Ring(.048f,.041f);
+            Ring(pear?.034f:.046f,.065f);Ring(pear?.022f:.033f,.079f);
+            if(pear) Ring(.016f,.108f,.004f);
+            float top=pear?.105f:.074f;
+            Ring(.003f,top);Ring(.002f,top+.019f,.006f);Ring(0,top+.02f,.006f);
+            var mesh=new Mesh{name=pear?"Pear":"Apple"};
+            mesh.SetVertices(v);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
+            produceMeshes.Add(mesh);
+            return mesh;
+        }
+
+        Transform Stock(Transform booth,int side,Material oak,Material apple,Material pear,Mesh appleMesh,Mesh pearMesh)
+        {
+            var rng=new System.Random(side+1842);
+            Transform Display(Mesh mesh,Material material)
+            {
+                var o=new GameObject(mesh.name);
+                o.transform.SetParent(booth,false);
+                o.AddComponent<MeshFilter>().sharedMesh=mesh;
+                o.AddComponent<MeshRenderer>().sharedMaterial=material;
+                return o.transform;
+            }
+            for(int bin=0;bin<3;bin++)
+            {
+                var center=new Vector3((bin-1)*1.29f,.9f,-.94f);
+                Part(booth,oak,center,new(1.24f,.035f,.52f));
+                for(int s=-1;s<=1;s+=2)
+                {
+                    Part(booth,oak,center+new Vector3(.61f*s,.053f,0),new(.024f,.12f,.53f));
+                    Part(booth,oak,center+new Vector3(0,.025f,.255f*s),new(1.23f,.07f,.019f));
+                }
+                bool green=(bin+side)%2==1;
+                var items=new List<CombineInstance>();
+                for(int i=0;i<10;i++)
+                for(int j=0;j<4;j++)
+                {
+                    var pos=center+new Vector3((i-4.5f)*.115f,.018f,(j-1.5f)*.113f);
+                    var rotation=Quaternion.Euler(rng.Next(-9,10),rng.Next(360),rng.Next(-8,9));
+                    float size=.87f+.23f*(float)rng.NextDouble();
+                    items.Add(new CombineInstance{mesh=green?pearMesh:appleMesh,
+                        transform=Matrix4x4.TRS(pos,rotation,Vector3.one*size)});
+                }
+                var stock=new Mesh{name="Harvest tray"};
+                stock.CombineMeshes(items.ToArray());
+                produceMeshes.Add(stock);
+                Display(stock,green?pear:apple);
+            }
+            var sample=Display(appleMesh,apple);
+            sample.name="Inspection apple";
+            sample.localPosition=new Vector3(side%2==0?1.62f:-1.26f,.89f,-.62f);
+            return sample;
         }
 
         void BuildHamlet(LivingValley v,Vector2 site,string name,bool hill,Material oak)
@@ -331,7 +406,7 @@ namespace Echoverse.World
                 {
                     person.restBlend=Mathf.MoveTowards(person.restBlend,walking?0:.58f,dt*3);
                     rest.Pose(person,Mathf.Repeat(Time.time+person.phase,rest.duration),person.restBlend);
-                    float work=0;
+                    float work=0,grip=0;
                     if(!walking && !close && !person.returning && person.trade==Trade.Vendor && person.cycle>0)
                     {
                         person.workClock+=dt;
@@ -343,7 +418,17 @@ namespace Echoverse.World
                         }
                         work=Mathf.SmoothStep(0,1,Mathf.Min(t,Mathf.Min(person.wait,reach.duration-t))*4);
                         reach.Pose(person,t,work);
+                        float phase=t/reach.duration;
+                        grip=work*Mathf.SmoothStep(0,1,(phase-.18f)*10)*Mathf.SmoothStep(0,1,(.76f-phase)*9);
                         if(work>.8f) VendorsWorking++;
+                    }
+                    if(person.fruit)
+                    {
+                        person.grip=Mathf.MoveTowards(person.grip,grip,dt*7);
+                        var palm=person.wrist.position+(person.wrist.position-person.elbow.position).normalized*.078f;
+                        var held=palm-Vector3.up*.074f;
+                        held.y=Mathf.Max(held.y,person.fruitHome.y);
+                        person.fruit.position=Vector3.Lerp(person.fruitHome,held,person.grip);
                     }
                     person.lookDown=Mathf.MoveTowards(person.lookDown,work,dt*3);
                 }
@@ -372,6 +457,7 @@ namespace Echoverse.World
         void OnDestroy()
         {
             foreach(var m in materials) Destroy(m);
+            foreach(var mesh in produceMeshes) Destroy(mesh);
         }
     }
 }

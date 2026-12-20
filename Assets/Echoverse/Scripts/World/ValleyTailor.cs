@@ -122,11 +122,11 @@ namespace Echoverse.World
                 new(1.09f,.19f,.17f,.084f),new(1.26f,.213f,.163f,.068f),
                 new(1.39f,.235f,.166f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
             Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
-            Turn(cut%2==0?4:5,spine,0,new(1.36f,.288f,.198f,.048f),new(1.47f,.22f,.166f,.041f),
+            Turn(cut%2==0?4:5,spine,0,new(1.36f,.307f,.201f,.048f),new(1.47f,.243f,.174f,.041f),
                 new(1.51f,.144f,.143f,.046f),new(1.55f,.12f,.12f,.055f),new(1.56f,.09f,.082f,.061f));
             // Rolled neck cloth and a leather band at the lower edge of the cape.
             Turn(4,head,0,new(1.49f,.13f,.15f,.04f),new(1.535f,.137f,.144f,.04f),new(1.574f,.114f,.117f,.04f));
-            Turn(2,spine,0,new(1.354f,.291f,.201f,.048f),new(1.374f,.284f,.198f,.048f));
+            Turn(2,spine,0,new(1.354f,.31f,.204f,.048f),new(1.374f,.302f,.201f,.048f));
             for(int i=0;i<6;i++)
             {
                 float y=1.06f+i*.064f,z=i==0?.267f:.26f-i*.009f;
