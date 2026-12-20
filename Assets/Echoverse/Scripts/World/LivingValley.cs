@@ -8,6 +8,8 @@ namespace Echoverse.World
     {
         public Texture2D pearBark;
         public Material joinery, limewash, masonry;
+        public GameObject cooperedCask;
+        public Texture2D caskColour, caskNormal;
         public GameObject motionRig;
         public AnimationClip reachMotion, restMotion;
         public GameObject fir, broadleaf, shrub;

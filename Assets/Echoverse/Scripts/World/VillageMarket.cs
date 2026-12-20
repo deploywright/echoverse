@@ -285,11 +285,25 @@ namespace Echoverse.World
             Put(v.cart,hill?-7:7,-3,hill?115:42);
             Put(v.bench,0,4,174);
             Put(v.lantern,hill?2:-2,3,0);
+            var staves=Paint(0xFFFFFF);
+            staves.mainTexture=v.caskColour;
+            staves.SetTexture("_BumpMap",v.caskNormal);
+            staves.EnableKeyword("_NORMALMAP");
+            for(int i=0;i<2;i++)
+            {
+                var cask=Put(v.cooperedCask,-9.42f-i*.73f,5.2f+i*.29f,42+i*76,1-i*.13f);
+                cask.position+=Vector3.up*.063f;
+                foreach(var r in cask.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial=staves;
+                var solid=cask.gameObject.AddComponent<CapsuleCollider>();
+                solid.center=Vector3.up*.44f;
+                solid.radius=.35f;
+                solid.height=.88f;
+            }
+            Put(v.sacks,-9.83f,4.46f,14,.94f);
             for(int i=0;i<4;i++)
             {
-                Put(i%2==0?v.barrel:v.sacks,-8+i*1.1f,3.8f,i*35,.9f);
                 Put(v.fence,(hill?-1:1)*(6+i*2.4f),-6,0);
-                Put(v.fern,5+i*.6f,3.2f+i*.17f,i*55);
+                Put(v.fern,8.14f+i*.51f,4.05f+i*.17f,i*55);
             }
             // Kitchen beds on the far side of the lane from the cart.
             var soil=Paint(0x493323);
@@ -309,9 +323,9 @@ namespace Echoverse.World
             for(int row=0;row<4;row++)
                 for(int i=0;i<7-row;i++)
                 {
-                    float x=5+.17f*i+.085f*row;
-                    var local=Ground(site.x+x,site.y+4.2f)-root.position;
-                    var log=Part(root,oak,local+Vector3.up*(.08f+.145f*row),new(.17f,.34f,.17f),false,PrimitiveType.Cylinder);
+                    float x=8.48f+.17f*i+.085f*row;
+                    var local=Ground(site.x+x,site.y+5.62f)-root.position;
+                    var log=Part(root,v.joinery,local+Vector3.up*(.08f+.145f*row),new(.17f,.34f,.17f),false,PrimitiveType.Cylinder);
                     log.localRotation=Quaternion.Euler(90,0,0);
                 }
         }

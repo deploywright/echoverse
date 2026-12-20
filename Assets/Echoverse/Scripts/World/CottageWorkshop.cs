@@ -18,9 +18,10 @@ namespace Echoverse.World
         {
             var m=source?new Material(source):new Material(Shader.Find("Universal Render Pipeline/Lit"));
             owned.Add(m);
-            m.color=tint;
-            m.mainTextureScale=Vector2.one;
-            m.SetFloat("_Smoothness",smooth);
+            m.SetColor("_BaseColor",tint);
+            if(m.HasProperty("_Tiling")) m.SetVector("_Tiling",Vector4.one);
+            if(source==valley.joinery && source) m.SetFloat("_UseTriplanar",0);
+            if(m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness",smooth);
             return m;
         }
 
@@ -46,11 +47,22 @@ namespace Echoverse.World
         {
             bool deep=f.name=="House_2";
             int variant=Mathf.Abs(Mathf.RoundToInt(root.position.x*7+root.position.z*3))%4;
-            var paint=Finish(valley.joinery,new Color32[]{new(91,155,150,255),new(184,103,82,255),
-                new(119,149,103,255),new(119,141,167,255)}[variant]);
+            var paint=Finish(valley.joinery,new Color32[]{new(68,172,192,255),new(198,86,66,255),
+                new(91,158,102,255),new(98,147,192,255)}[variant]);
             var plaster=Finish(valley.limewash,new Color32[]{new(222,217,195,255),new(224,201,166,255),
                 new(211,211,194,255),new(205,190,167,255)}[variant]);
-            var glass=Finish(null,new Color32(57,74,81,255),.78f);
+            var glass=Finish(null,new Color32(61,79,86,255),.75f);
+            // A soft vertical falloff avoids a single flat colour behind every pane.
+            var light=new Texture2D(32,32,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
+            for(int y=0;y<32;y++)
+                for(int u=0;u<32;u++)
+                {
+                    float glow=.11f+.84f*Mathf.Exp(-((u-9-4*variant)*(u-9-4*variant)+(y-8)*(y-8))*.0045f);
+                    light.SetPixel(u,y,new Color(glow,glow,glow,1));
+                }
+            light.Apply(true,true);
+            owned.Add(light);
+            glass.SetTexture("_EmissionMap",light);
             glass.EnableKeyword("_EMISSION");
             panes.Add(glass);
             var renderer=f.GetComponent<MeshRenderer>();
@@ -179,8 +191,8 @@ namespace Echoverse.World
             {
                 Part(0,s*.775f,0,.101f,.1f,1.43f,.16f);
                 Part(0,0,s*.65f,.105f,1.6f,.106f,.15f);
-                Part(0,s*.367f,0,.104f,.029f,1.22f,.055f);
-                Part(0,0,s*.203f,.108f,1.49f,.03f,.06f);
+                if(variant!=2) Part(0,s*.367f,0,.104f,.029f,1.22f,.055f);
+                if(variant!=0 || s>0) Part(0,0,s*.203f,.108f,1.49f,.03f,.06f);
                 for(int j=0;j<4;j++) Part(1,s*(.91f+j*.119f),0,.032f,.114f,1.34f,.07f);
                 foreach(float y in new[]{-.47f,.47f})
                 {
@@ -218,9 +230,10 @@ namespace Echoverse.World
                     var start=center+(offset-a-b)*.5f;
                     vertices.Add(start); vertices.Add(start+a); vertices.Add(start+b); vertices.Add(start+a+b);
                     float u=a.magnitude*.65f,v=b.magnitude*.65f;
-                    Vector2 p=new(center.y*.47f,center.x*.53f);
+                    Vector2 p=slot==3?Vector2.zero:new Vector2(center.y*.47f,center.x*.53f);
                     Vector2 l=(u>=v?Vector2.right:Vector2.up)*u;
                     Vector2 h=(u>=v?Vector2.up:Vector2.right)*v;
+                    if(slot==3){l=Vector2.right;h=Vector2.up;}
                     uv.Add(p);uv.Add(p+l);uv.Add(p+h);uv.Add(p+l+h);
                     triangles[slot].AddRange(new[]{n,n+1,n+2,n+2,n+1,n+3});
                 }

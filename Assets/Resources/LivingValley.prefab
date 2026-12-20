@@ -48,6 +48,9 @@ MonoBehaviour:
   motionRig: {fileID: 8771091787928289351, guid: 0e6cfea94fc582d4c9078fa894f61357, type: 3}
   reachMotion: {fileID: -7623658416166118273, guid: 0e6cfea94fc582d4c9078fa894f61357, type: 3}
   restMotion: {fileID: -6593441887538697132, guid: 4803bc07dea31a54bb06a3f3d90d1b96, type: 3}
+  cooperedCask: {fileID: 919132149155446097, guid: 184e3669a3018704d806205d95c8b24f, type: 3}
+  caskColour: {fileID: 2800000, guid: ad49092d48809434da197dbede002556, type: 3}
+  caskNormal: {fileID: 2800000, guid: 80d65f3cf02ad76458c7d59a1d4ffe1c, type: 3}
   joinery: {fileID: 2100000, guid: 5c7df8ddaa07e894597112b06e4eed7a, type: 2}
   limewash: {fileID: 2100000, guid: 2b24f392dff5ae04480266c27ac1b5fa, type: 2}
   masonry: {fileID: 2100000, guid: 6ec8df3141cffe04680568994f9e58f3, type: 2}
