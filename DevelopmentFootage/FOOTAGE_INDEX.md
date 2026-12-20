@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **405** (`401` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **410** (`406` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -409,3 +409,8 @@ Total Indexed Items: **405** (`401` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-403` | `20261220_234716_VISUAL_ORIGINAL_LeftBoot_083bbf4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3307ccc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftBoot period art review |
 | `DF-404` | `20261220_234716_VISUAL_ORIGINAL_Muzzle_083bbf4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3307ccc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Muzzle period art review |
 | `DF-405` | `20261220_234717_VISUAL_ORIGINAL_Rider_083bbf4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3307ccc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rider period art review |
+| `DF-406` | `20261220_235020_VISUAL_ORIGINAL_Walker_112fa89.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `112fa89` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Walker period art review |
+| `DF-407` | `20261220_235020_VISUAL_ORIGINAL_Back_112fa89.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `112fa89` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Back period art review |
+| `DF-408` | `20261220_235020_VISUAL_ORIGINAL_Market_112fa89.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `112fa89` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-409` | `20261220_235022_VISUAL_ORIGINAL_Portrait_112fa89.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `112fa89` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Portrait period art review |
+| `DF-410` | `20261220_235022_VISUAL_ORIGINAL_Profile_112fa89.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `112fa89` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
