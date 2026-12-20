@@ -97,7 +97,7 @@ Shader "Echoverse/RealisticFoliage"
                 float3 worldOrigin = float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23);
                 float seed = hash12(worldOrigin.xz);
 
-                float heightFactor = saturate(IN.uv.y);
+                float heightFactor = smoothstep(0.35, 4.6, TransformObjectToWorld(IN.positionOS.xyz).y - worldOrigin.y);
                 if (_GrassRootHeight > 0.01)
                     heightFactor = saturate(IN.positionOS.y / _GrassRootHeight);
 
@@ -111,8 +111,10 @@ Shader "Echoverse/RealisticFoliage"
                 float flutter = sin(_Time.y * (5.5 + _ValleyWindStrength * 6.0) + posOS.x * 4.5 + posOS.z * 3.8) * _WindFlutter * (0.25 + _ValleyWindStrength);
 
                 float2 windDir = float2(cos(_ValleyWindDirRad), sin(_ValleyWindDirRad));
-                posOS.x += windDir.x * sin(phase) * windMag + flutter;
-                posOS.z += windDir.y * cos(phase * 0.85) * windMag + flutter * 0.7;
+                // Wind in metres, independent of FBX import scale. Never stretch adjacent UV islands apart.
+                float3 bend = float3(windDir.x*sin(phase),0,windDir.y*cos(phase*0.85))*windMag;
+                bend.xz += float2(1,0.7)*flutter*heightFactor;
+                posOS += mul((float3x3)unity_WorldToObject,bend);
 
                 VertexPositionInputs vpi = GetVertexPositionInputs(posOS);
                 VertexNormalInputs vni = GetVertexNormalInputs(IN.normalOS, IN.tangentOS);

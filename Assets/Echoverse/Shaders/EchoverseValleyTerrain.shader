@@ -165,6 +165,12 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 float2 splatUv = saturate(lerp((IN.posWS.xz + 450.0) / 900.0, IN.uv, _UseMeshControlUV));
                 half4 splat = SAMPLE_TEXTURE2D(_Control, sampler_Control, splatUv);
 
+                // Foot-worn lanes between the two outlying holdings and their workshops.
+                float2 yard = IN.posWS.xz - (IN.posWS.x < 0 ? float2(-122,-159) : float2(109,-124));
+                float wear = 1.0 - smoothstep(0.8, 2.6, abs(yard.y + sin(yard.x*0.47)*0.38));
+                wear *= 1.0 - smoothstep(9,13,abs(yard.x));
+                wear = max(wear,(1.0-smoothstep(0.6,2.2,abs(abs(yard.x)-6.0))) * (1.0-smoothstep(3,7,abs(yard.y-3))));
+                splat = lerp(splat, half4(0.03,0.58,0.39,0),wear);
                 // Break up splat boundaries with organic high-frequency soil/grass noise
                 float edgeJitter = (vnoise(IN.posWS.xz * 0.38) - 0.5) * 0.22 + (vnoise(IN.posWS.xz * 1.4) - 0.5) * 0.08;
                 splat.r = saturate(splat.r + edgeJitter * (1.0 - splat.b * 0.6));

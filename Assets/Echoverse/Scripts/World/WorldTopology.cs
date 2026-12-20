@@ -252,6 +252,15 @@ namespace Echoverse.World
             return Mathf.Lerp(original, shaped, blend);
         }
 
+        public static float HamletGrade(float x,float z,float ground)
+        {
+            bool mill = x<0;
+            float dx=Mathf.Abs(x-(mill ? -122 : 109));
+            float dz=Mathf.Abs(z-(mill ? -159 : -124));
+            float amount=(1-SmoothStep(17,23,dx))*(1-SmoothStep(12,19,dz));
+            return Mathf.Lerp(ground,mill?23.8f:13.65f,amount);
+        }
+
         public static float SampleHeight(float x, float z)
         {
             if (z >= 165 && LivingValley.HasPass) return LivingValley.Ground(x,z);
@@ -447,6 +456,7 @@ namespace Echoverse.World
                 }
             }
 
+            if(LivingValley.HasPass && z < -100 && z > -185) h=HamletGrade(x,z,h);
             return Mathf.Clamp(h, 0.5f, MaxHeight - 1f);
         }
 

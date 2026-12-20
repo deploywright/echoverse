@@ -61,7 +61,9 @@ namespace Echoverse.Systems
                 float z = Mathf.Lerp(-215f, 118f, (float)rand.NextDouble());
 
                 if (WorldTopology.IsInRiverOrLakeWater(x, z, out _)) continue;
-                if (WorldTopology.GetRoadDistance(x, z) < 3.4f) continue;
+                if (WorldTopology.GetRoadDistance(x, z) < 2.6f) continue;
+                if (Mathf.Abs(z+159)<10 && Mathf.Abs(x+122)<15 ||
+                    Mathf.Abs(z+124)<10 && Mathf.Abs(x-109)<15) continue;
                 if (Vector2.Distance(new Vector2(x, z), WorldTopology.SettlementCenter) < 25f) continue;
 
                 float y = WorldTopology.SampleHeight(x, z);
@@ -84,8 +86,8 @@ namespace Echoverse.Systems
                 if (rand.NextDouble() > meadowBias * clusterProb) continue;
 
                 float yaw = (float)rand.NextDouble() * 360f;
-                float edgeSoften = Mathf.SmoothStep(0.36f, 0.62f, patch);
-                float sXZ = Mathf.Lerp(1.45f, 2.35f, (float)rand.NextDouble());
+                float edgeSoften = Mathf.InverseLerp(0.36f, 0.62f, patch);
+                float sXZ = Mathf.Lerp(0.74f, 1.7f, (float)rand.NextDouble());
                 float sY = Mathf.Lerp(0.22f, 0.46f, edgeSoften * 0.65f + (float)rand.NextDouble() * 0.35f);
                 Quaternion rot = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.55f)) * Quaternion.Euler(0f, yaw, 0f);
                 Vector3 pos = new Vector3(x, y - 0.05f, z);
@@ -98,6 +100,13 @@ namespace Echoverse.Systems
                     bins[key] = list;
                 }
                 list.Add(mtx);
+                // Stagger shorter neighbouring shoots to soften the cutout clump silhouette.
+                if (clusterProb > 0.35f)
+                {
+                    float theta=yaw*Mathf.Deg2Rad;
+                    var offset=Vector3.ProjectOnPlane(new Vector3(Mathf.Cos(theta),0,Mathf.Sin(theta)),normal)*.42f;
+                    list.Add(Matrix4x4.TRS(pos+offset,rot*Quaternion.Euler(0,75,0),new Vector3(sXZ*.9f,sY*.69f,sXZ*.86f)));
+                }
                 placed++;
             }
 

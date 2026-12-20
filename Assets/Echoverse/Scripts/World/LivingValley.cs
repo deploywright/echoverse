@@ -29,7 +29,7 @@ namespace Echoverse.World
         }
 
         Mesh pass;
-        readonly Mesh[] slopes = new Mesh[2];
+        readonly Mesh[] slopes = new Mesh[4];
         readonly System.Random random = new System.Random(71403);
         float Range(float lo, float hi) => Mathf.Lerp(lo, hi, (float)random.NextDouble());
 
@@ -52,8 +52,11 @@ namespace Echoverse.World
             slopes[0] = Sculpt(north);
             slopes[1] = Sculpt(west);
             BuildPass(north.GetComponent<MeshRenderer>().sharedMaterial);
+            slopes[2] = Grade(GameObject.Find("ValleyTerrain_SE"));
+            slopes[3] = Grade(GameObject.Find("ValleyTerrain_SW"));
             HasPass = true;
             Plant();
+            gameObject.AddComponent<Orchard>().Grow();
             var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();
             if(cameraRig)
             {
@@ -61,6 +64,23 @@ namespace Echoverse.World
                 cameraRig.horseFollowDistance=5.5f;
             }
             gameObject.AddComponent<VillageMarket>();
+        }
+
+        static Mesh Grade(GameObject tile)
+        {
+            var mesh=tile.GetComponent<MeshFilter>().mesh;
+            var vertices=mesh.vertices;
+            for(int i=0;i<vertices.Length;i++)
+            {
+                Vector3 v=vertices[i];
+                if(v.z < -100 && v.z > -185)
+                    vertices[i].y=WorldTopology.HamletGrade(v.x,v.z,v.y);
+            }
+            mesh.vertices=vertices;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            tile.GetComponent<MeshCollider>().sharedMesh=mesh;
+            return mesh;
         }
 
         static Mesh Sculpt(GameObject tile)
