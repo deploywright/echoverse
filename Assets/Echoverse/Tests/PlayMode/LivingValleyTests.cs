@@ -59,7 +59,7 @@ namespace Echoverse.Tests.PlayMode
             Assert.AreEqual(9,windows.Length);
             var globes=windows.Select(r=>r.transform.parent.Find("Lantern glass").GetComponent<MeshRenderer>()).ToArray();
             Assert.IsTrue(globes.All(g=>g.sharedMaterial.mainTexture==null));
-            Assert.IsTrue(windows.Any(w=>w.sharedMaterials.Length==6));
+            Assert.IsTrue(windows.Any(w=>w.sharedMaterials.Length==7));
             var lights=windows.Select(r=>r.transform.parent.Find("InteriorWarmLight").GetComponent<Light>()).ToArray();
             int hinged=0;
             foreach(var window in windows)

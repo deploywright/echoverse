@@ -11,7 +11,7 @@ namespace Echoverse.World
         readonly Dictionary<Mesh,Mesh> shells=new();
         readonly List<Material> panes=new();
         readonly List<Light> entrances=new();
-        Material wood,stone,iron,garden,lampGlass;
+        Material wood,stone,iron,garden,lampGlass,wallStone,linen;
         LivingValley valley;
         public int Homes {get;private set;}
 
@@ -35,6 +35,8 @@ namespace Echoverse.World
             wood=Finish(assets.joinery,new Color32(171,146,123,255));
             stone=Finish(assets.masonry,new Color32(185,181,167,255));
             stone.SetFloat("_TriplanarScale",.12f);
+            linen=Finish(null,new Color32(182,159,121,255),.09f);
+            linen.SetFloat("_Cull",0);
             iron=Finish(null,new Color32(54,48,43,255),.34f);
             iron.SetFloat("_Metallic",.65f);
             foreach(var filter in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
@@ -61,16 +63,9 @@ namespace Echoverse.World
             for(int y=0;y<192;y++)
             for(int i=0;i<256;i++)
             {
-                float u=i/255f,v=y/191f;
-                float side=Mathf.Min(u,1-u);
-                float drop=Mathf.Abs(v-.34f);
-                float pull=.12f+.026f*variant+.33f*drop*drop+.009f*Mathf.Sin(v*10);
-                float fold=.76f+.17f*Mathf.Cos(120*(side-.16f*drop*drop))+.05f*Mathf.Sin(207*side);
+                float v=y/191f;
                 Color shade=Color.Lerp(new Color(.105f,.094f,.079f),new Color(.31f,.39f,.45f),v);
-                Color linen=new Color(.62f,.55f,.425f)*fold;
-                Color pixel=Color.Lerp(shade,linen,Mathf.SmoothStep(0,1,(pull-side)*180));
-                pixel.a=1;
-                drapes.SetPixel(i,y,pixel);
+                drapes.SetPixel(i,y,shade);
             }
             drapes.Apply(true,true);
             glass.mainTexture=drapes;
@@ -89,12 +84,20 @@ namespace Echoverse.World
             panes.Add(glass);
             var renderer=f.GetComponent<MeshRenderer>();
             var mats=renderer.sharedMaterials;
+            var foundation=root.Find("StoneFoundationPlinth").GetComponent<MeshRenderer>();
+            if(!wallStone)
+            {
+                var brick=System.Array.Find(mats,m=>m && m.name.Contains("Bricks105"));
+                wallStone=Finish(brick?brick:foundation.sharedMaterial,new Color32(171,159,142,255));
+                wallStone.SetFloat("_UseTriplanar",0);
+                wallStone.SetFloat("_BumpScale",.85f);
+            }
             for(int i=0;i<mats.Length;i++)
             {
                 if(i==2) mats[i]=plaster;
                 else if(mats[i] && mats[i].name.Contains("Planks040")) mats[i]=wood;
                 else if(i==4) mats[i]=glass;
-                else if(i==7 || i==8) mats[i]=stone;
+                else if((i==7 || i==8) && f.sharedMesh.isReadable) mats[i]=wallStone;
             }
             renderer.sharedMaterials=mats;
             var source=f.sharedMesh;
@@ -115,6 +118,16 @@ namespace Echoverse.World
                         var n=local.MultiplyVector(normals[i]).normalized;
                         float along=Mathf.Abs(n.x)>Mathf.Abs(n.z)?p.z:p.x;
                         uv[i]=Mathf.Abs(n.y)>.76f?new Vector2(p.x,p.z)*.55f:new Vector2(p.y,along)*.55f;
+                    }
+                    // Keep brick courses level and independent of the paving below.
+                    foreach(int slot in new[]{7,8})
+                    foreach(int i in source.GetTriangles(slot))
+                    {
+                        var p=local.MultiplyPoint3x4(pts[i]);
+                        var n=local.MultiplyVector(normals[i]).normalized;
+                        float u=(Mathf.Abs(n.x)>Mathf.Abs(n.z)?p.z:p.x)*.12f;
+                        float v=p.y*.199f;
+                        uv[i]=new Vector2(u*2.75f,v*3.32f);
                     }
                     // Run roof courses horizontally along the ridge.
                     foreach(int i in source.GetTriangles(5))
@@ -197,7 +210,7 @@ namespace Echoverse.World
             owned.Add(mesh);
             go.GetComponent<MeshFilter>().sharedMesh=mesh;
             go.GetComponent<MeshRenderer>().sharedMaterials=lantern?new[]{lampGlass}:parts.door?
-                new[]{wood,paint,iron}:parts.planted?new[]{wood,paint,iron,glass,stone,garden}:new[]{wood,paint,iron,glass,stone};
+                new[]{wood,paint,iron}:parts.planted?new[]{wood,paint,iron,glass,stone,linen,garden}:new[]{wood,paint,iron,glass,stone,linen};
         }
 
         void Update()
@@ -239,12 +252,13 @@ namespace Echoverse.World
             var c=new Vector3(x,3.38f,z+.36f);
             void Part(int m,float u,float y,float d,float w,float h,float t,float tilt=0)
                 =>p.Box(m,c+new Vector3(u,y,d),new Vector3(w,h,t),tilt);
-            Part(0,0,0,-.168f,1.72f,1.42f,.43f);
-            Part(3,0,0,.055f,1.48f,1.21f,.037f);
+            Part(0,0,0,-.314f,1.72f,1.42f,.14f);
+            Part(3,0,0,-.225f,1.54f,1.25f,.037f);
+            p.Curtains(c,variant);
             for(int s=-1;s<=1;s+=2)
             {
-                Part(0,s*.775f,0,.101f,.1f,1.43f,.16f);
-                Part(0,0,s*.65f,.105f,1.6f,.106f,.15f);
+                Part(0,s*.775f,0,-.038f,.1f,1.43f,.438f);
+                Part(0,0,s*.65f,-.039f,1.6f,.106f,.438f);
                 if(variant!=2) Part(0,s*.367f,0,.104f,.029f,1.22f,.055f);
                 if(variant!=0 || s>0) Part(0,0,s*.203f,.108f,1.49f,.03f,.06f);
                 for(int j=0;j<4;j++) Part(1,s*(.91f+j*.119f),0,.032f,.114f,1.34f,.07f);
@@ -319,8 +333,8 @@ namespace Echoverse.World
         {
             readonly List<Vector3> vertices=new();
             readonly List<Vector2> uv=new();
-            readonly List<int>[] triangles={new(),new(),new(),new(),new(),new()};
-            public bool planted=>triangles[5].Count>0;
+            readonly List<int>[] triangles={new(),new(),new(),new(),new(),new(),new()};
+            public bool planted=>triangles[6].Count>0;
             public void Blade(Vector3 a,Vector3 b,Vector3 width,int tint)
                 =>Blade(a,(a+b)*.5f,b,width,tint);
             public void Blade(Vector3 a,Vector3 mid,Vector3 b,Vector3 width,int tint)
@@ -328,9 +342,28 @@ namespace Echoverse.World
                 int n=vertices.Count;
                 vertices.Add(a);vertices.Add(mid-width);vertices.Add(b);vertices.Add(mid+width);
                 for(int i=0;i<4;i++) uv.Add(new Vector2((tint+.5f)/8,.5f));
-                triangles[5].AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+                triangles[6].AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
             }
             public bool door=>triangles[4].Count==0;
+            public void Curtains(Vector3 center,int variant)
+            {
+                foreach(int side in new[]{-1,1})
+                for(int j=0;j<=16;j++)
+                for(int i=0;i<=32;i++)
+                {
+                    float v=j/16f,u=i/32f;
+                    float pull=(v-.34f)*(v-.34f);
+                    float width=.21f+.035f*variant+.49f*pull;
+                    float fold=Mathf.Sin(u*25.13f+.65f*v);
+                    int k=vertices.Count;
+                    vertices.Add(center+new Vector3(side*(.748f-u*width),
+                        1.23f*v-.615f,-.099f+fold*.018f-.045f*pull));
+                    uv.Add(new Vector2(u,v));
+                    if(i==0||j==0) continue;
+                    int a=side<0?k-33:k-1,b=side<0?k-1:k-33;
+                    triangles[5].AddRange(new[]{k-34,a,k,k,b,k-34});
+                }
+            }
             public void Pull(Vector3 center)
             {
                 const int sections=24, sides=8;
@@ -375,7 +408,7 @@ namespace Echoverse.World
             {
                 var m=new Mesh{name=label};
                 m.SetVertices(vertices);m.SetUVs(0,uv);
-                m.subMeshCount=lantern?1:door?3:planted?6:5;
+                m.subMeshCount=lantern?1:door?3:planted?7:6;
                 for(int i=0;i<m.subMeshCount;i++) m.SetTriangles(triangles[i],i);
                 m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
                 return m;
