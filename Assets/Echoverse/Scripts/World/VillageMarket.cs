@@ -64,6 +64,9 @@ namespace Echoverse.World
             public Transform fruit;
             public float grip;
             public Trade trade;
+            public ValleyOrder order;
+            public Vector3 destination;
+            public float remaining, orderTime;
             public float phase, glance, glanceTimer, glanceGoal, routeFraction=1;
             public System.Random choices;
             public float Range(float low,float high) => Mathf.Lerp(low,high,(float)choices.NextDouble());
@@ -96,6 +99,7 @@ namespace Echoverse.World
             var player = FindFirstObjectByType<PlayerCharacterController>();
             if (!player || !player.visualRoot) return;
             explorer=player;
+            gameObject.AddComponent<ValleyAI>();
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
@@ -447,6 +451,96 @@ namespace Echoverse.World
             foreach(var p in people) if(p.partner!=null) Conversing++;
         }
 
+        static readonly string[] Ids = {
+            "bell_vendor_1","bell_porter_1","bell_buyer_1","bell_vendor_2","bell_porter_2","bell_buyer_2",
+            "orchard_vendor_1","orchard_porter_1","orchard_buyer_1","mill_vendor_1","mill_porter_1","mill_buyer_1"
+        };
+
+        Resident Lookup(string id)
+        {
+            int i=System.Array.IndexOf(Ids,id);
+            return i>=0 && i<people.Count ? people[i] : null;
+        }
+
+        // Keep per-resident approach positions so two people never fight for the same point.
+        public bool Direct(ValleyOrder order)
+        {
+            var p=Lookup(order?.npc_id);
+            if(p==null || !float.IsFinite(order.duration_sec)) return false;
+            p.order=order;
+            p.remaining=Mathf.Clamp(order.duration_sec,1,45);
+            p.orderTime=0;
+            p.destination=order.target_location switch
+            {
+                "awning" or "stall" => p.stall,
+                "square" => p.stop,
+                "well" when p.settlement=="Bell Square" => p.stop,
+                _ => p.body.position
+            };
+            if(order.action=="shelter" || order.action=="flee") p.destination=p.stall;
+            if(!sheltered) p.wait=0;
+            return true;
+        }
+
+        bool Navigate(Resident p, float dt, bool close, ref Vector3 target, ref float pace)
+        {
+            if(p.order==null) return false;
+            p.remaining-=dt;
+            p.orderTime+=dt;
+            if(p.remaining<=0)
+            {
+                p.order=null;
+                return false;
+            }
+            // Weather takes priority over a delayed response from a clear-weather conversation.
+            if(close) return false;
+            var order=p.order;
+            target=p.destination;
+            var leader=Lookup(order.follow_npc_id);
+            if(leader!=null && leader!=p && leader.settlement==p.settlement &&
+                leader.order!=null && string.IsNullOrEmpty(leader.order.follow_npc_id) &&
+                (leader.stall-p.stall).sqrMagnitude<25 && order.action!="shelter" && order.action!="flee")
+            {
+                // Match progress along adjacent lanes, preserving lateral separation.
+                var lane=leader.stop-leader.stall;
+                float u=Vector3.Dot(leader.body.position-leader.stall,lane)/Mathf.Max(.01f,lane.sqrMagnitude);
+                target=Vector3.Lerp(p.stall,p.stop,u);
+            }
+            pace*=order.speed_mode switch { "run"=>1.8f, "hurry"=>1.38f, _=>1f };
+            if(order.speed_mode=="idle" && order.action!="flee" && order.action!="shelter") target=p.body.position;
+            return true;
+        }
+
+        float Gesture(Resident p)
+        {
+            if(p.order==null || p.orderTime>2 || p.partner!=null) return 0;
+            float u=p.orderTime*.5f;
+            float w=Mathf.SmoothStep(0,1,Mathf.Min(u,1-u)*4);
+            var g=p.order.gesture;
+            if(g=="nod") return 15*w*Mathf.Pow(Mathf.Sin(u*6.28f),2);
+            if(g=="look_sky") return -28*w;
+            if(g=="shield_face" && p.shield>.05f) return 0;
+            if(!p.shoulder || !p.elbow || !p.wrist) return 0;
+            Vector3 upper,lower;
+            switch(g)
+            {
+                case "point": upper=new(-.23f,-.15f,1); lower=new(.15f,.32f,1); break;
+                case "wave": upper=new(-.63f,-.58f,.5f); lower=new(.28f*Mathf.Sin(14*u),1,.21f); break;
+                case "shield_face": upper=new(-.2f,-.13f,.94f); lower=new(.57f,.82f,.07f); break;
+                case "shrug": upper=new(-.45f,-1,.1f); lower=new(-.7f,.33f,.75f); break;
+                default: return 0;
+            }
+            Aim(p.shoulder,p.elbow,upper);
+            Aim(p.elbow,p.wrist,lower);
+            return 0;
+            void Aim(Transform joint, Transform end, Vector3 local)
+            {
+                var turn=Quaternion.FromToRotation(end.position-joint.position,p.body.TransformDirection(local));
+                joint.rotation=Quaternion.Slerp(Quaternion.identity,turn,w)*joint.rotation;
+            }
+        }
+
+
         float nextGreeting;
         public int GreetingCount { get; private set; }
         public int ShieldingCount { get; private set; }
@@ -461,7 +555,7 @@ namespace Echoverse.World
             if(range>7 || !explorer || explorer.IsBoating) p.acknowledged=false;
             bool visible=explorer && !explorer.IsBoating && range>.8f && range<5.4f &&
                 Mathf.Abs(offset.y)<2 && Vector3.Dot(body.forward,offset)>.42f*range;
-            bool available=!close && visible && !walking && p.partner==null && p.lookDown<.08f &&
+            bool available=p.order==null && !close && visible && !walking && p.partner==null && p.lookDown<.08f &&
                 (p.trade!=Trade.Vendor || p.returning);
             if(available && !p.acknowledged && nextGreeting<=0 && p.wait>.85f)
             {
@@ -535,10 +629,11 @@ namespace Echoverse.World
                 }
                 var target=person.returning ? person.stall : Vector3.Lerp(person.stall,person.stop,person.routeFraction);
                 var body=person.body;
+                float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
+                bool directed=Navigate(person,dt,close,ref target,ref pace);
                 var delta=target-body.position;
                 delta.y=0;
                 bool walking=delta.sqrMagnitude>0.0025f && person.wait<=0;
-                float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
                 var course=walking && !paused ? Passage(person,delta) : Vector3.zero;
                 bool waiting=walking && !paused && course==Vector3.zero;
                 walking &= !waiting;
@@ -554,6 +649,15 @@ namespace Echoverse.World
                 else if(waiting) person.facing=delta.normalized;
                 else if(person.wait>0) person.wait-=dt;
                 else if(close) { AtCover++; person.facing=(person.stop-person.stall).normalized; }
+                else if(directed)
+                {
+                    var peer=Lookup(person.order.look_at_npc_id);
+                    if(peer!=null && peer!=person && peer.settlement==person.settlement)
+                    {
+                        var toward=Vector3.ProjectOnPlane(peer.body.position-body.position,Vector3.up);
+                        if(toward.sqrMagnitude>.01f) person.facing=toward.normalized;
+                    }
+                }
                 else
                 {
                     // Inspect produce at the counter, then chat across the well.
@@ -623,6 +727,7 @@ namespace Echoverse.World
                     person.lookDown=Mathf.MoveTowards(person.lookDown,work,dt*3);
                 }
                 float nod=React(person,dt,close,walking,rain);
+                nod+=Gesture(person);
                 if(person.partner!=null)
                 {
                     float stage=person.turn/person.duration;
