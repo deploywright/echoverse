@@ -327,7 +327,8 @@ namespace Echoverse.World
                 float length=Mathf.Max(0,p.y-10);
                 float angle=length*.274f;
                 float radius=Mathf.Clamp(3.05f+(back+1.15f)*.68f,2.24f,4.4f);
-                float y=10+Mathf.Sin(angle)*radius;
+                // Preserve palm length behind the knuckles instead of bunching vertices at the grip.
+                float y=Mathf.Min(10,p.y)+Mathf.Sin(angle)*radius;
                 float z=-4+Mathf.Cos(angle)*radius;
                 float span=lateral*.76f;
                 // The opposing thumb folds underneath from the wrist side.
