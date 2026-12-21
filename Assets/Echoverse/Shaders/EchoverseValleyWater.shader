@@ -217,7 +217,9 @@ Shader "Echoverse/ValleyWaterDynamic"
                 half3 nA = UnpackNormal(SAMPLE_TEXTURE2D(_RippleTex, sampler_RippleTex, flowUvA));
                 half3 nB = UnpackNormal(SAMPLE_TEXTURE2D(_RippleTex, sampler_RippleTex, flowUvB));
                 half3 rippleN = normalize(half3(nA.xy + nB.xy, 2.2));
-                float3 N = normalize(IN.normalWS + float3(rippleN.x * 0.32, 0.0, rippleN.y * 0.32));
+                // Older downstream ribbons have reversed winding. Orient them before adding ripples.
+                float3 surfaceNormal = IN.normalWS.y < 0 ? -IN.normalWS : IN.normalWS;
+                float3 N = normalize(surfaceNormal + float3(rippleN.x * 0.32, 0.0, rippleN.y * 0.32));
 
                 // Depth-scaled underwater refraction + riverbed caustics
                 float refractStrength = saturate(waterDepth * 0.65) * (1.0 - _ValleyIceCoverage * 0.9);
