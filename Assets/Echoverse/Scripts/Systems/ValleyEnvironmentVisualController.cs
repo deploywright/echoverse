@@ -73,6 +73,10 @@ namespace Echoverse.Systems
         private static readonly int PropRain = Shader.PropertyToID("_ValleyRain");
         private static readonly int PropBurnSpots = Shader.PropertyToID("_ValleyBurnSpots");
 
+        private Material dropMaterial;
+        private Texture2D dropMask;
+        private readonly System.Random dropRandom=new System.Random(4621);
+        private float dropBudget;
         public ParticleSystem ImpactDrops { get; private set; }
         private MaterialPropertyBlock _waterfallImpactBlock;
         private Vector4 _authoredWaterfallImpact;
@@ -162,6 +166,8 @@ namespace Echoverse.Systems
             var hub = WorldEngineHub.Instance;
             if (ledges) Destroy(ledges);
             if (wetRock) Destroy(wetRock);
+            if(dropMaterial) Destroy(dropMaterial);
+            if(dropMask) Destroy(dropMask);
             if (hub != null) hub.OnResetVisualsRequested -= HandleResetVisuals;
         }
 
@@ -173,6 +179,7 @@ namespace Echoverse.Systems
             ClearPS(hailParticles);
             ClearPS(dustParticles);
             ClearPS(ImpactDrops);
+            dropBudget=0;
         }
 
         private static void ClearPS(ParticleSystem ps)
@@ -209,16 +216,11 @@ namespace Echoverse.Systems
             main.scalingMode=ParticleSystemScalingMode.Shape;
             main.maxParticles=1152;
             main.startSpeed=0;
-            main.startLifetime=new ParticleSystem.MinMaxCurve(.38f,.94f);
-            main.startSize=new ParticleSystem.MinMaxCurve(.035f,.145f);
             main.startColor=new Color(.87f,.95f,1,.82f);
             main.gravityModifier=1;
             var shape=ps.shape;
             shape.enabled=true;
             shape.shapeType=ParticleSystemShapeType.Box;
-            var velocity=ps.velocityOverLifetime;
-            velocity.enabled=true;
-            velocity.space=ParticleSystemSimulationSpace.World;
             var fade=ps.colorOverLifetime;
             fade.enabled=true;
             var gradient=new Gradient();
@@ -227,7 +229,20 @@ namespace Echoverse.Systems
                     new GradientAlphaKey(.85f,.55f),new GradientAlphaKey(0,1)});
             fade.color=gradient;
             var renderer=go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial=waterfallSprayParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            dropMaterial=new Material(waterfallSprayParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial);
+            dropMask=new Texture2D(32,32,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            for(int y=0;y<32;y++)
+            for(int x=0;x<32;x++)
+            {
+                float r=new Vector2(x-15.5f,y-15.5f).magnitude/16;
+                dropMask.SetPixel(x,y,new Color(1,1,1,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.96f,r))));
+            }
+            dropMask.Apply(true,true);
+            dropMaterial.SetTexture("_BaseMap",dropMask);
+            dropMaterial.renderQueue=3010;
+            renderer.sharedMaterial=dropMaterial;
+            var emission=ps.emission;
+            emission.enabled=false;
             renderer.renderMode=ParticleSystemRenderMode.Stretch;
             renderer.velocityScale=.028f;
             renderer.lengthScale=1.25f;
@@ -244,11 +259,10 @@ namespace Echoverse.Systems
                 return;
             }
             float energy=Mathf.Sqrt(Mathf.InverseLerp(.03f,.8f,core.WaterfallFlow));
-            var emission=ps.emission;
             float rate=energy*(210+820*energy)*density*(1-Mathf.Clamp01(core.SurfaceIceCoverage));
-            emission.rateOverTime=rate;
             if(rate<=0)
             {
+                dropBudget=0;
                 if(!ps.isStopped) ClearPS(ps);
                 return;
             }
@@ -258,12 +272,21 @@ namespace Echoverse.Systems
             ps.transform.position=origin;
             var shape=ps.shape;
             shape.scale=new Vector3((2+5*energy)*scale,.12f,1.25f*scale);
-            var velocity=ps.velocityOverLifetime;
-            float lift=2.4f+energy*4.3f;
-            velocity.x=new ParticleSystem.MinMaxCurve(-2.6f+wind.x*.09f,2.6f+wind.x*.09f);
-            velocity.y=new ParticleSystem.MinMaxCurve(lift*.44f,lift);
-            velocity.z=new ParticleSystem.MinMaxCurve(-4.3f+wind.z*.09f,-.6f+wind.z*.09f);
             if(!ps.isPlaying) ps.Play();
+            float Range(float a,float b)=>Mathf.Lerp(a,b,(float)dropRandom.NextDouble());
+            dropBudget+=rate*Mathf.Min(Time.deltaTime,.1f);
+            float gravity=Mathf.Max(.1f,-Physics.gravity.y);
+            while(dropBudget>=1)
+            {
+                dropBudget--;
+                float vy=Range(.5f,1)*(2.4f+energy*4.3f);
+                var start=origin+new Vector3(Range(-.5f,.5f)*shape.scale.x,0,Range(-.5f,.5f)*shape.scale.z);
+                var launch=new Vector3(Range(-2.6f,2.6f),vy,Range(-4.3f,-.6f))+wind*.09f;
+                ps.Emit(new ParticleSystem.EmitParams {
+                    position=start,velocity=launch,startSize=Range(.018f,.076f),
+                    startLifetime=(vy+Mathf.Sqrt(vy*vy+2*gravity*.065f))/gravity
+                },1);
+            }
         }
 
         private void Update()

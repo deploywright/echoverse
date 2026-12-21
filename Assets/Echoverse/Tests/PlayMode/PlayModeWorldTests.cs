@@ -339,7 +339,7 @@ namespace Echoverse.Tests.PlayMode
             Assert.Zero(closedSpray);
             Assert.Zero(closedFoam);
             Assert.IsNotNull(visuals.ImpactDrops);
-            Assert.Zero(visuals.ImpactDrops.emission.rateOverTime.constant);
+            Assert.IsFalse(visuals.ImpactDrops.isPlaying);
             Assert.Zero(visuals.ImpactDrops.particleCount);
             float closedRadius=impactProperties.GetVector("_CascadeImpact").z;
 
@@ -356,7 +356,7 @@ namespace Echoverse.Tests.PlayMode
             float openFoam = impactProperties.GetVector("_CascadeImpact").w;
             Assert.That(openFoam, Is.GreaterThan(closedFoam));
             Assert.Greater(impactProperties.GetVector("_CascadeImpact").z,closedRadius);
-            Assert.Greater(visuals.ImpactDrops.emission.rateOverTime.constant,0);
+            Assert.IsTrue(visuals.ImpactDrops.isPlaying);
             Assert.That(visuals.ImpactDrops.transform.position.y,
                 Is.EqualTo(visuals.waterfallImpactPool.bounds.center.y+.065f).Within(.01f));
             yield return new WaitForSeconds(.25f);
