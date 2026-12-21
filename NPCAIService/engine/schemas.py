@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 EmotionType = Literal["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed"]
-ActionType = Literal["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey"]
+ActionType = Literal["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey", "farm", "hunt", "cook", "eat", "sleep", "home", "trade", "fight", "gossip", "befriend", "help", "avoid", "intervene", "return"]
 TargetLocationType = Literal["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay", "river", "road"]
 SpeedModeType = Literal["idle", "walk", "hurry", "run"]
 GestureType = Literal["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face"]
@@ -22,7 +22,7 @@ NPC_TURN_JSON_SCHEMA: dict = {
         },
         "action": {
             "type": "string",
-            "enum": ["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey"],
+            "enum": ["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey", "farm", "hunt", "cook", "eat", "sleep", "home", "trade", "fight", "gossip", "befriend", "help", "avoid", "intervene", "return"],
         },
         "target_location": {
             "type": "string",

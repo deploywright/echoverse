@@ -193,6 +193,9 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
                 if msg_type == "world_event":
                     payload = WorldEventPayload.model_validate(data.get("payload", data))
                     asyncio.create_task(scheduler.dispatch_world_event(payload, emit=broadcast))
+                elif msg_type == "encounter":
+                    if data.get("who") in scheduler.profiles and data.get("other") in scheduler.profiles:
+                        memory.encounter(data["who"],data["other"],data.get("action"))
                 elif msg_type == "consider":
                     async def reply(message):
                         await ws.send_json(message)

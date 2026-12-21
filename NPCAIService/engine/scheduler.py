@@ -193,6 +193,7 @@ class ParallelConversationScheduler:
 
     async def consider(self, data: dict, emit: EventCallback):
         """Choose an intention. No scripted substitute on inference failure."""
+        data = {**data, **{k:v for k,v in (data.get("needs") or {}).items() if k in ("hunger","fatigue","raw","food","coins","inside","witness")}}
         who = data.get("npc_id")
         if who not in self.profiles or who in self._active_npcs or self._slot_pool.empty():
             return
@@ -206,22 +207,47 @@ class ParallelConversationScheduler:
             state = self.memory.load(who)
             nearby = self.profiles[peer]["name"] if peer else "nobody"
             memories = self.memory.retrieve(who, nearby + " " + profile["trade"], top_k=4)
-            options = ["wait", "work", "shelter", "rest", "watch", "stretch", "browse",
+            options = ["farm","hunt","cook","eat","home","sleep","wait", "work", "shelter", "rest", "watch", "stretch", "browse",
                        "stroll", "fish", "visit_well", "survey", "gather"]
             if peer:
-                options.extend(["talk", "argue", "wave", "leave"])
+                options.extend(["trade","fight","gossip","befriend","help","talk", "argue", "wave", "leave"])
             if profile["settlement"] != "Bell Square":
                 options.remove("visit_well")
             if data.get("walking"):
-                options = [a for a in options if a in ("wave","talk","argue","leave","wait")]
+                options = [a for a in options if a in ("wave","talk","argue","leave","wait","return")]
             if data.get("sheltered"):
-                options = [a for a in options if a in ("rest","wait","watch","stretch","talk","wave","argue")]
+                options = [a for a in options if a in ("home","sleep","eat","rest","wait","watch","stretch","talk","wave","argue","return")]
+            if data.get("witness"):
+                options.extend(["avoid","intervene"])
+            if not data.get("food",1):
+                options = [a for a in options if a not in ("eat","trade","help")]
+            if not data.get("raw",1):
+                options = [a for a in options if a != "cook"]
+            if data.get("inside"):
+                options = ["return","sleep","rest","wait"] + (["eat"] if data.get("food") else [])
+            trust = state.get("trust",{}).get(peer,0)
+            period = "morning" if 5 <= data.get("hour",12)<11 else "midday" if 11<=data.get("hour",12)<16 else "evening" if 16<=data.get("hour",12)<21 else "night"
+            if trust > -5 and "fight" in options:
+                options.remove("fight")
+            plan = state.get("day_plan",{})
+            opportunities = []
+            if data.get("hunger",0) >= 55:
+                opportunities.append("hungry: eat, or cook for later")
+            if data.get("fatigue",0) >= 70 or period == "night":
+                opportunities.append("tired: go home or sleep")
+            if peer:
+                opportunities.append(f"meet {nearby}: share gossip, befriend, trade, argue or help")
+            if not data.get("walking"):
+                opportunities.append("ripe wheat in your garden, a cooking fire and nearby game")
+            if data.get("witness"):
+                opportunities.append("fight happening now: intervene or flee")
             messages = [
-                {"role":"system","content":"You are an independent village resident. Choose your own next action from the available actions, or wait. Do not repeat a routine mechanically. Consider memories, work, weather, mood, leisure and relationships. Only talk if you want to approach the nearby person. A dispute is verbal. Return JSON; memory_note is a short first-person intention, not a completed deed. No dialogue yet."},
-                {"role":"user","content":f"{profile}\nTime {data.get('hour')}, weather {data.get('weather')}, nearby: {nearby}. Mood {state.get('mood_score')}. Recent intent {state.get('current_action')}. Memories {memories}. Available: {options}"}]
+                {"role":"system","content":"You are an independent village resident. Form a concrete personal goal for this part of the day in memory_note. Choose the next physical step towards it. Your trade is not your whole life. Give priority to immediate opportunities and unmet needs over habitual waiting. Choose your own next action from the available actions, or wait. Do not repeat a routine mechanically. Consider memories, work, weather, mood, leisure and relationships. Only talk if you want to approach the nearby person. Plan your day: get ingredients by farming, fishing or hunting, cook raw food before eating, trade meals for coins, help friends. High hunger needs food, high fatigue needs sleep at home. Return leaves home or ends a trip. Gossip spreads news. Fight is physical and exceptional; only fight hostile rivals. If witnessing a fight, choose to intervene or avoid it. Return JSON; memory_note is a short first-person intention, not a completed deed. No dialogue yet."},
+                {"role":"user","content":f"{profile['name']}, {profile['trade']}, {profile['personality']}. Previous plan: {plan}. Relationship: {profile.get('relationships',{}).get(peer,'neighbour')}.\nTime {data.get('hour')}, weather {data.get('weather')}, nearby: {nearby} trust {trust} (-100 enemy to +100 friend). {period}, needs 0-100: hunger {data.get('hunger')}, fatigue {data.get('fatigue')}, ingredients {data.get('raw')}, meals {data.get('food')}, coins {data.get('coins')}, inside {data.get('inside')}, witness to fight {data.get('witness')}. Mood {state.get('mood_score')}. Recent intent {state.get('current_action')}. Memories {memories[:2]}. Available actions: {options}. Current opportunities: {opportunities}. Do not assume you are on duty. Pick a meaningful action you have not recently tried when possible."}]
             choice, _ = await self.llm.generate_turn(messages, choices=options)
             if choice.action not in options:
                 return
+            self.memory.remember_plan(who,period,choice.memory_note)
             self.memory.append_memory(npc_id=who, text=f"Considered {choice.action}: {choice.memory_note}",
                 emotion=choice.emotion, action=choice.action, location=state.get("current_location","stall"),
                 mood_delta=0, partner_id=None, source="intention")

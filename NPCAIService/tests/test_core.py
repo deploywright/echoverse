@@ -177,3 +177,18 @@ def test_intentions_and_ending_a_chat(tmp_path: Path) -> None:
         assert len([e for e in events if e["type"] == "npc_line"]) == 1
         assert events[-1]["type"] == "conversation_ended"
     asyncio.run(run())
+
+def test_ties_rumour_and_plan_persist(tmp_path):
+    directory = tmp_path / "households"
+    store = NPCMemoryStore(load_profiles(), directory)
+    a,b = "bell_vendor_1","bell_porter_1"
+    store.encounter(a,b,"befriend")
+    store.encounter(a,b,"fight")
+    assert store.load(b)["trust"][a] == -10
+    store.append_memory(a,"Miller lost his hat.")
+    store.encounter(a,b,"gossip")
+    store.remember_plan(a,"morning","Plant wheat")
+    copy = NPCMemoryStore(load_profiles(), directory)
+    assert copy.load(a)["day_plan"]["goal"] == "Plant wheat"
+    assert copy.load(a)["trust"][b] == -8
+    assert "hat" in copy.load(b)["memories"][-1]["text"]

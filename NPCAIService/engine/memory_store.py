@@ -125,6 +125,31 @@ class NPCMemoryStore:
             self._vec_cache.pop(npc_id, None)
             return data
 
+    def remember_plan(self, who, period, plan):
+        with self._lock:
+            state = self.load(who)
+            state["day_plan"] = {"period":period, "goal":plan[:160]}
+            self._save(who,state)
+
+    def encounter(self, who, other, action):
+        changes = {"trade":4,"befriend":12,"help":9,"fight":-22,"gossip":2,"argue":-8,"intervene":5}
+        if action not in changes or who == other:
+            return
+        with self._lock:
+            first = self.load(who)
+            news = next((m["text"] for m in reversed(first.get("memories", []))
+                         if m.get("source") != "intention"), "The market has been quiet.")
+            for a,b in ((who,other),(other,who)):
+                note = f"{who} and {other}: {action}."
+                if action == "gossip" and a == other:
+                    note = f"Heard from {who}: {news[:150]}"
+                self.append_memory(a,note,emotion="annoyed" if changes[action]<0 else "happy",
+                                   action=action,location="stay",mood_delta=0,source="encounter")
+                state = self.load(a)
+                ties = state.setdefault("trust",{})
+                ties[b] = max(-100,min(100,ties.get(b,0)+changes[action]))
+                self._save(a,state)
+
     def reset_all(self) -> int:
         with self._lock:
             for npc_id in self.profiles:
