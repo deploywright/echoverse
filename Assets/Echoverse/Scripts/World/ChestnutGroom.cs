@@ -41,6 +41,20 @@ namespace Echoverse.World
             if(sockets.Count<90) return;
             coat=Instantiate(mesh);
             coat.name="Bay with separate corneas";
+            // Taper the solid switch inside its animated outer hair. The imported
+            // bay extends its tail along negative Z in bind space.
+            for(int i=0;i<vertices.Length;i++)
+            {
+                var p=vertices[i];
+                if(p.z>-.82f || p.y<1.18f || Mathf.Abs(p.x)>.15f) continue;
+                float u=Mathf.InverseLerp(-.82f,-1.74f,p.z);
+                float width=1-.91f*Mathf.SmoothStep(0,1,u);
+                p.x*=width;
+                p.y=Mathf.Lerp(1.39f,p.y,width);
+                p.z+=.115f*u*u;
+                vertices[i]=p;
+            }
+            coat.vertices=vertices;
             coat.uv=uv;
             coat.subMeshCount=2;
             coat.SetTriangles(surface,0);
@@ -101,14 +115,17 @@ namespace Echoverse.World
                 int i=Mathf.Min(3,(int)key);
                 return new BoneWeight {boneIndex0=chain[i],boneIndex1=chain[i+1],weight0=1-(key-i),weight1=key-i};
             }
-            for(int lockId=0;lockId<660;lockId++)
+            for(int lockId=0;lockId<1060;lockId++)
             {
-                bool mane=lockId<360;
+                bool mane=lockId<580;
                 float d=R(0,1), z=.36f+d*.67f;
                 float side=random.NextDouble()<.76?1:-1;
-                float len=R(.15f,.34f), radius=R(.043f,.084f), angle=R(0,6.28f);
-                float thickness=R(.003f,.013f);
-                float reach=R(.84f,1.07f);
+                float len=R(.19f,.39f), radius=R(.026f,.081f), angle=R(0,6.28f);
+                float thickness=R(.0018f,.007f);
+                float reach=R(.81f,1.13f);
+                float spread=R(.163f,.198f)-.031f*d;
+                float drift=R(.065f,.19f);
+                float lift=R(.038f,.075f);
                 var triangles=faces[random.Next(5)==0?1:0];
                 for(int j=0;j<=8;j++)
                 {
@@ -118,17 +135,17 @@ namespace Echoverse.World
                     if(mane)
                     {
                         float root=1.50f+.53f*d-.087f*d*d;
-                        p=new Vector3(side*(.128f*Mathf.Sin(t*2.16f)+.012f*d),
-                            root+.081f*Mathf.Sin(t*3.9f)-len*t*t,z-t*.105f);
+                        p=new Vector3(side*(spread*Mathf.Sin(t*1.93f)+.009f*t*Mathf.Sin(t*10+angle)),
+                            root+lift*Mathf.Sin(t*4)-len*t*t,z-t*drift+.016f*t*Mathf.Sin(t*9+angle));
                         axis=Vector3.forward;
                         bw=Weights(neck,d*3.54f+.22f);
                     }
                     else
                     {
                         float u=t*reach;
-                        float span=radius*(.58f+.8f*Mathf.Sin(t*2.66f));
-                        p=new Vector3(span*Mathf.Cos(angle+t*.52f),1.38f+span*Mathf.Sin(angle+t*.52f),-.72f-u);
-                        axis=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+                        float span=radius*(.6f+.85f*Mathf.Sin(t*2.65f))+.011f*t*Mathf.Sin(t*11+angle);
+                        p=new Vector3(span*Mathf.Cos(angle+t*.52f),1.39f+span*Mathf.Sin(angle+t*.52f),-.72f-u);
+                        axis=new Vector3(-Mathf.Sin(angle+t*.52f),Mathf.Cos(angle+t*.52f),0);
                         bw=Weights(tail,(u+.08f)*3.43f);
                     }
                     int n=v.Count;
