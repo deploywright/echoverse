@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **678** (`674` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **684** (`680` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -682,3 +682,9 @@ Total Indexed Items: **678** (`674` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-676` | `20261221_120411_VISUAL_ORIGINAL_BayHead_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayHead period art review |
 | `DF-677` | `20261221_120411_VISUAL_ORIGINAL_BayTack_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayTack period art review |
 | `DF-678` | `20261221_120412_VISUAL_ORIGINAL_Forelock_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Forelock period art review |
+| `DF-679` | `20261221_120522_VISUAL_ORIGINAL_Market_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-680` | `20261221_120528_VISUAL_ORIGINAL_Market_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-681` | `20261221_120530_VISUAL_ORIGINAL_Town_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Town period art review |
+| `DF-682` | `20261221_120759_VISUAL_ORIGINAL_Market_be1453d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `be1453d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
+| `DF-683` | `20261221_120814_BTS_ORIGINAL_ShelterTalk_be1453d.mp4` | BTS | **ORIGINAL** | `1920x1080` | `14.0s` / `30 fps` | `be1453d` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ShelterTalk; audio: Captured (48000Hz/2ch peak=0.3785)). |
+| `DF-684` | `20261221_120834_VISUAL_ORIGINAL_Market_be1453d.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `be1453d` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Market period art review |
