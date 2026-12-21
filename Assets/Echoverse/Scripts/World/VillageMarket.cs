@@ -74,7 +74,9 @@ namespace Echoverse.World
             public Resident partner;
             public bool speaking;
             public float turn, duration, cooldown;
-            public System.Random social;
+            public System.Random social, reactions;
+            public bool acknowledged, wave;
+            public float greeting, greetingLength, shield, rainThreshold;
         }
 
         readonly List<Mesh> produceMeshes = new();
@@ -192,6 +194,7 @@ namespace Echoverse.World
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
+                        reactions=new System.Random(743+id*173), rainThreshold=.34f+.065f*(id%6),
                         social=new System.Random(5039+id*97), choices=new System.Random(1811+id*7919), trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
@@ -444,6 +447,56 @@ namespace Echoverse.World
             foreach(var p in people) if(p.partner!=null) Conversing++;
         }
 
+        float nextGreeting;
+        public int GreetingCount { get; private set; }
+        public int ShieldingCount { get; private set; }
+
+        // Pose only the free left arm after the locomotion and trade tracks.
+        // A visitor must leave the square before the same resident greets again.
+        float React(Resident p, float dt, bool close, bool walking, float rain)
+        {
+            var body=p.body;
+            var offset=explorer ? explorer.transform.position-body.position : Vector3.zero;
+            float range=offset.magnitude;
+            if(range>7 || !explorer || explorer.IsBoating) p.acknowledged=false;
+            bool visible=explorer && !explorer.IsBoating && range>.8f && range<5.4f &&
+                Mathf.Abs(offset.y)<2 && Vector3.Dot(body.forward,offset)>.42f*range;
+            bool available=!close && visible && !walking && p.partner==null && p.lookDown<.08f &&
+                (p.trade!=Trade.Vendor || p.returning);
+            if(available && !p.acknowledged && nextGreeting<=0 && p.wait>.85f)
+            {
+                p.acknowledged=true;
+                p.wave=p.reactions.NextDouble()<(explorer.IsMounted?.8:.61);
+                p.greeting=Mathf.Min(p.wait,p.wave?1.74f:1.02f);
+                p.greetingLength=p.greeting;
+                nextGreeting=2.4f+(float)p.reactions.NextDouble()*2;
+                GreetingCount++;
+            }
+            p.greeting=Mathf.Max(0,p.greeting-dt);
+            if(!available) p.greeting=0;
+            float u=p.greeting>0 ? 1-p.greeting/p.greetingLength : 0;
+            float envelope=Mathf.SmoothStep(0,1,Mathf.Min(u,1-u)*4);
+            bool wet=walking && rain>p.rainThreshold && (p.stall-body.position).sqrMagnitude>.65f;
+            p.shield=Mathf.MoveTowards(p.shield,wet?1:0,dt*3.5f);
+            if(p.shield>.45f) ShieldingCount++;
+            float wave=p.wave?envelope:0;
+            float weight=Mathf.Max(p.shield,wave);
+            if(weight>0 && p.shoulder && p.elbow && p.wrist && p.partner==null)
+            {
+                var outArm=Vector3.Lerp(new Vector3(-.68f,-.57f,.52f),new Vector3(-.24f,-.18f,.94f),p.shield);
+                var forearm=Vector3.Lerp(new Vector3(.17f+.29f*Mathf.Sin(u*14),.94f,.16f),
+                    new Vector3(.61f,.80f,-.08f),p.shield);
+                Aim(p.shoulder,p.elbow,outArm);
+                Aim(p.elbow,p.wrist,forearm);
+                void Aim(Transform joint,Transform end,Vector3 local)
+                {
+                    var turn=Quaternion.FromToRotation(end.position-joint.position,body.TransformDirection(local));
+                    joint.rotation=Quaternion.Slerp(Quaternion.identity,turn,weight)*joint.rotation;
+                }
+            }
+            return (p.wave?4:14)*envelope+11*p.shield;
+        }
+
         void LateUpdate()
         {
             if(core==null) return;
@@ -455,6 +508,8 @@ namespace Echoverse.World
             bool close=gale || rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
             if(!paused) ShelterTalk(dt,close && sheltered && core.TimeOfDayHours>=6 &&
                 core.TimeOfDayHours<21 && core.LightningFlash<.1f);
+            nextGreeting=Mathf.Max(0,nextGreeting-dt);
+            ShieldingCount=0;
             AtCover=0;
             VendorsWorking=0;
             foreach(var person in people)
@@ -553,7 +608,7 @@ namespace Echoverse.World
                     }
                     person.lookDown=Mathf.MoveTowards(person.lookDown,work,dt*3);
                 }
-                float nod=0;
+                float nod=React(person,dt,close,walking,rain);
                 if(person.partner!=null)
                 {
                     float stage=person.turn/person.duration;
@@ -586,7 +641,7 @@ namespace Echoverse.World
                     if(explorer && !close)
                     {
                         var offset=explorer.transform.position-body.position;
-                        if(offset.sqrMagnitude<7 && Vector3.Dot(offset,body.forward)>0)
+                        if(offset.sqrMagnitude<(person.greeting>0?30:7) && Vector3.Dot(offset,body.forward)>0)
                             look=Mathf.Clamp(Vector3.SignedAngle(body.forward,
                                 Vector3.ProjectOnPlane(offset,Vector3.up),Vector3.up),-46,46);
                     }
