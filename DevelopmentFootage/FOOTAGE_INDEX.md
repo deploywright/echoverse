@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **772** (`768` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **786** (`782` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -776,3 +776,17 @@ Total Indexed Items: **772** (`768` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-770` | `20261221_124913_VISUAL_ORIGINAL_Banks_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
 | `DF-771` | `20261221_124913_VISUAL_ORIGINAL_Pool_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
 | `DF-772` | `20261221_124914_VISUAL_ORIGINAL_Gate_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-773` | `20261221_125043_VISUAL_ORIGINAL_BankWood_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BankWood period art review |
+| `DF-774` | `20261221_125043_VISUAL_ORIGINAL_OrchardTrail_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode OrchardTrail period art review |
+| `DF-775` | `20261221_125043_VISUAL_ORIGINAL_Reach_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Reach period art review |
+| `DF-776` | `20261221_125441_VISUAL_ORIGINAL_BankWood_e5972a8.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e5972a8` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BankWood period art review |
+| `DF-777` | `20261221_125441_VISUAL_ORIGINAL_OrchardTrail_e5972a8.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e5972a8` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode OrchardTrail period art review |
+| `DF-778` | `20261221_125441_VISUAL_ORIGINAL_Reach_e5972a8.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `e5972a8` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Reach period art review |
+| `DF-779` | `20261221_125720_VISUAL_ORIGINAL_BankWood_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BankWood period art review |
+| `DF-780` | `20261221_125720_VISUAL_ORIGINAL_OrchardTrail_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode OrchardTrail period art review |
+| `DF-781` | `20261221_125720_VISUAL_ORIGINAL_Reach_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Reach period art review |
+| `DF-782` | `20261221_125730_VISUAL_ORIGINAL_MeadowView_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MeadowView period art review |
+| `DF-783` | `20261221_125731_VISUAL_ORIGINAL_WestPears_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode WestPears period art review |
+| `DF-784` | `20261221_125745_VISUAL_ORIGINAL_Turf42_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Turf42 period art review |
+| `DF-785` | `20261221_125745_VISUAL_ORIGINAL_Turf72_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Turf72 period art review |
+| `DF-786` | `20261221_125745_VISUAL_ORIGINAL_Turf-64_916d360.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `916d360` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Turf-64 period art review |
