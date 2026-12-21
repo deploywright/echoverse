@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **831** (`827` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **841** (`837` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -835,3 +835,13 @@ Total Indexed Items: **831** (`827` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-829` | `20261221_213557_VISUAL_ORIGINAL_Banks_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks Waterfall basin context after rim blending |
 | `DF-830` | `20261221_213557_VISUAL_ORIGINAL_Pool_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool Waterfall basin context after rim blending |
 | `DF-831` | `20261221_213558_VISUAL_ORIGINAL_Gate_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate Waterfall basin context after rim blending |
+| `DF-832` | `20261221_213728_VISUAL_ORIGINAL_MillBank_57c6db6.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillBank Suspended stones at mill bend |
+| `DF-833` | `20261221_213728_VISUAL_ORIGINAL_MillLanding_57c6db6.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillLanding Suspended stones at mill bend |
+| `DF-834` | `20261221_213937_VISUAL_ORIGINAL_MillBank_ec99ee5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99ee5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillBank Individual stones seated on original bank |
+| `DF-835` | `20261221_213937_VISUAL_ORIGINAL_MillLanding_ec99ee5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99ee5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillLanding Individual stones seated on original bank |
+| `DF-836` | `20261221_213939_VISUAL_ORIGINAL_Outlet_ec99ee5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99ee5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Outlet Individual stones seated on original bank |
+| `DF-837` | `20261221_213939_VISUAL_ORIGINAL_Downstream_ec99ee5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ec99ee5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Downstream Individual stones seated on original bank |
+| `DF-838` | `20261221_214049_VISUAL_ORIGINAL_MillBank_f7569fd.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7569fd` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillBank Stones seated on raised mill bank |
+| `DF-839` | `20261221_214049_VISUAL_ORIGINAL_MillLanding_f7569fd.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7569fd` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode MillLanding Stones seated on raised mill bank |
+| `DF-840` | `20261221_214050_VISUAL_ORIGINAL_Outlet_f7569fd.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7569fd` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Outlet Stones seated on raised mill bank |
+| `DF-841` | `20261221_214050_VISUAL_ORIGINAL_Downstream_f7569fd.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7569fd` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Downstream Stones seated on raised mill bank |
