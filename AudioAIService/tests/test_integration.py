@@ -10,6 +10,20 @@ from server import AudioAIEngine, create_app, load_config
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def test_disconnect_releases_microphone_without_recording(monkeypatch):
+    from server import MicrophoneStream
+    monkeypatch.setattr(MicrophoneStream, "start", lambda self: None)
+    app = create_app(load_models=False)
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws") as ws:
+            assert ws.receive_json()["mode"] == "muted"
+            ws.send_json({"type": "set_mode", "mode": "mic_vad"})
+            assert ws.receive_json()["mode"] == "mic_vad"
+            app.state.engine.vad._preroll.append(None)
+        assert client.get("/health").json()["mode"] == "muted"
+        assert not app.state.engine.vad._preroll
+
+
 def test_real_models_and_presets() -> None:
     cfg = load_config()
     engine = AudioAIEngine(cfg, load_models=True)

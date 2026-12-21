@@ -105,6 +105,11 @@ def test_scheduler_runs_3_settlements_in_parallel(tmp_path: Path) -> None:
         try:
             res = await sched.dispatch_world_event(WorldEventPayload(event="Sudden storm hits valley", weather="Thunderstorm", turns=2))
             assert len(res["conversations"]) == 3
+            sched.npc_cooldown_sec = 0
+            following = sched.pick_pairs_for_event(WorldEventPayload(event="Second visit"))
+            assert following[0][0] == "bell_buyer_1"
+            assert "orchard_buyer_1" in following[1]
+            assert "mill_buyer_1" in following[2]
             assert fake.peak_in_flight == 3  # All 3 settlements executed concurrently!
             used_slots = {ln["slot_id"] for conv in res["conversations"] for ln in conv["lines"]}
             assert used_slots == {0, 1, 2}

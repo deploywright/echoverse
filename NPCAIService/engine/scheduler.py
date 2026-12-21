@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 import uuid
 from typing import Awaitable, Callable
@@ -115,7 +116,8 @@ class ParallelConversationScheduler:
             t0 = time.perf_counter()
             try:
                 decision, latency_ms = await self.llm.generate_turn(messages)
-            except Exception:
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Fallback for %s (%s)", speaker_id, type(exc).__name__)
                 decision = deterministic_fallback_turn(speaker, event_desc, str(world_context.get("weather", "")))
                 latency_ms = (time.perf_counter() - t0) * 1000.0
                 used_fallback = True
