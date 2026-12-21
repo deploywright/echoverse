@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **574** (`570` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **575** (`571` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -578,3 +578,4 @@ Total Indexed Items: **574** (`570` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-572` | `20261221_112737_VISUAL_ORIGINAL_PierTop_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
 | `DF-573` | `20261221_112737_VISUAL_ORIGINAL_Hands_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
 | `DF-574` | `20261221_112750_BTS_ORIGINAL_LakeRowing_577ebf5.mp4` | BTS | **ORIGINAL** | `1920x1080` | `11.0s` / `30 fps` | `577ebf5` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (LakeRowing; audio: Captured (48000Hz/2ch peak=0.3393)). |
+| `DF-575` | `20261221_112949_VISUAL_ORIGINAL_PierApproach_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierApproach period art review |
