@@ -1079,6 +1079,8 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsNotNull(anim);
             Assert.IsNotNull(lakeBoat);
 
+            var hull=lakeBoat.GetComponentsInChildren<MeshRenderer>().First(r=>r.name=="BoatHull");
+            Assert.Less(hull.bounds.max.x,29.7f,"Stern must clear the end of the pier.");
             Assert.IsTrue(lakeBoat.Board(player));
             yield return null;
             Assert.IsTrue(anim.GetBool("Boating"), "Player must enter Boating state inside rowboat.");
@@ -1087,6 +1089,18 @@ namespace Echoverse.Tests.PlayMode
             lakeBoat.SetAutoControl(1f, 0.1f);
             yield return new WaitForSeconds(0.8f);
             Assert.Greater(anim.GetFloat("RowSpeed"), 0.25f, "Active rowing must drive positive RowSpeed animator effort.");
+            var bones=player.GetComponentsInChildren<Transform>();
+            var left=bones.First(b=>b.name=="LeftHand");
+            var right=bones.First(b=>b.name=="RightHand");
+            float until=Time.time+2.4f;
+            while(Time.time<until)
+            {
+                yield return new WaitForEndOfFrame();
+                var gripL=lakeBoat.rightOarPivot.TransformPoint(new Vector3(.36f,.126f,.035f));
+                var gripR=lakeBoat.leftOarPivot.TransformPoint(new Vector3(-.36f,.126f,.035f));
+                Assert.Less(Vector3.Distance(left.position,gripL),.16f,"Left wrist lost the oar.");
+                Assert.Less(Vector3.Distance(right.position,gripR),.16f,"Right wrist lost the oar.");
+            }
             lakeBoat.ClearAutoControl();
             Assert.IsTrue(lakeBoat.ExitBoat());
             yield return null;

@@ -73,8 +73,47 @@ namespace Echoverse.Exploration
                 anchorGo.transform.localPosition = new Vector3(0f, 0.42f, -0.15f);
                 helmSeatAnchor = anchorGo.transform;
             }
+            FitTimber();
             if (leftOarPivot == null) leftOarPivot = transform.Find("OarLeftPivot");
             if (rightOarPivot == null) rightOarPivot = transform.Find("OarRightPivot");
+        }
+
+        readonly System.Collections.Generic.List<Mesh> fittedTimber = new();
+
+        void FitTimber()
+        {
+            foreach(var filter in GetComponentsInChildren<MeshFilter>())
+            {
+                bool hull=filter.name=="BoatHull";
+                if(!hull && filter.name!="Oar_Left" && filter.name!="Oar_Right") continue;
+                if(!filter.sharedMesh || !filter.sharedMesh.isReadable) continue;
+                var mesh=filter.mesh;
+                fittedTimber.Add(mesh);
+                if(hull)
+                {
+                    var uv=mesh.uv;
+                    for(int i=0;i<uv.Length;i++) uv[i]*=.32f;
+                    mesh.uv=uv;
+                    continue;
+                }
+                // Shorten only the inboard section. Keep the pivot and blade unchanged.
+                float side=Mathf.Sign(transform.InverseTransformPoint(filter.transform.position).x);
+                var vertices=mesh.vertices;
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    float inward=-vertices[i].x*side;
+                    if(inward<=.32f) continue;
+                    float trim=(inward-.32f)*.60f;
+                    vertices[i]+=new Vector3(side*trim,-trim*.35f,-trim*.1f);
+                }
+                mesh.vertices=vertices;
+                mesh.RecalculateBounds();
+            }
+        }
+
+        void OnDestroy()
+        {
+            foreach(var mesh in fittedTimber) if(mesh) Destroy(mesh);
         }
 
         private void OnEnable()
@@ -120,8 +159,10 @@ namespace Echoverse.Exploration
         {
             if (player == null || player.IsMounted || player.IsBoating || _occupant != null) return false;
             _occupant = player;
-            var bones=player.visualRoot.GetComponentsInChildren<Transform>(true);
+            var bones=player.GetComponentsInChildren<Transform>(true);
             // Imported pivot labels are mirrored relative to the seated character.
+            torso=System.Array.Find(bones,b=>b.name=="Spine02");
+            appliedLean=false;
             port=new RowingArm(bones,"Left",rightOarPivot,-1);
             starboard=new RowingArm(bones,"Right",leftOarPivot,1);
             player.SetBoatingState(true);
@@ -151,6 +192,7 @@ namespace Echoverse.Exploration
             }
             var p = _occupant;
             _occupant = null;
+            port=starboard=null;
             _autoControl = false;
 
             Vector3 exitPos = deckAvailable ? deckExitAnchor.position + Vector3.up * 0.05f : ResolveSafeExitSpot();
@@ -180,6 +222,9 @@ namespace Echoverse.Exploration
         }
 
         RowingArm port, starboard;
+        Transform torso;
+        Quaternion basePose, leanedPose;
+        bool appliedLean;
 
         sealed class RowingArm
         {
@@ -193,6 +238,15 @@ namespace Echoverse.Exploration
                 hand=System.Array.Find(bones,b=>b.name==side+"Hand");
                 this.pivot=pivot;
                 this.sign=sign;
+            }
+
+            public float ReachDeficit(Transform boat)
+            {
+                if(!pivot || !shoulder || !elbow || !hand) return 0;
+                var target=pivot.TransformPoint(new Vector3(-sign*.36f,.126f,.035f))
+                    +boat.up*.066f-boat.forward*.083f;
+                return Vector3.Distance(shoulder.position,target)
+                    -Vector3.Distance(shoulder.position,elbow.position)-Vector3.Distance(elbow.position,hand.position);
             }
 
             public void Pose(Transform boat)
@@ -220,6 +274,18 @@ namespace Echoverse.Exploration
         void LateUpdate()
         {
             if(!_occupant) return;
+            // Reach the catch with the torso before solving the elbows. Restore
+            // our previous offset if animation did not sample a new pose this frame.
+            if(torso && port!=null && starboard!=null)
+            {
+                if(appliedLean && Quaternion.Angle(torso.localRotation,leanedPose)<.001f)
+                    torso.localRotation=basePose;
+                basePose=torso.localRotation;
+                float reach=Mathf.Max(port.ReachDeficit(transform),starboard.ReachDeficit(transform));
+                torso.rotation=Quaternion.AngleAxis(Mathf.Clamp(reach*155f,0,22),transform.right)*torso.rotation;
+                leanedPose=torso.localRotation;
+                appliedLean=true;
+            }
             port?.Pose(transform);
             starboard?.Pose(transform);
         }
@@ -295,9 +361,10 @@ namespace Echoverse.Exploration
             // The highland pier starts at x=29.7. Reserve room for the hull
             // and the blades when reversing towards either outer corner.
             if(isHighlandLakeBoat && nextPos.x>27.4f && nextPos.x<39 && Mathf.Abs(nextPos.z-122)<3.9f
-                && nextPos.x>transform.position.x && transform.position.x<=27.401f)
+                && (transform.position.x<=27.4f || Mathf.Abs(transform.position.z-122)>=3.9f))
             {
-                nextPos.x=27.4f;
+                if(transform.position.x<=27.4f) nextPos.x=27.4f;
+                else nextPos.z=transform.position.z;
                 _forwardSpeed*=.25f;
             }
             nextPos = ClampToWaterCorridor(nextPos);
@@ -331,10 +398,10 @@ namespace Echoverse.Exploration
                 float prevPhase = _oarPhase;
                 _oarPhase += dt * (2.8f + Mathf.Clamp01(Mathf.Abs(_forwardSpeed) / maxForwardSpeed) * 3.4f);
                 float dirSign = _forwardSpeed >= -0.05f ? 1f : -1f;
-                float strokeL = Mathf.Sin(_oarPhase) * 26f * dirSign * (1f - Mathf.Clamp01(steer) * 0.45f);
+                float strokeL = Mathf.Sin(_oarPhase) * 21f * dirSign * (1f - Mathf.Clamp01(steer) * 0.45f);
                 // The shaft already slopes down by 20 degrees in bind space.
                 float lift = 3f-7f*Mathf.Cos(_oarPhase);
-                float strokeR = Mathf.Sin(_oarPhase) * 26f * dirSign * (1f - Mathf.Clamp01(-steer) * 0.45f);
+                float strokeR = Mathf.Sin(_oarPhase) * 21f * dirSign * (1f - Mathf.Clamp01(-steer) * 0.45f);
                 if (leftOarPivot != null) leftOarPivot.localRotation = Quaternion.Euler(0, -strokeL, lift);
                 if (rightOarPivot != null) rightOarPivot.localRotation = Quaternion.Euler(0, strokeR, -lift);
 
