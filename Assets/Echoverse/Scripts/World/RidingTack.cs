@@ -82,6 +82,9 @@ namespace Echoverse.World
                     float y=1.49f-v*.425f+.062f*Mathf.Pow(end,14)*v*v-.017f*Mathf.Sin(u*3)*v;
                     float dart=Mathf.Cos(31.416f*u)*Mathf.Cos(15.708f*v);
                     float x=.298f-.131f*Mathf.Pow(1-v,3)+.008f*end+.004f*dart;
+                    // Recess the fabric beneath the leather flaps, leaving the binding proud.
+                    float inset=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.91f,.65f,end));
+                    x-=.046f*inset*Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.085f,1.16f,y));
                     return new Vector3(side*x,y,z);
                 },(i,j)=>{
                     int edge=Mathf.Min(Mathf.Min(i-1,80-i),40-j);
@@ -90,8 +93,8 @@ namespace Echoverse.World
             }
             Grid(10,64,(i,j)=>{
                 float t=Mathf.PI*(j/64f-.5f);
-                float x=.269f*Mathf.Sin(t);
-                float y=1.19f-.371f*Mathf.Cos(t);
+                float x=.285f*Mathf.Sin(t)*(1+.19f*Mathf.Pow(Mathf.Cos(t),2));
+                float y=1.19f-.385f*Mathf.Cos(t);
                 return new Vector3(x,y,.124f+.009f*i);
             },(i,j)=>i==2||i==9?1:2,true);
             var mesh=new Mesh{name="Bound saddle wool and belly strap"};
