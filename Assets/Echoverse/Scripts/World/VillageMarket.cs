@@ -76,7 +76,7 @@ namespace Echoverse.World
             public float turn, duration, cooldown;
             public System.Random social, reactions;
             public bool acknowledged, wave;
-            public float greeting, greetingLength, shield, rainThreshold;
+            public float greeting, greetingLength, shield, rainThreshold, brace, delay, tuck;
         }
 
         readonly List<Mesh> produceMeshes = new();
@@ -476,16 +476,24 @@ namespace Echoverse.World
             if(!available) p.greeting=0;
             float u=p.greeting>0 ? 1-p.greeting/p.greetingLength : 0;
             float envelope=Mathf.SmoothStep(0,1,Mathf.Min(u,1-u)*4);
-            bool wet=walking && rain>p.rainThreshold && (p.stall-body.position).sqrMagnitude>.65f;
+            // Some travellers steady a hat in gusts, others tuck their chin
+            // or shield their eyes. Keep the response consistent for this trip.
+            bool gust=core.WindStrength>.78f;
+            bool exposed=walking && close && (rain>p.rainThreshold || gust) &&
+                (p.stall-body.position).sqrMagnitude>.65f;
+            if(exposed) p.delay-=dt;
+            bool wet=exposed && p.delay<=0 && (p.brace>.19f || gust);
             p.shield=Mathf.MoveTowards(p.shield,wet?1:0,dt*3.5f);
             if(p.shield>.45f) ShieldingCount++;
             float wave=p.wave?envelope:0;
             float weight=Mathf.Max(p.shield,wave);
             if(weight>0 && p.shoulder && p.elbow && p.wrist && p.partner==null)
             {
-                var outArm=Vector3.Lerp(new Vector3(-.68f,-.57f,.52f),new Vector3(-.24f,-.18f,.94f),p.shield);
-                var forearm=Vector3.Lerp(new Vector3(.17f+.29f*Mathf.Sin(u*14),.94f,.16f),
-                    new Vector3(.61f,.80f,-.08f),p.shield);
+                float brim=gust?1:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.42f,.79f,p.brace));
+                var upper=Vector3.Lerp(new Vector3(-.21f,-.13f,.94f),new Vector3(-.55f,.16f,.80f),brim);
+                var lower=Vector3.Lerp(new Vector3(.57f,.82f,.07f),new Vector3(.61f,.76f,-.36f),brim);
+                var outArm=Vector3.Lerp(new Vector3(-.68f,-.57f,.52f),upper,p.shield);
+                var forearm=Vector3.Lerp(new Vector3(.17f+.29f*Mathf.Sin(u*14),.94f,.16f),lower,p.shield);
                 Aim(p.shoulder,p.elbow,outArm);
                 Aim(p.elbow,p.wrist,forearm);
                 void Aim(Transform joint,Transform end,Vector3 local)
@@ -494,7 +502,8 @@ namespace Echoverse.World
                     joint.rotation=Quaternion.Slerp(Quaternion.identity,turn,weight)*joint.rotation;
                 }
             }
-            return (p.wave?4:14)*envelope+11*p.shield;
+            p.tuck=Mathf.MoveTowards(p.tuck,exposed && !wet?13:0,dt*52);
+            return (p.wave?4:14)*envelope+p.tuck+(13-8*p.brace)*p.shield;
         }
 
         void LateUpdate()
@@ -517,6 +526,11 @@ namespace Echoverse.World
                 if(close!=sheltered)
                 {
                     person.returning=close;
+                    if(close)
+                    {
+                        person.brace=(float)person.reactions.NextDouble();
+                        person.delay=.06f+.32f*(float)person.reactions.NextDouble();
+                    }
                     person.wait=person.Range(0,close?.85f:.38f);
                 }
                 var target=person.returning ? person.stall : Vector3.Lerp(person.stall,person.stop,person.routeFraction);
