@@ -126,6 +126,9 @@ namespace Echoverse.Tests.PlayMode
             float deadline = Time.realtimeSinceStartup + 15;
             while (market.AtCover < 12 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.AreEqual(12, market.AtCover);
+            yield return null;
+            Assert.GreaterOrEqual(market.Conversing,2);
+            Assert.AreEqual(0,market.Conversing%2);
             foreach(var sample in samples)
                 Assert.That(sample.localPosition.y,Is.EqualTo(.89f).Within(.002f));
             Assert.AreEqual(3,market.ShelteredIn("Mill Hill"));
@@ -136,6 +139,7 @@ namespace Echoverse.Tests.PlayMode
             core.ApplyWeatherPreset(WeatherPreset.Clear, false);
             yield return new WaitForSeconds(1.5f);
             Assert.IsFalse(market.SeekingShelter);
+            Assert.AreEqual(0,market.Conversing);
             for (int i = 0; i < people.Length; i++)
                 Assert.Greater(Vector3.Distance(people[i].position,positions[i]),0.5f);
 
@@ -146,10 +150,12 @@ namespace Echoverse.Tests.PlayMode
             core.ApplyWeatherPreset(WeatherPreset.DenseFog, false);
             yield return new WaitForSeconds(1.5f);
             Assert.IsFalse(market.SeekingShelter);
+            Assert.AreEqual(0,market.Conversing);
             core.SetTimeOfDay(22);
             deadline=Time.realtimeSinceStartup+15;
             while(market.AtCover<12 && Time.realtimeSinceStartup<deadline) yield return null;
             Assert.AreEqual(12,market.AtCover,"Closing time");
+            Assert.AreEqual(0,market.Conversing);
         }
     }
 }

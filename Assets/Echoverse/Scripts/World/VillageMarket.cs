@@ -71,6 +71,10 @@ namespace Echoverse.World
             public string settlement;
             public float wait, pace;
             public bool returning;
+            public Resident partner;
+            public bool speaking;
+            public float turn, duration, cooldown;
+            public System.Random social;
         }
 
         readonly List<Mesh> produceMeshes = new();
@@ -188,7 +192,7 @@ namespace Echoverse.World
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
-                        choices=new System.Random(1811+id*7919), trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
+                        social=new System.Random(5039+id*97), choices=new System.Random(1811+id*7919), trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
@@ -402,6 +406,44 @@ namespace Echoverse.World
             return course;
         }
 
+        public int Conversing { get; private set; }
+
+        // Only pair neighbours already under the same awning. Keep the social
+        // random stream independent from route selection and weather reaction time.
+        void ShelterTalk(float dt,bool active)
+        {
+            Conversing=0;
+            foreach(var p in people)
+            {
+                p.cooldown=Mathf.Max(0,p.cooldown-dt);
+                if(p.partner==null) continue;
+                p.turn+=dt;
+                if(active && p.turn<p.duration) continue;
+                p.partner=null;
+                p.cooldown=1.2f+3*(float)p.social.NextDouble();
+            }
+            if(!active) return;
+            bool Ready(Resident p)=>p.partner==null && p.cooldown<=0 && p.returning &&
+                p.wait<=0 && (p.body.position-p.stall).sqrMagnitude<=.003f;
+            foreach(var p in people)
+            {
+                if(!Ready(p)) continue;
+                Resident neighbour=null;
+                foreach(var other in people)
+                    if(other!=p && other.settlement==p.settlement && Ready(other) &&
+                       (other.stall-p.stall).sqrMagnitude<3.24f &&
+                       (neighbour==null || p.social.NextDouble()<.5)) neighbour=other;
+                if(neighbour==null) continue;
+                p.partner=neighbour;
+                neighbour.partner=p;
+                p.speaking=p.social.NextDouble()<.5;
+                neighbour.speaking=!p.speaking;
+                p.turn=neighbour.turn=0;
+                p.duration=neighbour.duration=3.5f+3*(float)p.social.NextDouble();
+            }
+            foreach(var p in people) if(p.partner!=null) Conversing++;
+        }
+
         void LateUpdate()
         {
             if(core==null) return;
@@ -411,6 +453,8 @@ namespace Echoverse.World
             bool gale=core.WindStrength>(sheltered?.72f:.86f);
             float caution=Mathf.Max(core.FogDensity,core.SurfaceIceCoverage,core.DustLevel);
             bool close=gale || rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
+            if(!paused) ShelterTalk(dt,close && sheltered && core.TimeOfDayHours>=6 &&
+                core.TimeOfDayHours<21 && core.LightningFlash<.1f);
             AtCover=0;
             VendorsWorking=0;
             foreach(var person in people)
@@ -465,6 +509,11 @@ namespace Echoverse.World
                     if(atCounter)
                         person.routeFraction=person.Range(person.trade==Trade.Porter?.86f:.56f,1);
                 }
+                if(person.partner!=null)
+                {
+                    var toward=Vector3.ProjectOnPlane(person.partner.body.position-body.position,Vector3.up);
+                    person.facing=(toward.normalized+.28f*person.facing).normalized;
+                }
                 body.rotation=Quaternion.RotateTowards(body.rotation,Quaternion.LookRotation(person.facing),dt*320);
                 if(!walking && !close && person.arm && person.wait>0)
                 {
@@ -504,6 +553,22 @@ namespace Echoverse.World
                     }
                     person.lookDown=Mathf.MoveTowards(person.lookDown,work,dt*3);
                 }
+                float nod=0;
+                if(person.partner!=null)
+                {
+                    float stage=person.turn/person.duration;
+                    float beat=Mathf.Repeat(stage*2,1);
+                    bool speaker=person.speaking==(stage<.5f);
+                    float pulse=Mathf.Sin(Mathf.PI*beat);
+                    if(speaker && person.elbow && person.wrist)
+                    {
+                        Vector3 from=person.wrist.position-person.elbow.position;
+                        var to=body.forward+body.up*(.18f+.24f*Mathf.Sin(beat*9))-body.right*.18f;
+                        var raise=Quaternion.FromToRotation(from,to);
+                        person.elbow.rotation=Quaternion.Slerp(Quaternion.identity,raise,.74f*pulse)*person.elbow.rotation;
+                    }
+                    else if(!speaker) nod=12*pulse*Mathf.Pow(Mathf.Sin(beat*6.28f),2);
+                }
                 if(person.basket)
                 {
                     Vector3 handle=person.hand ? person.hand.position : body.TransformPoint(new Vector3(.34f,.87f,.1f));
@@ -517,7 +582,7 @@ namespace Echoverse.World
                         person.glanceTimer=person.Range(.9f,3.8f);
                         person.glanceGoal=person.Range(-31,31);
                     }
-                    float look=walking ? person.glanceGoal*.22f : person.glanceGoal;
+                    float look=person.partner!=null ? person.glanceGoal*.12f : walking ? person.glanceGoal*.22f : person.glanceGoal;
                     if(explorer && !close)
                     {
                         var offset=explorer.transform.position-body.position;
@@ -527,7 +592,7 @@ namespace Echoverse.World
                     }
                     person.glance=Mathf.MoveTowards(person.glance,look,dt*74);
                     float duck=Mathf.Max(core.LightningFlash,walking?Mathf.Max(core.HailIntensity,core.WindStrength-.42f):0);
-                    person.head.localRotation*=Quaternion.Euler(duck*19+person.lookDown*18,person.glance*(1-person.lookDown),0);
+                    person.head.localRotation*=Quaternion.Euler(nod+duck*19+person.lookDown*18,person.glance*(1-person.lookDown),0);
                 }
             }
             sheltered=close;
