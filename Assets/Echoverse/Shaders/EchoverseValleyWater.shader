@@ -289,13 +289,21 @@ Shader "Echoverse/ValleyWaterDynamic"
                 if (_CascadeImpact.w > 0.0)
                 {
                     float2 impact = IN.posWS.xz - _CascadeImpact.xy;
-                    float range = length(impact * float2(1.0, 0.65)) / max(0.01, _CascadeImpact.z);
-                    float2 drift = float2(_Time.y * 0.23, _Time.y * 0.8);
-                    float turbulence = vnoise(impact * 1.7 + drift) * 0.7
-                        + vnoise(impact * 5.4 - drift * 1.6) * 0.3;
-                    float envelope = 1.0 - smoothstep(0.10, 1.0, range + (turbulence - 0.5) * 0.23);
-                    float contact = 1.0 - smoothstep(0.04, 0.30, range);
-                    impactFoam = max(contact * 0.85, envelope * smoothstep(0.32, 0.73, turbulence)) * _CascadeImpact.w;
+                    // Whitewater moves away from the rock face towards negative Z.
+                    float radius = max(.01, _CascadeImpact.z);
+                    float2 offset = impact + float2(0, 1.25);
+                    float2 radial = offset / max(.15, length(offset));
+                    float2 drift = float2(.11, 1.32) * _Time.y;
+                    float eddies = vnoise(offset * 1.32 + drift);
+                    float2 churn = offset * 4.1 + drift * 2.4 + radial * (eddies - .5);
+                    float fleck = vnoise(churn) * .68 + vnoise(churn * 2.37 - drift) * .32;
+                    float range = length(offset * float2(1, .74)) / radius;
+                    float edge = range + (eddies-.5)*.27 + (fleck-.5)*.13;
+                    float boil = 1-smoothstep(.19,.48,edge);
+                    float fan = 1-smoothstep(.28,1.04,edge);
+                    float surge = sin(range * 24 - _Time.y * 4.8 + eddies * 3);
+                    float lace = smoothstep(.36,.74,fleck+.11*surge+.18*(eddies-.5));
+                    impactFoam = _CascadeImpact.w * max(boil*(.88+.24*fleck),fan*lace);
                 }
                 float totalFoam = saturate(max(max(shoreFoam * 0.88, currentFoam * 0.44), impactFoam))
                     * (1.0 - _ValleyIceCoverage * 0.85);

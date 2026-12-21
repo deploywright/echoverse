@@ -269,7 +269,13 @@ namespace Echoverse.Systems
             if (_waterfallImpactBlock != null && waterfallImpactPool != null)
             {
                 var impact = _authoredWaterfallImpact;
-                impact.w *= Mathf.InverseLerp(0.03f, 0.8f, core.WaterfallFlow);
+                // A narrow jet still entrains air at contact. Grow the footprint
+                // separately from opacity so it never blankets the pool at low flow.
+                float discharge=Mathf.InverseLerp(.03f,.8f,core.WaterfallFlow);
+                float aeration=Mathf.Sqrt(discharge);
+                impact.z*=Mathf.Lerp(.31f,1f,aeration);
+                impact.w*=Mathf.SmoothStep(0,1,Mathf.Min(1,discharge*100))*
+                    Mathf.Lerp(.73f,1f,aeration);
                 waterfallImpactPool.GetPropertyBlock(_waterfallImpactBlock);
                 _waterfallImpactBlock.SetVector(PropCascadeImpact, impact);
                 waterfallImpactPool.SetPropertyBlock(_waterfallImpactBlock);
