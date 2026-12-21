@@ -294,7 +294,7 @@ namespace Echoverse.World
                     if (!leafTints.TryGetValue(leaf, out var tint))
                     {
                         tint = new Material(leaf);
-                        tint.SetColor("_BaseColor", firTree ? new Color(.82f,.92f,.78f) : new Color(1.24f,1.04f,.79f));
+                        tint.SetColor("_BaseColor", firTree ? new Color(.82f,.92f,.78f) : new Color(.69f,.35f,.47f));
                         leafTints.Add(leaf, tint);
                     }
                     materials[leaves] = tint;
