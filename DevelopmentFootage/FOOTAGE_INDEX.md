@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **752** (`748` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **759** (`755` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -756,3 +756,10 @@ Total Indexed Items: **752** (`748` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-750` | `20261221_123346_VISUAL_ORIGINAL_Banks_5625677.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5625677` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
 | `DF-751` | `20261221_123346_VISUAL_ORIGINAL_Pool_5625677.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5625677` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
 | `DF-752` | `20261221_123346_VISUAL_ORIGINAL_Gate_5625677.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `5625677` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-753` | `20261221_123931_BTS_ORIGINAL_PlungeRebound_f6bb935.mp4` | BTS | **ORIGINAL** | `1920x1080` | `14.0s` / `30 fps` | `f6bb935` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (PlungeRebound; audio: Captured (48000Hz/2ch peak=0.2256)). |
+| `DF-754` | `20261221_123947_VISUAL_ORIGINAL_Impact_f6bb935.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f6bb935` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Impact period art review |
+| `DF-755` | `20261221_123947_VISUAL_ORIGINAL_Eddy_f6bb935.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f6bb935` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Eddy period art review |
+| `DF-756` | `20261221_124013_VISUAL_ORIGINAL_Rebound_f6bb935.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f6bb935` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rebound period art review |
+| `DF-757` | `20261221_124255_BTS_ORIGINAL_DropletArc_4b3a1de.mp4` | BTS | **ORIGINAL** | `1920x1080` | `14.0s` / `30 fps` | `4b3a1de` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (DropletArc; audio: Captured (48000Hz/2ch peak=0.2356)). |
+| `DF-758` | `20261221_124333_VISUAL_ORIGINAL_Rebound_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rebound period art review |
+| `DF-759` | `20261221_124354_VISUAL_ORIGINAL_Rebound_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rebound period art review |
