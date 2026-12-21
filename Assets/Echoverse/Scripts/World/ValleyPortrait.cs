@@ -75,7 +75,7 @@ namespace Echoverse.World
                         && (p.z<-.36f || p.y>2.02f || x<1.35f);
                     bool temple=x>1.16f && x<1.48f && p.z>.46f && p.z<.98f && p.y>.46f && p.y<2.72f;
                     bool beard=p.y>-.77f && p.y<.051f+x*.63f+Next()*.095f && p.z>.85f && p.z>1.71f-x*.48f
-                        && (p.y<.04f || x>.59f);
+                        && (p.y<-.018f+.09f*x+.11f*Next() || x>.59f);
                     bool upperLip=p.y>.53f-.28f*x && p.y<.74f-.22f*x+Next()*.044f && x<.62f && p.z>2;
                     if(style!=0)
                     {
@@ -91,6 +91,7 @@ namespace Echoverse.World
                     if(beard || upperLip)
                     {
                         float margin=upperLip ? .79f-.22f*x-p.y : .16f+x*.63f-p.y;
+                        if(!upperLip && x<.59f) margin=Mathf.Min(margin,.10f+.09f*x-p.y);
                         taper=.22f+.78f*Mathf.SmoothStep(0,1,margin/.21f);
                     }
                     float length=taper*(scalp?.031f:temple?.016f:upperLip?.0067f:.0115f)*(.56f+Next()*.71f);
@@ -218,6 +219,24 @@ namespace Echoverse.World
                         float yClosed=Mathf.Lerp(seam,y,t);
                         var shut=Fit(new Vector3(x,yClosed,Depth(x,yClosed,out _)+lift));
                         Strip(8,folds,i,j,open,shut,coord);
+                    }
+                }
+                // A tapered lash margin follows the upper fold through the blink.
+                for(int i=0;i<=columns;i++)
+                {
+                    float s=i*2f/columns-1;
+                    float x=cx+s*.267f;
+                    float mid=cy+.018f*s*side-.008f*s;
+                    float arc=Mathf.Pow(Mathf.Max(0,1-s*s),.76f);
+                    float high=mid+.088f*arc*(1-.13f*s*side);
+                    float seam=mid-.032f*arc;
+                    for(int j=0;j<=1;j++)
+                    {
+                        float rise=(j-.22f)*.014f*arc;
+                        float z=.026f*arc;
+                        var open=Fit(new Vector3(x,high+rise,Depth(x,high,out _)+z));
+                        var shut=Fit(new Vector3(x,seam+rise,Depth(x,seam,out _)+z));
+                        Strip(7,1,i,j,open,shut,Vector2.zero);
                     }
                 }
             }

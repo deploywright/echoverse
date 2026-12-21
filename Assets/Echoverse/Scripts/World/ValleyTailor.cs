@@ -20,7 +20,7 @@ namespace Echoverse.World
             readonly SkinnedMeshRenderer lead;
             readonly Material complexion, eyes;
             readonly System.Random gazeIntervals, blinkIntervals;
-            Vector2 fixation;
+            Vector2 fixation, gazeOffset;
             float focusTime, blinkTimer;
 
             public FaceMotion(SkinnedMeshRenderer renderer, Material skin, Material gaze, int id)
@@ -48,11 +48,20 @@ namespace Echoverse.World
                         ((float)gazeIntervals.NextDouble()-.5f)*.187f,
                         ((float)gazeIntervals.NextDouble()-.5f)*.049f);
                 }
-                eyes.mainTextureOffset=Vector2.MoveTowards(eyes.mainTextureOffset,fixation,Time.deltaTime*1.45f);
+                gazeOffset=Vector2.MoveTowards(gazeOffset,fixation,Time.deltaTime*1.45f);
                 blinkTimer-=Time.deltaTime;
                 if(blinkTimer<-.19f) blinkTimer=2.4f+(float)blinkIntervals.NextDouble()*3.1f;
                 float blink=blinkTimer>=0?0:Mathf.Clamp01(Mathf.Min(-blinkTimer/.073f,(.19f+blinkTimer)/.117f));
-                lead.SetBlendShapeWeight(0,100*Mathf.SmoothStep(0,1,blink));
+                PoseLids(Mathf.SmoothStep(0,1,blink));
+            }
+
+            void PoseLids(float closure)
+            {
+                // Crop the iris at the closing margins instead of scaling the pupil
+                // with the aperture. The lids meet below the centre of the eye.
+                eyes.mainTextureScale=new Vector2(1,1-closure);
+                eyes.mainTextureOffset=gazeOffset+Vector2.up*(.442f*closure);
+                lead.SetBlendShapeWeight(0,100*closure);
             }
         }
 
