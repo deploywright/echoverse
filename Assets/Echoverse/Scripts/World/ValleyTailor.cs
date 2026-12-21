@@ -181,7 +181,7 @@ namespace Echoverse.World
                 // Keep the hands outside the trouser pattern in the spread-arm bind pose.
                 int slot=0;
                 if(p.y<1.02f && Mathf.Abs(p.x)<.32f)
-                    slot=p.y<.185f?2:6;
+                    slot=p.y<.045f?4:p.y<.185f?0:6;
                 if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
                 if(p.y>1.04f && p.y<1.46f) slot=1;
                 if(p.y>1.44f && p.y<1.63f && (p.z<.074f || Mathf.Abs(p.x)>.09f)) slot=4;
@@ -189,6 +189,39 @@ namespace Echoverse.World
                 if(p.y>1.44f && p.y<1.585f && p.z<.005f && Mathf.Abs(p.x)<.162f) continue;
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
+            // Tailored leather cuffs follow the wrist in bind space, with a turned linen edge.
+            void Cuff(int hand,float side)
+            {
+                if(hand<0) return;
+                Matrix4x4 frame=original.bindposes[hand].inverse;
+                const int count=32;
+                void Band(int slot,params Vector4[] rings)
+                {
+                    for(int j=0;j<rings.Length;j++)
+                    {
+                        var ring=rings[j];
+                        for(int i=0;i<=count;i++)
+                        {
+                            float angle=i*(2*Mathf.PI/count);
+                            float x=ring.y*Mathf.Cos(angle);
+                            float z=ring.z*Mathf.Sin(angle);
+                            int n=points.Count;
+                            points.Add(frame.MultiplyPoint3x4(new Vector3(x+side*ring.w,ring.x,z+ring.w*.75f)));
+                            weights.Add(new BoneWeight{boneIndex0=hand,weight0=1});
+                            uv.Add(new Vector2(i*2f/count,ring.x*.09f));
+                            if(i==0 || j==0) continue;
+                            int k=n-count-1;
+                            faces[slot].AddRange(new[]{k-1,k,n,n,n-1,k-1});
+                        }
+                    }
+                }
+                Band(2,new(-4,6.3f,5.9f,-2.6f),new(-3.6f,6.6f,6.1f,-2.5f),
+                    new(1,5.45f,5,-1.15f),new(3.5f,5.25f,4.8f,-.55f),new(3.8f,5,4.6f,-.52f));
+                Band(5,new(3.6f,5,4.6f,-.52f),new(4.6f,4.95f,4.5f,-.45f),new(4.8f,3.5f,3.2f,-.45f));
+            }
+            Cuff(Bone("LeftHand"),1);
+            Cuff(Bone("RightHand"),-1);
+
             // Profile samples are (height, half width, half depth, sagittal offset).
             bool drape=false, millinery=false, coat=true;
             void Turn(int slot,int bone,float dx,params Vector4[] profile)
