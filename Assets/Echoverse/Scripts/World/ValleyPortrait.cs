@@ -15,8 +15,8 @@ namespace Echoverse.World
             for(int j=0;j<size;j++)
             for(int i=0;i<size;i++)
             {
-                float x=(i+.5f)/size-.5f,y=(j+.5f)/size-.52f;
-                float radius=Mathf.Sqrt(x*x+y*y)*4.71f;
+                float x=(i+.5f)/size-.5f,y=(j+.5f)/size-.54f;
+                float radius=Mathf.Sqrt(x*x+y*y)*4.96f;
                 float a=Mathf.Atan2(y,x);
                 float strands=.5f+.22f*Mathf.Sin(63*a+2*radius)+.12f*Mathf.Sin(157*a+4*radius)
                     +.15f*Mathf.Cos(99*a-6*radius);
@@ -24,11 +24,11 @@ namespace Echoverse.World
                 if(radius<1.04f)
                 {
                     color=Color.Lerp(new Color(.12f,.17f,.16f),new Color(.37f,.49f,.43f),strands);
-                    if(radius<.44f) color=new Color(.046f,.035f,.032f);
+                    if(radius<.48f) color=new Color(.046f,.035f,.032f);
                     if(radius>.91f) color*=.48f;
                 }
-                color*=1-.46f*Mathf.SmoothStep(0,1,y*7+.12f);
-                if((x+.051f)*(x+.051f)+(y-.048f)*(y-.048f)<.00042f) color=Color.white;
+                color*=1-.35f*Mathf.SmoothStep(0,1,y*7+.12f);
+                if((x+.051f)*(x+.051f)+(y-.048f)*(y-.048f)<.0007f) color=Color.white;
                 color.a=1;
                 pixels[j*size+i]=color;
             }
@@ -141,9 +141,10 @@ namespace Echoverse.World
                     var p=v[indices[i]];
                     if(Mathf.Abs(p.x-cx)<.6f && Mathf.Abs(p.y-cy)<.45f && p.z>1.36f) patch.Add(i);
                 }
-                float Depth(float x,float y)
+                float Depth(float x,float y,out Vector2 skin)
                 {
                     float z=1.57f;
+                    skin=default;
                     foreach(int index in patch)
                     {
                         var a=v[indices[index]];var b=v[indices[index+1]];var c=v[indices[index+2]];
@@ -151,31 +152,65 @@ namespace Echoverse.World
                         if(Mathf.Abs(d)<.0000001f) continue;
                         float u=((b.y-c.y)*(x-c.x)+(c.x-b.x)*(y-c.y))/d;
                         float t=((c.y-a.y)*(x-c.x)+(a.x-c.x)*(y-c.y))/d;
-                        if(u>=0 && t>=0 && u+t<=1) z=Mathf.Max(z,u*a.z+t*b.z+(1-u-t)*c.z);
+                        if(u<0 || t<0 || u+t>1) continue;
+                        float dFace=u*a.z+t*b.z+(1-u-t)*c.z;
+                        if(dFace<=z) continue;
+                        z=dFace;
+                        skin=u*tex[indices[index]]+t*tex[indices[index+1]]+(1-u-t)*tex[indices[index+2]];
+                        skin.y=1-skin.y;
                     }
                     return z;
                 }
-                const int columns=32,rows=10;
+                const int columns=36,rows=12;
+                // The eyelid margins and cornea share one aperture. The upper lid
+                // travels farther, meeting the lower one below the pupil centre.
+                void Strip(int slot,int count,int column,int row,Vector3 open,Vector3 shut,Vector2 coord)
+                {
+                    int n=points.Count;
+                    points.Add(open);
+                    weights.Add(weight);
+                    uv.Add(coord);
+                    closed.Add(shut-open);
+                    if(column==0 || row==0) return;
+                    int k=n-count-1;
+                    faces[slot].AddRange(new[]{k-1,n-1,n,n,k,k-1});
+                }
+                for(int layer=-1;layer<=1;layer++)
                 for(int i=0;i<=columns;i++)
                 {
                     float s=i*2f/columns-1;
-                    float x=cx+s*.259f;
-                    float mid=cy+.016f*s*side;
-                    float arc=Mathf.Pow(Mathf.Max(0,1-s*s),.78f);
-                    var shut=Fit(new Vector3(x,mid,Depth(x,mid)-.03f));
-                    for(int j=0;j<=rows;j++)
+                    float x=cx+s*.267f;
+                    float mid=cy+.018f*s*side;
+                    float arc=Mathf.Pow(Mathf.Max(0,1-s*s),.76f);
+                    float low=mid-.064f*arc,high=mid+.097f*arc*(1-.13f*s*side);
+                    float seam=mid-.032f*arc;
+                    float seamDepth=Depth(x,seam,out _);
+                    if(layer==0)
                     {
-                        float t=(float)j/rows;
-                        float y=mid+Mathf.Lerp(-.055f,.063f,t)*arc;
-                        float bulge=.011f+.037f*arc*Mathf.Sin(Mathf.PI*t);
-                        var point=Fit(new Vector3(x,y,Depth(x,y)+bulge));
-                        int n=points.Count;
-                        points.Add(point);weights.Add(weight);
-                        uv.Add(new Vector2(.5f+(x-cx)/.55f,.5f+(y-cy)/.55f));
-                        closed.Add(shut-point);
-                        if(i==0 || j==0) continue;
-                        int k=n-rows-1;
-                        faces[9].AddRange(new[]{k-1,n-1,n,n,k,k-1});
+                        var shut=Fit(new Vector3(x,seam,seamDepth-.018f));
+                        for(int j=0;j<=rows;j++)
+                        {
+                            float t=j/(float)rows;
+                            float y=Mathf.Lerp(low,high,t);
+                            float bulge=.009f+.047f*arc*Mathf.Sin(Mathf.PI*t);
+                            var point=Fit(new Vector3(x,y,Depth(x,y,out _)+bulge));
+                            Strip(9,rows,i,j,point,shut,new Vector2(.5f+(x-cx)/.55f,.5f+(y-cy)/.55f));
+                        }
+                        continue;
+                    }
+                    const int folds=5;
+                    float edge=layer>0?high:low;
+                    float span=(layer>0?.114f:.077f)*arc;
+                    for(int j=0;j<=folds;j++)
+                    {
+                        float t=layer>0?j/(float)folds:1-j/(float)folds;
+                        float y=edge+layer*span*t;
+                        float z=Depth(x,y,out var coord);
+                        float lift=arc*(.021f*(1-t)+.014f*Mathf.Sin(Mathf.PI*t))-.004f*t;
+                        var open=Fit(new Vector3(x,y,z+lift));
+                        float yClosed=Mathf.Lerp(seam,y,t);
+                        var shut=Fit(new Vector3(x,yClosed,Depth(x,yClosed,out _)+lift));
+                        Strip(8,folds,i,j,open,shut,coord);
                     }
                 }
             }
