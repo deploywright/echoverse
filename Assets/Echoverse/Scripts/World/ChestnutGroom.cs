@@ -148,8 +148,11 @@ namespace Echoverse.World
                     else if(mane)
                     {
                         float root=1.50f+.53f*d-.087f*d*d;
-                        p=new Vector3(side*(spread*Mathf.Sin(t*1.93f)+.009f*t*Mathf.Sin(t*10+angle)),
-                            root+lift*Mathf.Sin(t*4)-len*t*t,z-t*drift+.016f*t*Mathf.Sin(t*9+angle));
+                        // Follow the narrower poll closely before fanning over the shoulder.
+                        float poll=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.54f,1,d));
+                        float fan=spread*(1-.29f*poll)*Mathf.Sin(t*(1.93f-.38f*poll));
+                        p=new Vector3(side*(fan+.009f*t*Mathf.Sin(t*10+angle)),
+                            root+lift*(1-.63f*poll)*Mathf.Sin(t*4)-len*t*t-.036f*t*poll,z-t*drift+.016f*t*Mathf.Sin(t*9+angle));
                         axis=Vector3.forward;
                         bw=Weights(neck,d*3.54f+.22f);
                     }
