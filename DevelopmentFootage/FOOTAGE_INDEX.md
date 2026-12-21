@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **670** (`666` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **678** (`674` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -674,3 +674,11 @@ Total Indexed Items: **670** (`666` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-668` | `20261221_115905_VISUAL_ORIGINAL_BayHead_9a556ca.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `9a556ca` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayHead period art review |
 | `DF-669` | `20261221_115905_VISUAL_ORIGINAL_BayTack_9a556ca.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `9a556ca` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayTack period art review |
 | `DF-670` | `20261221_115906_VISUAL_ORIGINAL_Forelock_9a556ca.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `9a556ca` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Forelock period art review |
+| `DF-671` | `20261221_120229_VISUAL_ORIGINAL_Chestnut_f7feacc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7feacc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chestnut period art review |
+| `DF-672` | `20261221_120230_VISUAL_ORIGINAL_BayHead_f7feacc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7feacc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayHead period art review |
+| `DF-673` | `20261221_120230_VISUAL_ORIGINAL_BayTack_f7feacc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7feacc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayTack period art review |
+| `DF-674` | `20261221_120231_VISUAL_ORIGINAL_Forelock_f7feacc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `f7feacc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Forelock period art review |
+| `DF-675` | `20261221_120410_VISUAL_ORIGINAL_Chestnut_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chestnut period art review |
+| `DF-676` | `20261221_120411_VISUAL_ORIGINAL_BayHead_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayHead period art review |
+| `DF-677` | `20261221_120411_VISUAL_ORIGINAL_BayTack_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode BayTack period art review |
+| `DF-678` | `20261221_120412_VISUAL_ORIGINAL_Forelock_03d30f2.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `03d30f2` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Forelock period art review |
