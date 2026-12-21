@@ -150,6 +150,22 @@ namespace Echoverse.World
             return mesh;
         }
 
+        // Raise shallow gravel bars inside the east ribbon, tapering out before
+        // the tributary mouth. Apply before caching heights and seating stones.
+        static float MillBank(float x, float z, float y)
+        {
+            if (z <= 33f || z >= 54f) return y;
+            float edge = WorldTopology.GetRiverCenterX(z) + WorldTopology.GetRiverHalfWidth(z) * 1.15f;
+            float d = x - edge;
+            if (d < -5f || d > 3f) return y;
+            float reach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(33, 39, z))
+                        * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(54, 49, z));
+            float bar = 2.75f + .85f * Mathf.Sin(.81f * z) + .35f * Mathf.Cos(1.64f * z);
+            float ramp = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-bar - 1, .25f, d));
+            float back = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3, .25f, d));
+            return y + .89f * reach * ramp * back;
+        }
+
         static Mesh Sculpt(GameObject tile)
         {
             var filter = tile.GetComponent<MeshFilter>();
@@ -157,7 +173,8 @@ namespace Echoverse.World
             var points = mesh.vertices;
             for (int i=0; i<points.Length; i++)
                 points[i].y = WorldTopology.SculptAlpine(points[i].x, points[i].z,
-                    WorldTopology.GorgeShoulder(points[i].x,points[i].z,points[i].y));
+                    WorldTopology.GorgeShoulder(points[i].x,points[i].z,
+                        MillBank(points[i].x,points[i].z,points[i].y)));
             foreach (Vector3 point in points)
             {
                 int col = Mathf.RoundToInt((point.x + 450) * 1024 / 900);
