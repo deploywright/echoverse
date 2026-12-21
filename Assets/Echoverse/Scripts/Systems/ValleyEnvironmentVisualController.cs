@@ -276,6 +276,8 @@ namespace Echoverse.Systems
             if (wetRock) Destroy(wetRock);
             if(dropMaterial) Destroy(dropMaterial);
             if(dropMask) Destroy(dropMask);
+            if(rainMaterial) Destroy(rainMaterial);
+            if(rainMask) Destroy(rainMask);
             if (hub != null) hub.OnResetVisualsRequested -= HandleResetVisuals;
         }
 
@@ -655,6 +657,8 @@ namespace Echoverse.Systems
             }
         }
 
+        Material rainMaterial;
+        Texture2D rainMask;
         bool localRain;
         const float DropSpeed = 17f;
         const float RainHeight = 11f;
@@ -662,11 +666,12 @@ namespace Echoverse.Systems
         public void ConfigureValleyRain()
         {
             if (!rainParticles) return;
+            if(localRain) return;
             localRain = true;
             var main = rainParticles.main;
             main.startSpeed = 0;
             main.startLifetime = 1.1f;
-            main.startSize = new ParticleSystem.MinMaxCurve(.045f, .105f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.017f, .043f);
             main.startColor = new ParticleSystem.MinMaxGradient(
                 new Color(.72f,.82f,.91f,.32f), new Color(.95f,.97f,1f,.68f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
@@ -676,9 +681,62 @@ namespace Echoverse.Systems
             var velocity = rainParticles.velocityOverLifetime;
             velocity.space = ParticleSystemSimulationSpace.World;
             var streaks = rainParticles.GetComponent<ParticleSystemRenderer>();
-            streaks.velocityScale = .018f;
+            streaks.velocityScale = .026f;
             streaks.lengthScale = 1.2f;
-            streaks.maxParticleSize = .085f;
+            streaks.maxParticleSize = .07f;
+            // Stretch billboards run along texture U. A vertical mask on this
+            // renderer compresses the drop to a dot even at terminal speed.
+            rainMask = new Texture2D(128,32,TextureFormat.RGBA32,true) {wrapMode=TextureWrapMode.Clamp};
+            var pixels = new Color32[128*32];
+            for (int y=0; y<32; y++)
+            for (int x=0; x<128; x++)
+            {
+                float u=(x+.5f)/128, v=((y+.5f)/32-.5f)*6;
+                float alpha=Mathf.Exp(-v*v)*Mathf.Sin(Mathf.PI*u);
+                pixels[y*128+x]=new Color(1,1,1,alpha);
+            }
+            rainMask.SetPixels32(pixels);
+            rainMask.Apply(true,true);
+            rainMaterial = new Material(streaks.sharedMaterial);
+            rainMaterial.mainTexture = rainMask;
+            streaks.sharedMaterial = rainMaterial;
+            var contact=rainParticles.collision;
+            contact.enabled=true;
+            contact.type=ParticleSystemCollisionType.World;
+            contact.mode=ParticleSystemCollisionMode.Collision3D;
+            contact.quality=ParticleSystemCollisionQuality.Medium;
+            contact.voxelSize=.4f;
+            contact.lifetimeLoss=1;
+            contact.radiusScale=.15f;
+            contact.enableDynamicColliders=false;
+            if (!rainSplashParticles) return;
+            ClearPS(rainSplashParticles);
+            rainSplashParticles.transform.SetParent(rainParticles.transform,false);
+            rainSplashParticles.transform.localPosition=Vector3.zero;
+            var splash=rainSplashParticles.main;
+            splash.loop=false;
+            splash.playOnAwake=false;
+            splash.simulationSpace=ParticleSystemSimulationSpace.World;
+            splash.startSpeed=0;
+            splash.startLifetime=.15f;
+            splash.startSize=new ParticleSystem.MinMaxCurve(.045f,.105f);
+            splash.gravityModifier=1;
+            var scatter=rainSplashParticles.shape;
+            scatter.enabled=false;
+            var lift=rainSplashParticles.velocityOverLifetime;
+            lift.enabled=true;
+            lift.space=ParticleSystemSimulationSpace.World;
+            lift.x=new ParticleSystem.MinMaxCurve(-.38f,.38f);
+            lift.y=new ParticleSystem.MinMaxCurve(.55f,1.07f);
+            lift.z=new ParticleSystem.MinMaxCurve(-.38f,.38f);
+            var spray=rainSplashParticles.emission;
+            spray.enabled=true;
+            spray.rateOverTime=0;
+            spray.SetBursts(new[]{new ParticleSystem.Burst(0, (short)2)});
+            var impacts=rainParticles.subEmitters;
+            impacts.enabled=true;
+            impacts.AddSubEmitter(rainSplashParticles,ParticleSystemSubEmitterType.Collision,
+                ParticleSystemSubEmitterProperties.InheritNothing,.34f);
         }
 
         private void UpdateWeatherParticlesAndAudio(WorldSimulationCore core)
@@ -703,7 +761,7 @@ namespace Echoverse.Systems
                 UpdatePrecipSystem(rainParticles, source, core.RainIntensity, 2400f * qMult, drift + Vector3.down * DropSpeed);
             }
             else UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f * qMult, windVec + Vector3.down * 24f);
-            UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, groundHeight + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
+            if (!localRain) UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, groundHeight + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
             UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f * qMult, windVec * 0.7f + Vector3.down * 3.8f);
             UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f * qMult, windVec * 0.85f + Vector3.down * 30f);
             UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, groundHeight + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
