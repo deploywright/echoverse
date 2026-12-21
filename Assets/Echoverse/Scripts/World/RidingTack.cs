@@ -15,7 +15,9 @@ namespace Echoverse.World
         readonly LineRenderer[] irons=new LineRenderer[2], leathers=new LineRenderer[2],
             cheeks=new LineRenderer[2], bits=new LineRenderer[2];
         readonly LineRenderer brow, band;
-        readonly Material leather,bronze;
+        readonly Material leather,bronze,wool,braid;
+        readonly Mesh saddleCloth;
+        readonly GameObject saddleLining;
         readonly Vector3[] attachments=new Vector3[2];
         public Vector3 Bit(int side)=>attachments[side];
 
@@ -28,6 +30,13 @@ namespace Echoverse.World
             rider=player;
             leather=Finish(0x562E1C,.36f,.03f);
             bronze=Finish(0xD1A364,.58f,.69f);
+            wool=Finish(0x722E25,.14f,0);
+            braid=Finish(0xC89B5E,.23f,0);
+            saddleCloth=CutBlanket();
+            saddleLining=new GameObject("Quilted saddlecloth and girth");
+            saddleLining.transform.SetParent(horse,false);
+            saddleLining.AddComponent<MeshFilter>().sharedMesh=saddleCloth;
+            saddleLining.AddComponent<MeshRenderer>().sharedMaterials=new[]{wool,braid,leather};
             var bones=rider.visualRoot.GetComponentsInChildren<Transform>(true);
             for(int i=0;i<2;i++)
             {
@@ -43,6 +52,55 @@ namespace Echoverse.World
             band=Strap("Cavesson",leather,32,.022f,true);
             foreach(var r in horse.GetComponentsInChildren<MeshRenderer>(true))
                 if(r.name=="HorseBridle" || r.name=="Stirrup") r.enabled=false;
+        }
+
+        // Cross sections measured on the standing bay, in the same frame as the irons.
+        static Mesh CutBlanket()
+        {
+            var vertices=new System.Collections.Generic.List<Vector3>();
+            var parts=new[]{new System.Collections.Generic.List<int>(),new System.Collections.Generic.List<int>(),new System.Collections.Generic.List<int>()};
+            void Grid(int cols,int rows,System.Func<int,int,Vector3> point,System.Func<int,int,int> fabric,bool flip)
+            {
+                for(int j=0;j<=rows;j++)
+                for(int i=0;i<=cols;i++)
+                {
+                    int n=vertices.Count;
+                    vertices.Add(point(i,j));
+                    if(i==0||j==0) continue;
+                    int k=n-cols-1;
+                    var f=parts[fabric(i,j)];
+                    int a=flip?k:n-1,b=flip?n-1:k;
+                    f.Add(k-1);f.Add(a);f.Add(n);f.Add(n);f.Add(b);f.Add(k-1);
+                }
+            }
+            foreach(int side in new[]{-1,1})
+            {
+                Grid(80,40,(i,j)=>{
+                    float u=i/80f,v=j/40f;
+                    float end=Mathf.Abs(2*u-1);
+                    float z=Mathf.Lerp(-.48f,.39f,u);
+                    float y=1.49f-v*.425f+.062f*Mathf.Pow(end,14)*v*v-.017f*Mathf.Sin(u*3)*v;
+                    float dart=Mathf.Cos(31.416f*u)*Mathf.Cos(15.708f*v);
+                    float x=.298f-.131f*Mathf.Pow(1-v,3)+.008f*end+.004f*dart;
+                    return new Vector3(side*x,y,z);
+                },(i,j)=>{
+                    int edge=Mathf.Min(Mathf.Min(i-1,80-i),40-j);
+                    return edge==0?2:edge==1||edge==4?1:0;
+                },side<0);
+            }
+            Grid(10,64,(i,j)=>{
+                float t=Mathf.PI*(j/64f-.5f);
+                float x=.269f*Mathf.Sin(t);
+                float y=1.19f-.371f*Mathf.Cos(t);
+                return new Vector3(x,y,.124f+.009f*i);
+            },(i,j)=>i==2||i==9?1:2,true);
+            var mesh=new Mesh{name="Bound saddle wool and belly strap"};
+            mesh.SetVertices(vertices);
+            mesh.subMeshCount=parts.Length;
+            for(int i=0;i<parts.Length;i++) mesh.SetTriangles(parts[i],i);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static Material Finish(int rgb,float gloss,float metal)
@@ -185,6 +243,8 @@ namespace Echoverse.World
 
         public void Dispose()
         {
+            Object.Destroy(saddleLining);Object.Destroy(saddleCloth);
+            Object.Destroy(wool);Object.Destroy(braid);
             Object.Destroy(leather);Object.Destroy(bronze);
             foreach(var line in irons) if(line) Object.Destroy(line.gameObject);
             foreach(var line in leathers) if(line) Object.Destroy(line.gameObject);
