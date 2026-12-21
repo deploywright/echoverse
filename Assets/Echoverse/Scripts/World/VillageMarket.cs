@@ -108,6 +108,8 @@ namespace Echoverse.World
             brain=gameObject.AddComponent<ValleyAI>();
             gameObject.AddComponent<LittleListener>();
             if(!GetComponent<VillagePersistence>()) gameObject.AddComponent<VillagePersistence>();
+            if(!GetComponent<Echoverse.UI.ValleyStudioUI>()) gameObject.AddComponent<Echoverse.UI.ValleyStudioUI>();
+            if(!GetComponent<Echoverse.Systems.SmartDirector>()) gameObject.AddComponent<Echoverse.Systems.SmartDirector>();
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));

@@ -162,8 +162,8 @@ namespace Echoverse.Systems
             // WASD manual movement
             if (kb != null)
             {
-                // Quick 'H' toggles presentation mode clean HUD
-                if (kb.hKey.wasPressedThisFrame && !IsTypingInTextField())
+                // Quick 'P' toggles presentation mode clean HUD ('H' is reserved for horse whistle)
+                if (kb.pKey.wasPressedThisFrame && !IsTypingInTextField())
                     core.PresentationMode = !core.PresentationMode;
 
                 Vector3 move = Vector3.zero;

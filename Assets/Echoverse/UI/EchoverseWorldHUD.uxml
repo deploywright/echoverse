@@ -15,7 +15,7 @@
         <ui:Button name="btn-mode-sandbox" text="Sandbox" class="nav-pill nav-pill-active" />
         <ui:Button name="btn-mode-scenarios" text="Scenarios (21)" class="nav-pill" />
         <ui:Button name="btn-mode-developer" text="Dev" class="nav-pill" />
-        <ui:Button name="btn-presentation" text="Present (H)" class="nav-pill" />
+        <ui:Button name="btn-presentation" text="Present (P)" class="nav-pill" />
       </ui:VisualElement>
 
       <ui:VisualElement class="top-right">
