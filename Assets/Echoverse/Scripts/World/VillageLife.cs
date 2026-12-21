@@ -8,11 +8,16 @@ namespace Echoverse.World
         sealed class Life
         {
             public float hunger, fatigue, lastHour;
-            public int raw=1, meals=1, coins=3;
+            public float thirst = 22f, health = 100f, stress = 12f, safety = 85f, social = 58f;
+            public float happiness = 72f, financialNeed = 40f, warmth = 72f, sleepNeed = 15f, spoilageTimer;
+            public int raw=1, meals=1, coins=3, debt;
+            public int wheat=1, flour, bread, fish, meat, herbs, wood=1, water=1;
             public Vector3 home, garden, fire, woods;
             public string activity;
             public float beat;
             public Transform prop, quarry;
+            public Light homeLamp;
+            public Transform homeDoor;
             public Resident opponent;
             public bool inside;
         }
@@ -64,6 +69,33 @@ namespace Echoverse.World
                 }
                 Beam(new(0,2.45f,1.9f),new(4.75f,.24f,.17f),bark);
                 Beam(new(1.6f,3,-1),new(.52f,2,.55f),iron);
+                // Real household interior: hinged door, bed, table, chairs, pantry shelf, hearth & toggleable lamp
+                var doorPivot = new GameObject("DoorPivot").transform;
+                doorPivot.SetParent(hut, false);
+                doorPivot.localPosition = new(-.82f, 1.05f, 1.84f);
+                Part(doorPivot, bark, new(.82f, 0, 0), new(1.62f, 2.28f, .1f), false);
+                // Bed
+                Part(hut, bark, new(-1.35f, .32f, -.85f), new(1.1f, .36f, 1.85f), false);
+                Part(hut, lime, new(-1.35f, .54f, -.85f), new(1.0f, .14f, 1.72f), false);
+                Part(hut, copper, new(-1.35f, .64f, -1.42f), new(.86f, .12f, .42f), false);
+                // Table & stools
+                Part(hut, bark, new(.95f, .76f, .25f), new(1.18f, .1f, .86f), false);
+                Part(hut, bark, new(.95f, .36f, .25f), new(.18f, .7f, .18f), false);
+                Part(hut, bark, new(.95f, .44f, -.52f), new(.46f, .46f, .42f), false);
+                // Pantry shelf
+                Part(hut, bark, new(1.55f, 1.25f, -1.55f), new(1.1f, 1.7f, .35f), false);
+                Part(hut, grain, new(1.35f, 1.6f, -1.48f), new(.28f, .26f, .26f), false, PrimitiveType.Sphere);
+                Part(hut, copper, new(1.75f, 1.6f, -1.48f), new(.22f, .3f, .22f), false, PrimitiveType.Cylinder);
+                // Interior warm hearth lamp (auto-toggles at dusk or when occupied)
+                var lampGo = new GameObject("HomeLamp");
+                lampGo.transform.SetParent(hut, false);
+                lampGo.transform.localPosition = new(.95f, 1.75f, .25f);
+                var homeLamp = lampGo.AddComponent<Light>();
+                homeLamp.type = LightType.Point;
+                homeLamp.color = new Color(1f, .78f, .44f);
+                homeLamp.intensity = 1.6f;
+                homeLamp.range = 6.8f;
+                homeLamp.enabled = false;
                 var garden=Ground(anchor.x-4,anchor.z+6);
                 for(int row=0;row<4;row++)
                 for(int i=0;i<8;i++)
@@ -88,7 +120,9 @@ namespace Echoverse.World
                 {
                     var p=people[group*3+j];
                     p.life=new Life {hunger=p.Range(18,83),fatigue=p.Range(12,59),lastHour=core.TimeOfDayHours,
+                        thirst=p.Range(12,48), social=p.Range(42,84), warmth=p.Range(62,82),
                         home=home,garden=garden+Vector3.right*(j+ .4f),fire=fire,
+                        homeLamp=homeLamp, homeDoor=doorPivot,
                         woods=Ground(anchor.x+Mathf.Sign(anchor.x)*21,anchor.z+14+j*3)};
                 }
             }
@@ -96,8 +130,14 @@ namespace Echoverse.World
         internal object Needs(string id)
         {
             var l=Lookup(id).life;
-            return new { hunger=(int)l.hunger, fatigue=(int)l.fatigue, raw=l.raw, food=l.meals,
-                coins=l.coins, inside=l.inside,witness=Witness(Lookup(id))!=null };
+            return new {
+                hunger=(int)l.hunger, thirst=(int)l.thirst, fatigue=(int)l.fatigue,
+                stress=(int)l.stress, safety=(int)l.safety, social=(int)l.social,
+                warmth=(int)l.warmth, health=(int)l.health, happiness=(int)l.happiness,
+                raw=l.raw, food=l.meals, coins=l.coins, debt=l.debt,
+                wheat=l.wheat, flour=l.flour, bread=l.bread, fish=l.fish,
+                inside=l.inside, witness=Witness(Lookup(id))!=null
+            };
         }
         Resident Witness(Resident p)
         {
@@ -115,8 +155,16 @@ namespace Echoverse.World
             if(hours>3) hours=0;
             l.hunger=Mathf.Clamp(l.hunger+hours*5,0,100);
             l.fatigue=Mathf.Clamp(l.fatigue+hours*(journeys.ContainsKey(p)?6:3),0,100);
+            TickHumanNeeds(p, hours, dt);
             if(l.activity=="sleep" || p.order?.action=="rest")
                 l.fatigue=Mathf.Max(0,l.fatigue-dt*(l.activity=="sleep"?4:1));
+            if(l.homeLamp)
+                l.homeLamp.enabled = l.inside || hour < 6.2f || hour > 19.5f;
+            if(l.homeDoor)
+            {
+                float targetAngle = l.inside ? 0f : 58f;
+                l.homeDoor.localRotation = Quaternion.Slerp(l.homeDoor.localRotation, Quaternion.Euler(0, targetAngle, 0), dt * 4f);
+            }
         }
         internal bool Special(string id,string other,string act)
         {
@@ -129,18 +177,31 @@ namespace Echoverse.World
                 return true;
             }
             if(act=="eat" && l.meals==0) return true;
-            if(act=="eat" && l.meals>0) { l.meals--; l.hunger=Mathf.Max(0,l.hunger-53); }
+            if(act=="eat" && l.meals>0) { l.meals--; l.hunger=Mathf.Max(0,l.hunger-53); brain?.ReportOutcome(id,"eat","completed","Ate a warm meal.",p.activeRequestId,null,"stay",0.5f,0.35f); }
+            if(act=="drink") { l.thirst=Mathf.Max(0,l.thirst-65); if(l.water>0) l.water--; brain?.ReportOutcome(id,"drink","completed","Drank fresh water.",p.activeRequestId,null,"stay",0.3f,0.25f); return true; }
+            if(act=="share_food" && q!=null && l.meals>0) { l.meals--; q.life.meals++; l.social=Mathf.Min(100,l.social+20); brain?.Record(id,other,"share_food"); brain?.ReportOutcome(id,"share_food","completed",$"Shared food with {other}.",p.activeRequestId,other,"stay",0.7f,0.65f,GetWitnessesOf(id,p.body.position)); return true; }
             if(l.inside)
             {
                 l.activity=act;
                 p.socialRest=Time.time+12;
                 return true;
             }
-            if(act=="farm" || act=="cook" || act=="sleep" || act=="home" || act=="hunt")
+            if(act=="farm" || act=="cook" || act=="sleep" || act=="home" || act=="hunt" ||
+               act=="woodcut" || act=="fetch_water" || act=="forage_herbs" || act=="repair" ||
+               act=="bake" || act=="mill_grain" || act=="carpentry" || act=="blacksmith" ||
+               act=="tend_horse" || act=="guard" || act=="sit_river" || act=="watch_sunset" ||
+               act=="campfire" || act=="play_music" || act=="boat")
             {
                 if(journeys.ContainsKey(p)) return true;
-                var dest=act switch { "farm"=>l.garden-Vector3.forward, "cook"=>l.fire-Vector3.forward,
-                    "hunt"=>l.woods, _=>l.home+Vector3.forward*3.3f };
+                var dest=act switch {
+                    "farm"=>l.garden-Vector3.forward,
+                    "cook" or "bake" or "campfire"=>l.fire-Vector3.forward,
+                    "hunt" or "woodcut" or "forage_herbs"=>l.woods,
+                    "fetch_water" or "sit_river" or "boat"=>Ground(WorldTopology.GetRiverCenterX(p.body.position.z)+Mathf.Sign(p.stall.x)*(WorldTopology.GetRiverHalfWidth(p.body.position.z)+2.0f),p.body.position.z),
+                    "mill_grain"=>Ground(-122,-159),
+                    "carpentry" or "blacksmith" or "repair" or "guard" or "play_music"=>p.stall+Vector3.right*1.5f,
+                    _=>l.home+Vector3.forward*3.3f
+                };
                 var trip=new Outing {job=act,rest=p.Range(10,19)};
                 journeys.Add(p,trip);
                 StartCoroutine(Plan(p,trip,Ground(dest.x,dest.z)));
@@ -185,8 +246,10 @@ namespace Echoverse.World
             l.activity=null;
             if(trip.rest>0 || trip.rewarded) return;
             trip.rewarded=true;
-            if(trip.fish || trip.job=="farm" || trip.job=="hunt") l.raw++;
-            if(trip.job=="cook" && l.raw>0) { l.raw--;l.meals+=2; }
+            int idx = people.IndexOf(p);
+            string actorId = idx >= 0 && idx < Ids.Length ? Ids[idx] : p.body.name;
+            string jobName = trip.fish ? "fish" : (trip.job ?? "work");
+            ApplyJobReward(p, jobName, actorId);
         }
 
         void WorkAtSite(Resident p,Outing trip)
@@ -276,9 +339,152 @@ namespace Echoverse.World
         }
     }
 
+    public sealed partial class VillageMarket
+    {
+        public sealed class ResidentUiSummary
+        {
+            public string npcId, settlement, trade, activity, emotion, reason;
+            public Vector3 position, destination;
+            public bool inside, walking;
+            public float hunger, thirst, fatigue, health, stress, warmth, happiness;
+            public int coins, debt, meals, raw, wheat, flour, bread, fish;
+            public List<string> planSteps = new();
+        }
+
+        internal void RecordIntentionMeta(string id, string requestId, string reason, Newtonsoft.Json.Linq.JArray steps)
+        {
+            var p = Lookup(id);
+            if (p == null) return;
+            p.activeRequestId = requestId;
+            p.currentReason = reason ?? "";
+            p.activePlanSteps.Clear();
+            if (steps != null) foreach (var s in steps) p.activePlanSteps.Add((string)s);
+        }
+
+        public List<ResidentUiSummary> GetResidentSummaries()
+        {
+            var list = new List<ResidentUiSummary>(people.Count);
+            for (int i = 0; i < people.Count; i++)
+            {
+                var p = people[i];
+                var l = p.life;
+                Vector3 dest = p.body.position;
+                if (journeys.TryGetValue(p, out var tr) && tr.route.Count > 0)
+                    dest = tr.route[tr.route.Count - 1];
+                else if (p.order != null)
+                    dest = p.destination;
+                list.Add(new ResidentUiSummary
+                {
+                    npcId = i < Ids.Length ? Ids[i] : p.body.name,
+                    settlement = p.settlement,
+                    trade = p.trade.ToString(),
+                    activity = l?.activity ?? p.order?.action ?? (journeys.ContainsKey(p) ? "walking" : "idle"),
+                    emotion = p.lastEmotion ?? "calm",
+                    reason = p.currentReason ?? "",
+                    position = p.body.position,
+                    destination = dest,
+                    inside = l != null && l.inside,
+                    walking = journeys.ContainsKey(p),
+                    hunger = l?.hunger ?? 0f,
+                    thirst = l?.thirst ?? 0f,
+                    fatigue = l?.fatigue ?? 0f,
+                    health = l?.health ?? 100f,
+                    stress = l?.stress ?? 0f,
+                    warmth = l?.warmth ?? 70f,
+                    happiness = l?.happiness ?? 70f,
+                    coins = l?.coins ?? 0,
+                    debt = l?.debt ?? 0,
+                    meals = l?.meals ?? 0,
+                    raw = l?.raw ?? 0,
+                    wheat = l?.wheat ?? 0,
+                    flour = l?.flour ?? 0,
+                    bread = l?.bread ?? 0,
+                    fish = l?.fish ?? 0,
+                    planSteps = new List<string>(p.activePlanSteps),
+                });
+            }
+            return list;
+        }
+
+        internal List<ResidentSaveRecord> ExportResidentStates()
+        {
+            var outList = new List<ResidentSaveRecord>(people.Count);
+            for (int i = 0; i < people.Count; i++)
+            {
+                var p = people[i];
+                var l = p.life;
+                if (l == null) continue;
+                var pos = p.body.position;
+                outList.Add(new ResidentSaveRecord
+                {
+                    npcId = i < Ids.Length ? Ids[i] : p.body.name,
+                    position = new[] { pos.x, pos.y, pos.z },
+                    yaw = p.body.eulerAngles.y,
+                    hunger = l.hunger, thirst = l.thirst, fatigue = l.fatigue,
+                    health = l.health, stress = l.stress, safety = l.safety,
+                    social = l.social, happiness = l.happiness, financialNeed = l.financialNeed,
+                    warmth = l.warmth, sleepNeed = l.sleepNeed,
+                    raw = l.raw, meals = l.meals, coins = l.coins, debt = l.debt,
+                    wheat = l.wheat, flour = l.flour, bread = l.bread, fish = l.fish,
+                    meat = l.meat, herbs = l.herbs, wood = l.wood, water = l.water,
+                    inside = l.inside, activity = l.activity ?? "",
+                });
+            }
+            return outList;
+        }
+
+        internal void ImportResidentStates(VillageEconomyState econ, List<ResidentSaveRecord> records)
+        {
+            if (econ != null) Economy = econ;
+            if (records == null) return;
+            foreach (var r in records)
+            {
+                var p = Lookup(r.npcId);
+                if (p?.life == null) continue;
+                if (r.position != null && r.position.Length == 3)
+                    p.body.SetPositionAndRotation(new Vector3(r.position[0], r.position[1], r.position[2]), Quaternion.Euler(0, r.yaw, 0));
+                var l = p.life;
+                l.hunger = r.hunger; l.thirst = r.thirst; l.fatigue = r.fatigue;
+                l.health = r.health; l.stress = r.stress; l.safety = r.safety;
+                l.social = r.social; l.happiness = r.happiness; l.financialNeed = r.financialNeed;
+                l.warmth = r.warmth; l.sleepNeed = r.sleepNeed;
+                l.raw = r.raw; l.meals = r.meals; l.coins = r.coins; l.debt = r.debt;
+                l.wheat = r.wheat; l.flour = r.flour; l.bread = r.bread; l.fish = r.fish;
+                l.meat = r.meat; l.herbs = r.herbs; l.wood = r.wood; l.water = r.water;
+                l.inside = r.inside; l.activity = string.IsNullOrEmpty(r.activity) ? null : r.activity;
+            }
+        }
+    }
+
     public sealed partial class ValleyAI
     {
         internal void Record(string who,string other,string action) =>
             villagers.Post(new { type="encounter",who,other,action });
+
+        public void ReportOutcome(string npcId, string action, string status, string detail,
+            string requestId = null, string partnerId = null, string location = "stay",
+            float valence = 0f, float importance = 0.5f, List<string> witnesses = null)
+        {
+            if (villagers == null) return;
+            villagers.Post(new
+            {
+                type = "action_outcome",
+                payload = new
+                {
+                    npc_id = npcId,
+                    request_id = requestId,
+                    action,
+                    status,
+                    detail,
+                    partner_id = partnerId,
+                    location,
+                    valence,
+                    importance,
+                    emotion = status == "failed" ? "annoyed" : (valence >= 0.2f ? "happy" : "calm"),
+                    mood_delta = status == "completed" ? (valence >= 0.2f ? 3 : 0) : (status == "failed" ? -4 : 0),
+                    witnesses = witnesses ?? new List<string>()
+                }
+            });
+        }
     }
 }

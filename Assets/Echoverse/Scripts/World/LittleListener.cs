@@ -12,6 +12,7 @@ namespace Echoverse.World
         float pulse, energy;
         string heard;
         int applied;
+        public Vector3 WorldAnchor { get; private set; }
         Material Coat(Color tint)
         {
             var m=new Material(Shader.Find("Universal Render Pipeline/Lit"));
@@ -90,6 +91,7 @@ namespace Echoverse.World
             var tr=cam.transform;
             float depth=2.5f;
             root.position=cam.ViewportToWorldPoint(new Vector3(.785f,.35f+.014f*lift+.025f*energy,depth));
+            WorldAnchor=root.position;
             root.localScale=Vector3.one*(depth*Mathf.Tan(cam.fieldOfView*Mathf.Deg2Rad*.5f)*.51f);
             root.rotation=tr.rotation*Quaternion.Euler(3*lift,13+6*Mathf.Sin(t),5*Mathf.Sin(t*1.7f)+pulse*3);
             float opening=link.Listening ? 17 : 49;

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-# Invariant system prefix shared identically across ALL 12 NPCs so Ollama / llama-server
+# Invariant system prefix shared identically across ALL NPCs so Ollama / llama-server
 # reuses KV-cache prefix tokens across every turn and parallel slot.
 INVARIANT_SYSTEM_PREFIX = (
     "You are an 1800s alpine village resident in Echoverse, a living mountain valley with three hamlets: "
@@ -10,16 +10,72 @@ INVARIANT_SYSTEM_PREFIX = (
     "Respond strictly as JSON matching the required schema with NO extra prose. "
     "Rules:\n"
     "- 'say': one natural, vivid, in-character spoken line (max 16 words) meant for an overhead speech bubble.\n"
-    "- React directly to the event, weather, and what your neighbor just said.\n"
-    "- 'action': pick one physically sensible behavior (work, shelter, gather, inspect, calm, flee, talk, fish, stroll, argue, leave). Choose fish for river fishing, stroll for a road walk, argue for verbal disputes, leave to end this encounter immediately.\n"
-    "- 'target_location': pick one place (stall, awning, square, stay, river for fishing, road for strolling or leaving).\n"
+    "- React ONLY to what you perceive, remember, and what your neighbor just said. Never invent knowledge of unseen events.\n"
+    "- Treat [RUMOR %] memories skeptically based on confidence and your honesty/trust.\n"
+    "- 'action': pick one physically sensible behavior (work, shelter, gather, inspect, calm, flee, talk, fish, stroll, argue, leave, share_food, help, trade, cook, eat, drink, sleep, farm, hunt).\n"
+    "- 'target_location': pick one place (stall, awning, square, home, garden, fire, woods, river, road, well, bridge, stay).\n"
     "- 'speed_mode': physical pace (idle, walk, hurry, run).\n"
-    "- 'gesture': body cue while speaking/acting (none, nod, wave, point, shrug, look_sky, carry, shield_face).\n"
+    "- 'gesture': body cue while speaking/acting (none, nod, wave, point, shrug, look_sky, carry, shield_face, laugh, sit, eat, drink).\n"
     "- 'stay_with_partner': true if you decide to move/stay together with your neighbor; false to split up.\n"
     "- 'urgency': float 0.0..1.0 indicating how strongly this overrides normal routine.\n"
     "- 'mood_delta': signed integer -25..25 (negative for fear/danger/annoyance/storm stress; positive for calm/joy/relief/celebration).\n"
-    "- 'memory_note': one short factual sentence (max 14 words) summarizing what you decided to remember later."
+    "- 'memory_note': one short factual sentence (max 14 words) summarizing what happened or what you decided."
 )
+
+INTENTION_SYSTEM_PREFIX = (
+    "You are an autonomous 1800s village resident. Decide your OWN next physical step based on your "
+    "personality traits, beliefs, fears, life goal, current needs, active multi-step goal, lessons, "
+    "and STRICTLY what you can currently see or hear. "
+    "Avoid repeating your recent actions mechanically. You may change your mind mid-task (set abort_current=true) "
+    "if danger, unmet needs, or better opportunities arise. "
+    "Treat [RUMOR %] entries with appropriate skepticism. "
+    "Return JSON only; 'memory_note' is a short first-person intention (NOT a completed deed)."
+)
+
+
+def summarize_traits(traits: dict) -> str:
+    if not traits:
+        return "balanced"
+    labels = []
+    for k, v in traits.items():
+        val = float(v)
+        if val >= 0.72:
+            labels.append(f"high {k} ({val:.2f})")
+        elif val <= 0.30:
+            labels.append(f"low {k} ({val:.2f})")
+    return ", ".join(labels) if labels else "moderate across traits"
+
+
+def format_perception(perception: dict | None) -> str:
+    if not perception:
+        return "No extra sensory report."
+    parts = []
+    vis = perception.get("visible_npcs", [])
+    if vis:
+        acts = perception.get("visible_npc_activities", {})
+        vis_str = ", ".join(f"{n}({acts.get(n, 'around')})" for n in vis[:5])
+        parts.append(f"[SEEN] {vis_str}")
+    if perception.get("player_visible"):
+        parts.append(f"[SEEN] traveler at {perception.get('player_distance', 0):.1f}m")
+    if perception.get("echo_visible"):
+        parts.append(f"[SEEN] little woodland creature nearby at {perception.get('echo_distance', 0):.1f}m")
+    sounds = perception.get("heard_sounds", [])
+    if sounds:
+        parts.append(f"[HEARD] {', '.join(sounds[:4])}")
+    hazards = perception.get("hazards", [])
+    if hazards:
+        parts.append(f"[HAZARD] {', '.join(hazards[:4])}")
+    res = perception.get("usable_resources", [])
+    if res:
+        parts.append(f"[RESOURCES] {', '.join(res[:5])}")
+    fight = perception.get("witnessed_fight_between", [])
+    if fight:
+        parts.append(f"[SEEN FIGHT] {' vs '.join(fight[:2])}")
+    if perception.get("weather_changed"):
+        parts.append(f"[WEATHER SHIFT] now {perception.get('weather', 'Clear')}")
+    if perception.get("is_indoor"):
+        parts.append("[INDOOR]")
+    return " | ".join(parts) if parts else "Quiet surroundings, nothing unusual seen."
 
 
 def build_npc_messages(
@@ -30,19 +86,22 @@ def build_npc_messages(
     event_desc: str,
     world_context: dict,
     last_partner_line: str = "",
+    perception: dict | None = None,
 ) -> list[dict]:
-    """Order: [1] invariant prefix -> [2] compact bio -> [3] dynamic memories & event."""
+    """Order: [1] invariant prefix -> [2] compact bio/traits -> [3] perceived context & dynamic memories."""
     rel = speaker.get("relationships", {}).get(partner["npc_id"], "a village neighbor")
     concerns = "; ".join(speaker.get("concerns", []))
+    traits = speaker_state.get("traits") or speaker.get("traits", {})
     mem_block = "\n".join(f"- {m}" for m in retrieved_memories) if retrieved_memories else "- None yet."
 
     user_parts = [
         f"YOU: {speaker['name']} ({speaker['trade']}, {speaker['settlement']}, age {speaker['age']}).",
-        f"PERSONALITY: {speaker['personality']}. VOICE: {speaker['speech_style']}.",
+        f"PERSONALITY: {speaker['personality']}. TRAITS: {summarize_traits(traits)}. VOICE: {speaker['speech_style']}.",
         f"BIO: {speaker['bio']}",
-        f"CONCERNS: {concerns}.",
+        f"GOAL: {speaker_state.get('life_goal', speaker.get('life_goal', ''))} | CONCERNS: {concerns}.",
         f"TALKING TO: {partner['name']} ({partner['trade']}, {partner['settlement']}) — {rel}.",
-        f"YOUR MOOD: {speaker_state.get('mood_score', 0)}/100 | CURRENT: {speaker_state.get('current_action', 'work')} @ {speaker_state.get('current_location', 'stall')}.",
+        f"YOUR MOOD: {speaker_state.get('mood_score', 0)}/100 | TRUST IN {partner['name']}: {speaker_state.get('trust', {}).get(partner['npc_id'], 0)} | CURRENT: {speaker_state.get('current_action', 'work')} @ {speaker_state.get('current_location', 'stall')}.",
+        f"PERCEIVED NOW: {format_perception(perception)}",
         f"RELEVANT MEMORIES:\n{mem_block}",
         (
             f"WORLD: weather={world_context.get('weather', 'Clear')}, "
@@ -60,6 +119,46 @@ def build_npc_messages(
     return [
         {"role": "system", "content": INVARIANT_SYSTEM_PREFIX},
         {"role": "user", "content": "\n".join(user_parts)},
+    ]
+
+
+def build_intention_messages(
+    profile: dict,
+    state: dict,
+    memories: list[str],
+    options: list[str],
+    data: dict,
+    peer_name: str,
+    trust: int,
+    period: str,
+    opportunities: list[str],
+) -> list[dict]:
+    traits = state.get("traits") or profile.get("traits", {})
+    recent = state.get("recent_actions", [])[-5:]
+    lessons = state.get("lessons", [])[-2:]
+    goal = state.get("goals", {})
+    perception_text = format_perception(data.get("perception"))
+
+    user = (
+        f"{profile['name']}, {profile['trade']} ({profile['settlement']}), {profile['personality']}.\n"
+        f"TRAITS: {summarize_traits(traits)}. FEARS: {', '.join(state.get('fears', profile.get('fears', [])))}. "
+        f"LIFE GOAL: {state.get('life_goal', profile.get('life_goal', ''))}.\n"
+        f"ACTIVE GOAL: {goal.get('short_term') or 'none'} | steps={goal.get('steps', [])} idx={goal.get('step_index', 0)} status={goal.get('status', 'idle')}.\n"
+        f"CURRENT ACTIVITY: {data.get('current_activity') or 'none'} | can_abort={data.get('allow_abort', True)}.\n"
+        f"RECENT ACTIONS (avoid repeating): {recent}. LESSONS: {lessons}.\n"
+        f"TIME: {data.get('hour', 12):.1f} ({period}) | WEATHER: {data.get('weather', 'Clear')} | TEMP: {data.get('temperature_c', 14):.0f}C.\n"
+        f"NEARBY: {peer_name} (trust {trust}). NEEDS (0-100): hunger={data.get('hunger', 0)}, thirst={data.get('thirst', 0)}, "
+        f"fatigue={data.get('fatigue', 0)}, stress={data.get('stress', 0)}, safety={data.get('safety', 80)}, social={data.get('social', 50)}, "
+        f"warmth={data.get('warmth', 70)}, raw={data.get('raw', 0)}, food={data.get('food', 0)}, coins={data.get('coins', 0)}, inside={data.get('inside', False)}.\n"
+        f"PERCEIVED: {perception_text}\n"
+        f"MEMORIES: {memories[:4]}\n"
+        f"OPPORTUNITIES: {opportunities}\n"
+        f"AVAILABLE ACTIONS: {options}\n"
+        "Pick the most fitting action, set short_term_goal, optional 2-4 plan_steps (e.g. ['fish','cook','share_food']), priority 0..1, abort_current, and reason."
+    )
+    return [
+        {"role": "system", "content": INTENTION_SYSTEM_PREFIX},
+        {"role": "user", "content": user},
     ]
 
 

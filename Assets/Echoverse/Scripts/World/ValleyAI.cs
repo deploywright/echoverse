@@ -112,6 +112,11 @@ namespace Echoverse.World
         public bool Listening { get; private set; }
         public float Level { get; private set; }
         public string LastSound { get; private set; }
+        public float LastSoundTime { get; private set; }
+        public string LastTranscript { get; private set; }
+        public string LastAudioTrack { get; private set; }
+        public float LastAudioLatencyMs { get; private set; }
+        public string LastActionSummary { get; private set; }
         public int Applied { get; private set; }
         public int Lines { get; private set; }
         public int Fallbacks { get; private set; }
@@ -196,6 +201,10 @@ namespace Echoverse.World
                 default: return;
             }
             LastSound = (string)msg["label"];
+            LastSoundTime = Time.unscaledTime;
+            LastTranscript = (string)msg["transcript"];
+            LastAudioTrack = (string)msg["track"];
+            LastAudioLatencyMs = msg.Value<float>("latency_ms");
             mood = msg.Value<int>("mood_score");
             OnSound?.Invoke(msg);
             if (!msg.Value<bool>("applied") || msg["actions"] is not JArray actions) return;
@@ -212,6 +221,7 @@ namespace Echoverse.World
                 executed.Add(request.CapabilityId+" "+request.Option);
             }
             if (executed.Count == 0) return;
+            LastActionSummary = string.Join(", ", executed);
             previous = State(hub.Core);
             Notify(LastSound+": "+string.Join(", ",executed), (string)msg["track"]=="speech"?"voice_command":"nonverbal");
         }

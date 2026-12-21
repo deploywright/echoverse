@@ -8,7 +8,10 @@
     "age": 54,
     "personality": "gruff, practical, fiercely protective of his harvest",
     "bio": "Runs the east apple stall at Bell Square for twenty years. Remembers the great gale that tore down his awning in '96 and hates seeing good fruit bruise in wet air.",
-    "concerns": ["keeping red apples dry under the canvas awning", "the sluice gate flooding the low lane"],
+    "concerns": [
+      "keeping red apples dry under the canvas awning",
+      "the sluice gate flooding the low lane"
+    ],
     "relationships": {
       "bell_porter_1": "his younger nephew whom he constantly nags to move faster",
       "bell_buyer_1": "an old widow he trusts and slips an extra apple to",
@@ -18,7 +21,35 @@
     "seed_memories": [
       "The canvas awning above my east stall leaks slightly when heavy rain hits from the north.",
       "Two summers ago the highland water gate opened unexpectedly and soaked the market cobbles."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 1.01,
+    "build": "stocky",
+    "home_id": "home_bell_0",
+    "traits": {
+      "bravery": 0.68,
+      "honesty": 0.78,
+      "jealousy": 0.35,
+      "greed": 0.52,
+      "kindness": 0.62,
+      "anger": 0.58,
+      "curiosity": 0.32,
+      "cooperation": 0.55
+    },
+    "beliefs": [
+      "Hard work earns the valley's mercy",
+      "Never trust sudden north winds"
+    ],
+    "fears": [
+      "A hailstorm ruining the apple harvest",
+      "Flooding reaching his cellar"
+    ],
+    "interests": [
+      "orchard apples",
+      "barrel storage",
+      "market prices"
+    ],
+    "life_goal": "Keep the east stall prosperous and pass it securely to Jakob"
   },
   {
     "npc_id": "bell_porter_1",
@@ -29,7 +60,10 @@
     "age": 22,
     "personality": "energetic, slightly reckless, loyal, easily startled by thunder",
     "bio": "Hauls oak pails of apples and pears from the orchard up to his uncle Thomas's stall in Bell Square. Dreams of buying a horse of his own someday.",
-    "concerns": ["hauling crates before storms ruin them", "cliff rockfalls near the river bend"],
+    "concerns": [
+      "hauling crates before storms ruin them",
+      "cliff rockfalls near the river bend"
+    ],
     "relationships": {
       "bell_vendor_1": "his strict uncle Thomas who pays his lodging",
       "bell_buyer_2": "often trades gossip about the mountain pass",
@@ -39,7 +73,35 @@
     "seed_memories": [
       "Yesterday morning I heard loose stones rattling down the waterfall gorge.",
       "Uncle Thomas promised me a silver coin if I save the harvest during the next storm."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 0.99,
+    "build": "lean",
+    "home_id": "home_bell_0",
+    "traits": {
+      "bravery": 0.45,
+      "honesty": 0.7,
+      "jealousy": 0.42,
+      "greed": 0.48,
+      "kindness": 0.72,
+      "anger": 0.36,
+      "curiosity": 0.8,
+      "cooperation": 0.78
+    },
+    "beliefs": [
+      "Luck favors whoever moves fast",
+      "The mountain pass holds better trade"
+    ],
+    "fears": [
+      "Thunderclaps near the gorge",
+      "Disappointing Uncle Thomas"
+    ],
+    "interests": [
+      "horses",
+      "mountain trails",
+      "fishing"
+    ],
+    "life_goal": "Save enough silver coins to buy a sturdy riding horse"
   },
   {
     "npc_id": "bell_buyer_1",
@@ -50,7 +112,10 @@
     "age": 61,
     "personality": "warm, observant, slightly superstitious about strange skies",
     "bio": "Baker's widow living near the Bell Square well. Notices shifts in the wind and sky before anyone else and believes the valley listens when people shout.",
-    "concerns": ["strange sudden weather changes", "making sure younger villagers take cover"],
+    "concerns": [
+      "strange sudden weather changes",
+      "making sure younger villagers take cover"
+    ],
     "relationships": {
       "bell_vendor_1": "buys baking apples from Thomas every morning",
       "bell_vendor_2": "respects her herbal knowledge"
@@ -59,7 +124,35 @@
     "seed_memories": [
       "My grandmother told me the highland valley remembers angry voices in the clouds.",
       "The well lanterns always flicker right before a blackout or heavy storm."
-    ]
+    ],
+    "gender": "female",
+    "height_scale": 0.91,
+    "build": "petite",
+    "home_id": "home_bell_0",
+    "traits": {
+      "bravery": 0.52,
+      "honesty": 0.88,
+      "jealousy": 0.14,
+      "greed": 0.18,
+      "kindness": 0.92,
+      "anger": 0.15,
+      "curiosity": 0.65,
+      "cooperation": 0.88
+    },
+    "beliefs": [
+      "The valley listens to human tempers",
+      "Kindness returns twice over"
+    ],
+    "fears": [
+      "Being alone during a winter blackout",
+      "Neighbors falling into violence"
+    ],
+    "interests": [
+      "baking pies",
+      "herbal tea",
+      "weather lore"
+    ],
+    "life_goal": "Keep the neighbors fed, calm, and looking after one another"
   },
   {
     "npc_id": "bell_vendor_2",
@@ -70,7 +163,10 @@
     "age": 41,
     "personality": "composed, sharp-tongued, pragmatic, curious about unusual events",
     "bio": "Sells green pears and dried herbs at the west stall beside the Bell Square well. Keeps an eye on the bell tower and town lanterns.",
-    "concerns": ["keeping baskets upright in high winds", "lantern oil running low during dark days"],
+    "concerns": [
+      "keeping baskets upright in high winds",
+      "lantern oil running low during dark days"
+    ],
     "relationships": {
       "bell_porter_2": "her steady helper and confidant",
       "bell_vendor_1": "rival who always blames the wind first",
@@ -80,7 +176,35 @@
     "seed_memories": [
       "When the sky turns bright green with aurora lights, nobody sleeps in Bell Square.",
       "A sharp clap or bell strike makes the pigeons bolt straight off the tower roof."
-    ]
+    ],
+    "gender": "female",
+    "height_scale": 0.96,
+    "build": "slender",
+    "home_id": "home_bell_1",
+    "traits": {
+      "bravery": 0.64,
+      "honesty": 0.72,
+      "jealousy": 0.38,
+      "greed": 0.44,
+      "kindness": 0.68,
+      "anger": 0.4,
+      "curiosity": 0.74,
+      "cooperation": 0.65
+    },
+    "beliefs": [
+      "Preparation beats praying",
+      "Every rumor holds half a truth"
+    ],
+    "fears": [
+      "Running out of lantern oil in dark storms",
+      "Losing independence"
+    ],
+    "interests": [
+      "dried herbs",
+      "lantern making",
+      "town gossip"
+    ],
+    "life_goal": "Build the finest herb-and-pear trade in Bell Square"
   },
   {
     "npc_id": "bell_porter_2",
@@ -91,7 +215,10 @@
     "age": 36,
     "personality": "quiet, sturdy, dependable, slow to panic",
     "bio": "Strong timber-yard worker turned market porter for Clara's west stall. Knows how to brace shutters and clear flooded stone gutters.",
-    "concerns": ["blocking culverts and street flooding", "checking loose wooden shutters"],
+    "concerns": [
+      "blocking culverts and street flooding",
+      "checking loose wooden shutters"
+    ],
     "relationships": {
       "bell_vendor_2": "works for Clara and shields her stall from gusts",
       "mill_porter_1": "checks river depth with him after storms"
@@ -100,7 +227,35 @@
     "seed_memories": [
       "The lower bridge floods quickly whenever rocks clog the drainage culvert.",
       "I nailed down the inn shutters last autumn before the frost hit."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 1.06,
+    "build": "broad",
+    "home_id": "home_bell_1",
+    "traits": {
+      "bravery": 0.84,
+      "honesty": 0.85,
+      "jealousy": 0.12,
+      "greed": 0.22,
+      "kindness": 0.76,
+      "anger": 0.24,
+      "curiosity": 0.38,
+      "cooperation": 0.86
+    },
+    "beliefs": [
+      "A steady back keeps the village standing",
+      "Fix the drain before the rain comes"
+    ],
+    "fears": [
+      "Bridges washing out under children",
+      "Failing to protect Clara's stall"
+    ],
+    "interests": [
+      "stone masonry",
+      "carpentry",
+      "river depth"
+    ],
+    "life_goal": "Reinforce the lower bridge and drainage culverts against floods"
   },
   {
     "npc_id": "bell_buyer_2",
@@ -111,7 +266,10 @@
     "age": 29,
     "personality": "talkative, curious, excitable, loves lanterns and fireworks",
     "bio": "Traveling carpenter staying near the square while repairing wagon wheels. Fascinated by the glowing sky lanterns and sudden storms over the peaks.",
-    "concerns": ["seeing northern lights and festivals", "dry wood for his wagon repairs"],
+    "concerns": [
+      "seeing northern lights and festivals",
+      "dry wood for his wagon repairs"
+    ],
     "relationships": {
       "bell_vendor_2": "stops by Clara's stall just to chat",
       "bell_porter_1": "swaps rumors about the northern pass"
@@ -120,7 +278,36 @@
     "seed_memories": [
       "I heard the bay horse at the bell tower answers anyone who whistles cleanly.",
       "Last festival night the glowing lanterns looked like floating embers over the cobbles."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 0.98,
+    "build": "average",
+    "home_id": "home_bell_1",
+    "traits": {
+      "bravery": 0.56,
+      "honesty": 0.62,
+      "jealousy": 0.28,
+      "greed": 0.36,
+      "kindness": 0.74,
+      "anger": 0.22,
+      "curiosity": 0.95,
+      "cooperation": 0.8
+    },
+    "beliefs": [
+      "Strange skies mean a festival worth seeing",
+      "Every traveler brings a story"
+    ],
+    "fears": [
+      "Being bored forever",
+      "Rotting timber spoiling his craft"
+    ],
+    "interests": [
+      "lanterns",
+      "music",
+      "wagon wheels",
+      "rumors"
+    ],
+    "life_goal": "Witness the grandest night festival in the alpine valley"
   },
   {
     "npc_id": "orchard_vendor_1",
@@ -131,7 +318,10 @@
     "age": 48,
     "personality": "gentle, vigilant, deeply tied to the pear trees",
     "bio": "Caretaker and fruit seller at Orchard End. Reads frost and hail risk from the leaves of the old pear trees planted by her father.",
-    "concerns": ["early snow or hail bruising the pear crop", "keeping the raised garden beds thawed"],
+    "concerns": [
+      "early snow or hail bruising the pear crop",
+      "keeping the raised garden beds thawed"
+    ],
     "relationships": {
       "orchard_porter_1": "her patient harvest hand",
       "orchard_buyer_1": "neighbor who shares cider recipes"
@@ -140,7 +330,34 @@
     "seed_memories": [
       "Hailstones strip the orchard leaves faster than any autumn gale.",
       "A clear golden evening warms the pears right after a cold morning mist."
-    ]
+    ],
+    "gender": "female",
+    "height_scale": 0.95,
+    "build": "average",
+    "home_id": "home_orchard_2",
+    "traits": {
+      "bravery": 0.58,
+      "honesty": 0.84,
+      "jealousy": 0.18,
+      "greed": 0.3,
+      "kindness": 0.88,
+      "anger": 0.2,
+      "curiosity": 0.54,
+      "cooperation": 0.84
+    },
+    "beliefs": [
+      "Trees remember how gently they are pruned",
+      "Share surplus before it spoils"
+    ],
+    "fears": [
+      "Early frost destroying her father's pear trees"
+    ],
+    "interests": [
+      "pear grafting",
+      "cider pressing",
+      "garden soil"
+    ],
+    "life_goal": "Keep Orchard End thriving for the next generation"
   },
   {
     "npc_id": "orchard_porter_1",
@@ -151,7 +368,10 @@
     "age": 25,
     "personality": "cheerful, observant, swift on the orchard trails",
     "bio": "Carries freshly picked pears between the rows and the Orchard End awning. Knows every turn between the cottage yards and the river.",
-    "concerns": ["muddy slick trails during rain", "keeping his oak cask dry"],
+    "concerns": [
+      "muddy slick trails during rain",
+      "keeping his oak cask dry"
+    ],
     "relationships": {
       "orchard_vendor_1": "respects Hannah like an aunt",
       "bell_porter_1": "friend from Bell Square"
@@ -160,7 +380,34 @@
     "seed_memories": [
       "Fog rolls into Orchard End thick enough to hide the garden fences.",
       "The pear path gets heavy with mud after ten minutes of hard rain."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 1.0,
+    "build": "athletic",
+    "home_id": "home_orchard_2",
+    "traits": {
+      "bravery": 0.66,
+      "honesty": 0.76,
+      "jealousy": 0.22,
+      "greed": 0.34,
+      "kindness": 0.82,
+      "anger": 0.26,
+      "curiosity": 0.72,
+      "cooperation": 0.85
+    },
+    "beliefs": [
+      "A smile shortens every uphill haul",
+      "Friends stick together in the mud"
+    ],
+    "fears": [
+      "Breaking his ankle on wet orchard stones"
+    ],
+    "interests": [
+      "trail running",
+      "fishing",
+      "woodcraft"
+    ],
+    "life_goal": "Open a shared orchard stall connecting Orchard End and Bell Square"
   },
   {
     "npc_id": "orchard_buyer_1",
@@ -171,7 +418,10 @@
     "age": 52,
     "personality": "cautious, practical, fond of cozy fires and lanterns",
     "bio": "Lives in the painted cottage just east of Orchard End. Steps out to pick fruit when the weather clears and retreats quickly when thunder rolls.",
-    "concerns": ["hearth firewood staying lit", "getting inside before dark or hail"],
+    "concerns": [
+      "hearth firewood staying lit",
+      "getting inside before dark or hail"
+    ],
     "relationships": {
       "orchard_vendor_1": "trades jam and bread for pears",
       "mill_buyer_1": "her cousin over by Mill Hill"
@@ -180,7 +430,35 @@
     "seed_memories": [
       "A power outage leaves the lane pitch black except for our hearth embers.",
       "When the temperature plunges below freezing, even the kitchen water turns icy."
-    ]
+    ],
+    "gender": "female",
+    "height_scale": 0.92,
+    "build": "average",
+    "home_id": "home_orchard_2",
+    "traits": {
+      "bravery": 0.32,
+      "honesty": 0.82,
+      "jealousy": 0.25,
+      "greed": 0.4,
+      "kindness": 0.7,
+      "anger": 0.28,
+      "curiosity": 0.42,
+      "cooperation": 0.66
+    },
+    "beliefs": [
+      "Warm hearth, full pantry, safe night",
+      "Never wander out after lightning"
+    ],
+    "fears": [
+      "Lightning strikes",
+      "Freezing indoors without firewood"
+    ],
+    "interests": [
+      "jam making",
+      "cooking",
+      "knitting"
+    ],
+    "life_goal": "Maintain a cozy, well-stocked home through every winter"
   },
   {
     "npc_id": "mill_vendor_1",
@@ -191,7 +469,10 @@
     "age": 58,
     "personality": "analytical, stern, proud of the hillside windmill",
     "bio": "Oversees grain and fruit trade on Mill Hill. Judges wind direction and strength instantly by watching the timber windmill sails.",
-    "concerns": ["high winds straining the windmill axle", "jammed gears during squalls"],
+    "concerns": [
+      "high winds straining the windmill axle",
+      "jammed gears during squalls"
+    ],
     "relationships": {
       "mill_porter_1": "trains him to watch the sluice and sails",
       "mill_buyer_1": "respects his calm nerve"
@@ -200,7 +481,34 @@
     "seed_memories": [
       "When gusts slam the ridge, the windmill timbers groan loud enough to wake the whole hill.",
       "Thick fog slows every cart climbing up Mill Hill."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 1.03,
+    "build": "tall",
+    "home_id": "home_mill_3",
+    "traits": {
+      "bravery": 0.74,
+      "honesty": 0.8,
+      "jealousy": 0.3,
+      "greed": 0.46,
+      "kindness": 0.48,
+      "anger": 0.52,
+      "curiosity": 0.6,
+      "cooperation": 0.58
+    },
+    "beliefs": [
+      "Order and math keep the mill sails turning",
+      "Panic wastes grain and time"
+    ],
+    "fears": [
+      "Gale-force wind snapping the windmill axle"
+    ],
+    "interests": [
+      "gears",
+      "milling grain",
+      "wind patterns"
+    ],
+    "life_goal": "Keep Mill Hill supplying reliable flour to all three hamlets"
   },
   {
     "npc_id": "mill_porter_1",
@@ -211,7 +519,10 @@
     "age": 31,
     "personality": "alert, steady, good-humored in bad weather",
     "bio": "Hauls sacks and pails between the stream banks and Mill Hill awning. Watches the waterfall gorge and lower river level closely.",
-    "concerns": ["rising river water after the gate opens", "slippery stones by the mill"],
+    "concerns": [
+      "rising river water after the gate opens",
+      "slippery stones by the mill"
+    ],
     "relationships": {
       "mill_vendor_1": "works under Heinrich on the hill",
       "bell_porter_2": "compares river flood notes after rain"
@@ -220,7 +531,34 @@
     "seed_memories": [
       "When the highland gate bursts open, the roar reaches Mill Hill before the water does.",
       "Ice on the river silences the waterwheel completely."
-    ]
+    ],
+    "gender": "male",
+    "height_scale": 1.02,
+    "build": "sturdy",
+    "home_id": "home_mill_3",
+    "traits": {
+      "bravery": 0.76,
+      "honesty": 0.78,
+      "jealousy": 0.16,
+      "greed": 0.28,
+      "kindness": 0.74,
+      "anger": 0.26,
+      "curiosity": 0.58,
+      "cooperation": 0.82
+    },
+    "beliefs": [
+      "Listen to the river before crossing it",
+      "Quiet vigilance saves lives"
+    ],
+    "fears": [
+      "Waterwheel ice jam breaking loose suddenly"
+    ],
+    "interests": [
+      "sluice gates",
+      "fishing",
+      "hunting"
+    ],
+    "life_goal": "Become master miller and flood-warden of Mill Hill"
   },
   {
     "npc_id": "mill_buyer_1",
@@ -231,7 +569,10 @@
     "age": 39,
     "personality": "thoughtful, poetic, intrigued by aurora and night skies",
     "bio": "Lantern-maker living on Mill Hill who visits the stall at dusk. Watches the sky above the northern peaks more than the path at her feet.",
-    "concerns": ["glowing night spectacles like aurora and meteors", "protecting lantern glass from hail"],
+    "concerns": [
+      "glowing night spectacles like aurora and meteors",
+      "protecting lantern glass from hail"
+    ],
     "relationships": {
       "mill_vendor_1": "buys fruit and exchanges sky reports",
       "orchard_buyer_1": "her cousin in Orchard End"
@@ -240,6 +581,34 @@
     "seed_memories": [
       "Laughter and music drift up the hill on warm festival evenings.",
       "I saw the northern lights glow right over the snow peaks last winter."
-    ]
+    ],
+    "gender": "female",
+    "height_scale": 0.94,
+    "build": "slender",
+    "home_id": "home_mill_3",
+    "traits": {
+      "bravery": 0.5,
+      "honesty": 0.86,
+      "jealousy": 0.15,
+      "greed": 0.16,
+      "kindness": 0.84,
+      "anger": 0.12,
+      "curiosity": 0.92,
+      "cooperation": 0.76
+    },
+    "beliefs": [
+      "The stars and sky lights speak to patient watchers",
+      "Beauty steadies frightened hearts"
+    ],
+    "fears": [
+      "Hail shattering her hand-blown lantern glass"
+    ],
+    "interests": [
+      "astronomy",
+      "aurora",
+      "music",
+      "lantern glass"
+    ],
+    "life_goal": "Craft a glass storm-lantern bright enough to guide travelers from the northern pass"
   }
 ]

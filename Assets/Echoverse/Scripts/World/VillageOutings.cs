@@ -89,6 +89,9 @@ namespace Echoverse.World
                 }
             }
             RouteFailures++;
+            int failIdx = people.IndexOf(p);
+            if (failIdx >= 0 && failIdx < Ids.Length)
+                brain?.ReportOutcome(Ids[failIdx], trip.job ?? (trip.fish ? "fish" : "walk"), "blocked", "Path was blocked or too steep to reach destination.", p.activeRequestId, null, "stay", -0.25f, 0.5f);
             journeys.Remove(p);
         }
 

@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass, field
 
 
+from ears.nlu import SemanticNLU
+
 @dataclass
 class SoundDecision:
     type: str = "sound_event"
@@ -13,6 +15,9 @@ class SoundDecision:
     track: str = "nonverbal"  # nonverbal | speech | silence | dsp
     label: str = "ignore"
     transcript: str = ""
+    language: str = "en"
+    emotion: str = "neutral"
+    delivery: str = "normal"
     confidence: float = 0.0
     latency_ms: float = 0.0
     mood_score: int = 0
@@ -31,6 +36,9 @@ class SoundDecision:
             "track": self.track,
             "label": self.label,
             "transcript": self.transcript,
+            "language": self.language,
+            "emotion": self.emotion,
+            "delivery": self.delivery,
             "confidence": round(self.confidence, 3),
             "latency_ms": round(self.latency_ms, 1),
             "mood_score": self.mood_score,
@@ -59,6 +67,7 @@ class DecisionRouter:
         self.speech_intents = config.get("speech_intents", {})
 
         self.mood_score = 0
+        self.nlu = SemanticNLU(self.allowlist)
         self._last_global_time = -1e9
         self._last_key_time: dict[str, float] = {}
 
@@ -186,10 +195,46 @@ class DecisionRouter:
         tone: dict | None = None,
         top_tags: list[dict] | None = None,
         now: float | None = None,
+        language: str | None = None,
     ) -> SoundDecision:
         now = time.monotonic() if now is None else now
         tone = tone or {}
         top_tags = top_tags or []
+
+        nlu_res = self.nlu.parse(transcript, tone=tone)
+        lang = language or nlu_res.language
+        # Multi-command, Persian, indirect phrasing, or context follow-up overrides single-intent fallback
+        if nlu_res.intents == ["ignore_joke"]:
+            self._apply_mood(nlu_res.mood_delta)
+            return SoundDecision(
+                source=source, track="speech", label="ignore_joke", transcript=transcript,
+                language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
+                confidence=0.92, latency_ms=latency_ms, mood_score=self.mood_score,
+                mood_delta=nlu_res.mood_delta, applied=False, reason=nlu_res.reason,
+                tone=tone, top_tags=top_tags[:5],
+            )
+
+        low_conf_same_intent = (intent_key in self.speech_intents and intent_key != "ignore_chatter" and confidence < self.min_intent_conf)
+        if nlu_res.actions and not low_conf_same_intent and (nlu_res.is_followup or len(nlu_res.intents) > 1 or lang == "fa" or intent_key == "ignore_chatter"):
+            primary = nlu_res.intents[0]
+            if not self._cooldown_ok(f"sp:{primary}", 2.0, now):
+                return SoundDecision(
+                    source=source, track="speech", label=primary, transcript=transcript,
+                    language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
+                    confidence=0.88, latency_ms=latency_ms, mood_score=self.mood_score,
+                    applied=False, reason=f"Cooldown active for '{primary}'",
+                    tone=tone, top_tags=top_tags[:5],
+                )
+            self._apply_mood(nlu_res.mood_delta)
+            self._mark_fired(f"sp:{primary}", now)
+            return SoundDecision(
+                source=source, track="speech", label=primary, transcript=transcript,
+                language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
+                confidence=0.88, latency_ms=latency_ms, mood_score=self.mood_score,
+                mood_delta=nlu_res.mood_delta, element=primary,
+                applied=True, reason=nlu_res.reason,
+                tone=tone, top_tags=top_tags[:5], actions=nlu_res.actions,
+            )
 
         if not transcript.strip() or intent_key == "ignore_chatter" or intent_key not in self.speech_intents:
             return SoundDecision(
@@ -197,6 +242,9 @@ class DecisionRouter:
                 track="speech",
                 label="ignore_chatter",
                 transcript=transcript,
+                language=lang,
+                emotion=nlu_res.emotion,
+                delivery=nlu_res.delivery,
                 confidence=confidence,
                 latency_ms=latency_ms,
                 mood_score=self.mood_score,

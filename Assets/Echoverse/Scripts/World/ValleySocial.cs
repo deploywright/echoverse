@@ -159,17 +159,23 @@ namespace Echoverse.World
             foreach(var id in VillageMarket.Citizens)
             {
                 if(pendingIdeas.ContainsKey(id) || !market.Ready(id)) continue;
+                // Autonomous & camera-independent: every resident decides regardless of camera distance!
                 float score=(float)social.NextDouble();
-                var cam=Camera.main;
-                if(cam && (cam.transform.position-market.Crown(id)).sqrMagnitude<625) score*=2;
                 if(score>best) {a=id;best=score;}
             }
             if(a==null) return;
-            foreach(var id in VillageMarket.Citizens)
+            var perception = market.BuildPerception(a);
+            foreach(var id in perception.visible_npcs)
                 if(id!=a && !pendingIdeas.ContainsKey(id) && market.Near(a,id)) { b=id; break; }
             string request=System.Guid.NewGuid().ToString("N");
-            if(!villagers.Post(new {type="consider",npc_id=a,peer=b,request,needs=market.Needs(a),walking=market.Walking(a),
-                hour=core.TimeOfDayHours,weather=core.ActiveWeatherPreset.ToString(),sheltered=market.SeekingShelter})) return;
+            if(!villagers.Post(new {
+                type="consider", npc_id=a, peer=b, request,
+                needs=market.Needs(a), perception,
+                current_activity="", allow_abort=true,
+                walking=market.Walking(a),
+                hour=core.TimeOfDayHours, weather=core.ActiveWeatherPreset.ToString(),
+                temperature_c=core.AmbientTempC, sheltered=market.SeekingShelter
+            })) return;
             pendingIdeas[a]=request;
             expires[a]=Time.time+95;
             nextChat=Time.time+social.Next(1,4);
@@ -181,7 +187,8 @@ namespace Echoverse.World
             if(a==null || !pendingIdeas.TryGetValue(a,out var token) || token!=(string)msg["request"]) return;
             pendingIdeas.Remove(a);
             expires.Remove(a);
-            if(!market.Ready(a)) return;
+            if(!market.Ready(a) && !(bool)(msg["abort_current"] ?? false)) return;
+            market.RecordIntentionMeta(a, (string)msg["request"], (string)msg["reason"], msg["plan_steps"] as JArray);
             var core=WorldEngineHub.Instance.Core;
             if(market.Special(a,b,act)) { Decisions++; LastChoice=a+" "+act; return; }
             Decisions++;
@@ -200,47 +207,86 @@ namespace Echoverse.World
             }
             market.Perform(a,b,act);
         }
-        GUIStyle caption;
+        public bool ShowBubbleExtras = true;
+        public bool HideAllWorldUI;
+        public int ActiveChatCount => chats.Count;
+        readonly List<Rect> _drawnBubbles = new();
+        GUIStyle caption, captionMeta;
         void OnGUI()
         {
-            if(Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0) || !market) return;
+            if(HideAllWorldUI || Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0) || !market) return;
             var cam=Camera.main;
             if(!cam) return;
             caption ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,
                 wordWrap=true,richText=false,fontStyle=FontStyle.Bold,normal={textColor=Color.white} };
-            caption.fontSize=Mathf.Clamp(Screen.height/42,15,34);
+            captionMeta ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,
+                wordWrap=false,richText=false,fontStyle=FontStyle.Normal,normal={textColor=new Color(.96f,.85f,.58f)} };
+            caption.fontSize=Mathf.Clamp(Screen.height/42,14,30);
+            captionMeta.fontSize=Mathf.Clamp(Screen.height/76,10,15);
+            _drawnBubbles.Clear();
             var old=GUI.color;
             foreach(var id in pendingIdeas.Keys)
             {
                 var spot=market.Crown(id);
                 var point=cam.WorldToScreenPoint(spot);
                 if(point.z<=0 || point.z>20 || Physics.Linecast(cam.transform.position,spot,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
-                GUI.Box(new Rect(point.x-24,Screen.height-point.y-28,48,27),new string('.',1+(int)(Time.time*3)%3));
+                GUI.color=new Color(.08f,.12f,.15f,.82f);
+                var r=new Rect(point.x-24,Screen.height-point.y-28,48,26);
+                GUI.Box(r,new string('.',1+(int)(Time.time*3)%3));
+                _drawnBubbles.Add(r);
             }
             foreach(var chat in chats.Values)
             {
                 bool thinking=chat.words==null;
-                var point=market.Crown(thinking ? (chat.speaker==chat.a ? chat.b : chat.a) : chat.speaker);
+                string speakerId=thinking ? (chat.speaker==chat.a ? chat.b : chat.a) : chat.speaker;
+                var point=market.Crown(speakerId);
                 var screen=cam.WorldToScreenPoint(point);
                 float distance=Vector3.Distance(cam.transform.position,point);
-                if(screen.z<=0 || screen.x<0 || screen.x>Screen.width || distance>23 ||
+                if(screen.z<=0 || screen.x<0 || screen.x>Screen.width || distance>26 ||
                     Physics.Linecast(cam.transform.position,point,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
                 string line=thinking ? new string('.',1+(int)(Time.time*3)%3) : chat.words;
-                float width=thinking?56:Mathf.Min(Screen.width*.63f,caption.fontSize*19);
+                float width=thinking?60:Mathf.Min(Screen.width*.52f,caption.fontSize*18);
                 var content=new GUIContent(line);
-                float height=caption.CalcHeight(content,width-24)+14;
+                float headerH=(ShowBubbleExtras && !thinking) ? captionMeta.fontSize+6 : 0;
+                float height=caption.CalcHeight(content,width-24)+14+headerH;
                 var rect=new Rect(Mathf.Clamp(screen.x-width/2,6,Screen.width-width-6),
                     Screen.height-screen.y-height,width,height);
+                // Anti-overlap shift upward if another bubble collides
+                for(int k=0;k<4;k++)
+                {
+                    bool hit=false;
+                    foreach(var other in _drawnBubbles)
+                        if(rect.Overlaps(other)) { rect.y=other.y-height-6; hit=true; }
+                    if(!hit) break;
+                }
                 if(rect.y<0 || rect.yMax>Screen.height) continue;
-                float alpha=Mathf.Clamp01((23-distance)/5);
-                GUI.color=new Color(.055f,.09f,.105f,.91f*alpha);
-                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,GUI.color,0,13);
+                _drawnBubbles.Add(rect);
+                float alpha=Mathf.Clamp01((26-distance)/6);
+                GUI.color=new Color(.05f,.08f,.105f,.92f*alpha);
+                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,GUI.color,0,10);
                 GUI.color=new Color(.99f,.84f,.55f,alpha);
                 GUI.DrawTexture(new Rect(screen.x-7,rect.yMax-2,14,3),Texture2D.whiteTexture);
-                GUI.color=new Color(1,.98f,.91f,alpha);
-                GUI.Label(new Rect(rect.x+12,rect.y,rect.width-24,height),content,caption);
+                if(ShowBubbleExtras && !thinking)
+                {
+                    GUI.color=new Color(.99f,.86f,.58f,alpha);
+                    GUI.Label(new Rect(rect.x+8,rect.y+3,rect.width-16,headerH),speakerId.Replace('_',' ').ToUpperInvariant(),captionMeta);
+                }
+                GUI.color=new Color(1,.98f,.92f,alpha);
+                GUI.Label(new Rect(rect.x+12,rect.y+headerH,rect.width-24,height-headerH),content,caption);
             }
             GUI.color=old;
+        }
+
+        public bool StartGroupChat(List<string> participants, string topic)
+        {
+            if(villagers==null || participants==null || participants.Count<2) return false;
+            var c=WorldEngineHub.Instance.Core;
+            return villagers.Post(new {
+                type="converse_group", npc_a=participants[0], npc_b=participants[1],
+                participants, @event=topic,
+                weather=c.ActiveWeatherPreset.ToString(), hour=c.TimeOfDayHours,
+                season=c.Season.ToString(), mood_score=mood, turns=participants.Count
+            });
         }
     }
 }

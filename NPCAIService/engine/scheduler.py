@@ -1,4 +1,4 @@
-"""Parallel slot scheduler allowing multiple independent NPC pairs to converse concurrently."""
+"""Parallel slot scheduler for autonomous NPC intentions, conversations (2+), perception isolation, and outcomes."""
 
 from __future__ import annotations
 
@@ -10,14 +10,20 @@ from typing import Awaitable, Callable
 
 from engine.llm_client import LLMClient, deterministic_fallback_turn
 from engine.memory_store import NPCMemoryStore
-from engine.prompt_builder import build_npc_messages, clamp_bubble_line
-from engine.schemas import ConversationOutcomeEvent, MovementDirective, NPCLineEvent, WorldEventPayload
+from engine.prompt_builder import build_intention_messages, build_npc_messages, clamp_bubble_line
+from engine.schemas import (
+    ActionOutcomeReport,
+    ConversationOutcomeEvent,
+    MovementDirective,
+    NPCLineEvent,
+    WorldEventPayload,
+)
 
 EventCallback = Callable[[dict], Awaitable[None]]
 
 
 class ParallelConversationScheduler:
-    """Bounds concurrent LLM calls to max_parallel_slots so two+ pairs run in parallel without blocking."""
+    """Bounds concurrent LLM calls to max_parallel_slots with dedup, stale cancellation, and perception safety."""
 
     def __init__(
         self,
@@ -39,7 +45,7 @@ class ParallelConversationScheduler:
         self.max_slots = int(llm_cfg.get("max_parallel_slots", 3))
         self.retrieve_top_k = int(config.get("memory", {}).get("retrieve_top_k", 4))
         self.default_turns = int(conv_cfg.get("default_turns", 2))
-        self.max_turns = int(conv_cfg.get("max_turns", 4))
+        self.max_turns = int(conv_cfg.get("max_turns", 5))
         self.max_say_words = int(conv_cfg.get("max_say_words", 18))
         self.npc_cooldown_sec = float(conv_cfg.get("npc_cooldown_sec", 4.0))
 
@@ -49,9 +55,24 @@ class ParallelConversationScheduler:
 
         self._active_npcs: set[str] = set()
         self._last_npc_time: dict[str, float] = {}
+        self._latest_request: dict[str, str] = {}
+        self._event_log: list[dict] = []
         self.total_turns = 0
         self.fallback_turns = 0
+        self.total_intentions = 0
+        self.stale_canceled = 0
+        self.dedup_skipped = 0
         self.active_conversations = 0
+
+    def _log_event(self, kind: str, summary: str, npc_id: str | None = None, latency_ms: float = 0.0) -> None:
+        self._event_log.append({
+            "ts": round(time.time(), 2),
+            "kind": kind,
+            "npc_id": npc_id,
+            "summary": summary[:160],
+            "latency_ms": round(latency_ms, 1),
+        })
+        self._event_log = self._event_log[-80:]
 
     def stats(self) -> dict:
         return {
@@ -60,20 +81,29 @@ class ParallelConversationScheduler:
             "active_conversations": self.active_conversations,
             "active_npcs": sorted(self._active_npcs),
             "total_turns": self.total_turns,
+            "total_intentions": self.total_intentions,
             "fallback_turns": self.fallback_turns,
+            "stale_canceled": self.stale_canceled,
+            "dedup_skipped": self.dedup_skipped,
+            "recent_events": self._event_log[-20:],
         }
 
     def pick_pairs_for_event(self, payload: WorldEventPayload) -> list[tuple[str, str]]:
-        """Select up to max_slots distinct NPC pairs across affected settlement(s)."""
+        """Select up to max_slots distinct NPC pairs respecting perception isolation (perceived_by)."""
         now = time.monotonic()
+        allowed = set(payload.perceived_by) if payload.perceived_by is not None else None
         settlements = [payload.settlement] if payload.settlement and payload.settlement in self.by_settlement else list(self.by_settlement.keys())
         pairs: list[tuple[str, str]] = []
         used: set[str] = set(self._active_npcs)
 
         for st in settlements:
-            members = [nid for nid in self.by_settlement[st] if nid not in used and (now - self._last_npc_time.get(nid, -1e9)) >= self.npc_cooldown_sec]
+            members = [
+                nid for nid in self.by_settlement[st]
+                if nid not in used
+                and (allowed is None or nid in allowed)
+                and (now - self._last_npc_time.get(nid, -1e9)) >= self.npc_cooldown_sec
+            ]
             if len(members) >= 2:
-                # Stable ties retain stall order, but later events include quieter residents.
                 members.sort(key=lambda nid: self._last_npc_time.get(nid, -1.0))
                 a, b = members[0], members[1]
                 pairs.append((a, b))
@@ -93,6 +123,7 @@ class ParallelConversationScheduler:
         turn_index: int,
         last_partner_line: str = "",
         emit: EventCallback | None = None,
+        perception: dict | None = None,
     ) -> NPCLineEvent:
         speaker = self.profiles[speaker_id]
         partner = self.profiles[partner_id]
@@ -108,6 +139,7 @@ class ParallelConversationScheduler:
             event_desc=event_desc,
             world_context=world_context,
             last_partner_line=last_partner_line,
+            perception=perception,
         )
 
         slot_id = await self._slot_pool.get()
@@ -125,11 +157,11 @@ class ParallelConversationScheduler:
         finally:
             self._slot_pool.put_nowait(slot_id)
 
-        # Prevent small models from emitting positive mood deltas for negative emotions (e.g., scared/annoyed)
+        # Sign-guard mood_delta against negative/positive emotion mismatch
         mood_delta = int(decision.mood_delta)
-        if decision.emotion in ("scared", "annoyed", "wary", "urgent") and mood_delta > 0:
+        if decision.emotion in ("scared", "annoyed", "wary", "urgent", "sad", "jealous") and mood_delta > 0:
             mood_delta = -min(mood_delta, 15)
-        elif decision.emotion == "happy" and mood_delta < 0:
+        elif decision.emotion in ("happy", "proud") and mood_delta < 0:
             mood_delta = abs(mood_delta)
 
         say = clamp_bubble_line(decision.say, max_words=self.max_say_words)
@@ -142,9 +174,15 @@ class ParallelConversationScheduler:
             mood_delta=mood_delta,
             partner_id=partner_id,
             source="conversation",
+            source_type="conversation",
+            confidence=1.0,
+            importance=0.55 if abs(mood_delta) >= 5 else 0.4,
+            valence=max(-1.0, min(1.0, mood_delta / 20.0)),
+            origin_npc=speaker_id,
         )
         self._last_npc_time[speaker_id] = time.monotonic()
         self.total_turns += 1
+        self._log_event("turn", f"{speaker['name']} -> {partner['name']}: {decision.action}", speaker_id, latency_ms)
 
         duration_sec = round(8.0 + float(decision.urgency) * 22.0, 1)
         directive = MovementDirective(
@@ -191,74 +229,222 @@ class ParallelConversationScheduler:
             await emit(line_evt.model_dump())
         return line_evt
 
-    async def consider(self, data: dict, emit: EventCallback):
-        """Choose an intention. No scripted substitute on inference failure."""
-        data = {**data, **{k:v for k,v in (data.get("needs") or {}).items() if k in ("hunger","fatigue","raw","food","coins","inside","witness")}}
-        who = data.get("npc_id")
-        if who not in self.profiles or who in self._active_npcs or self._slot_pool.empty():
+    def _compute_options(self, who: str, peer: str | None, data: dict, state: dict) -> list[str]:
+        profile = self.profiles[who]
+        perception = data.get("perception") or {}
+        options = [
+            "farm", "hunt", "cook", "eat", "drink", "home", "sleep", "wait", "work", "shelter",
+            "rest", "watch", "stretch", "browse", "stroll", "fish", "visit_well", "survey",
+            "gather", "woodcut", "fetch_water", "forage_herbs", "repair", "tend_horse",
+            "sit_river", "watch_sunset", "campfire", "play_music",
+        ]
+        trade = profile["trade"].lower()
+        if "vendor" in trade or "baker" in trade:
+            options.append("bake")
+        if profile["settlement"] == "Mill Hill":
+            options.append("mill_grain")
+        if profile["settlement"] == "Bell Square":
+            options.extend(["carpentry", "blacksmith", "guard"])
+        else:
+            if "visit_well" in options:
+                options.remove("visit_well")
+        if "bell" in who or "orchard" in who:
+            options.append("boat")
+
+        if peer:
+            options.extend(["trade", "fight", "gossip", "befriend", "help", "share_food", "talk", "argue", "wave", "leave"])
+        if data.get("walking"):
+            options = [a for a in options if a in ("wave", "talk", "argue", "leave", "wait", "return", "reconsider")]
+        if data.get("sheltered"):
+            options = [a for a in options if a in ("home", "sleep", "eat", "drink", "rest", "wait", "watch", "stretch", "talk", "wave", "argue", "return", "campfire")]
+
+        # Strict perception rule: only offer intervene/avoid if NPC actually witnessed a fight
+        witness = bool(data.get("witness")) or bool(perception.get("witnessed_fight_between"))
+        if witness:
+            options.extend(["avoid", "intervene"])
+        if data.get("food", 1) <= 0:
+            options = [a for a in options if a not in ("eat", "trade", "help", "share_food")]
+        if data.get("raw", 1) <= 0:
+            options = [a for a in options if a != "cook"]
+        if data.get("inside"):
+            options = ["return", "sleep", "rest", "wait", "drink"] + (["eat"] if data.get("food", 0) > 0 else [])
+
+        # Personality gate for fighting (anger vs kindness + low trust)
+        trust = int(state.get("trust", {}).get(peer, 0)) if peer else 0
+        anger = float(state.get("traits", {}).get("anger", 0.4))
+        if "fight" in options and trust > (-5 if anger >= 0.5 else -20):
+            options.remove("fight")
+
+        # Anti-repetition: nudge out the single action repeated 3 times in a row unless essential
+        recent = state.get("recent_actions", [])
+        if len(recent) >= 3 and len(set(recent[-3:])) == 1 and recent[-1] not in ("sleep", "shelter", "eat", "drink", "wait"):
+            if recent[-1] in options and len(options) > 3:
+                options.remove(recent[-1])
+        return list(dict.fromkeys(options))
+
+    async def consider(self, data: dict, emit: EventCallback) -> None:
+        """Autonomous decision-making with anti-repetition, multi-step goals, perception isolation, and zero phantom memory."""
+        needs = data.get("needs") or {}
+        merged = {**data, **{k: v for k, v in needs.items() if k in (
+            "hunger", "thirst", "fatigue", "stress", "safety", "social", "warmth",
+            "raw", "food", "coins", "inside", "witness",
+        )}}
+        who = merged.get("npc_id")
+        if who not in self.profiles:
             return
-        peer = data.get("peer")
+        if who in self._active_npcs or self._slot_pool.empty():
+            self.dedup_skipped += 1
+            return
+
+        req_id = str(merged.get("request") or uuid.uuid4().hex[:10])
+        self._latest_request[who] = req_id
+        peer = merged.get("peer")
         if peer not in self.profiles or peer == who or peer in self._active_npcs:
             peer = None
+
         self._active_npcs.add(who)
         slot = self._slot_pool.get_nowait()
         try:
             profile = self.profiles[who]
             state = self.memory.load(who)
             nearby = self.profiles[peer]["name"] if peer else "nobody"
-            memories = self.memory.retrieve(who, nearby + " " + profile["trade"], top_k=4)
-            options = ["farm","hunt","cook","eat","home","sleep","wait", "work", "shelter", "rest", "watch", "stretch", "browse",
-                       "stroll", "fish", "visit_well", "survey", "gather"]
-            if peer:
-                options.extend(["trade","fight","gossip","befriend","help","talk", "argue", "wave", "leave"])
-            if profile["settlement"] != "Bell Square":
-                options.remove("visit_well")
-            if data.get("walking"):
-                options = [a for a in options if a in ("wave","talk","argue","leave","wait","return")]
-            if data.get("sheltered"):
-                options = [a for a in options if a in ("home","sleep","eat","rest","wait","watch","stretch","talk","wave","argue","return")]
-            if data.get("witness"):
-                options.extend(["avoid","intervene"])
-            if not data.get("food",1):
-                options = [a for a in options if a not in ("eat","trade","help")]
-            if not data.get("raw",1):
-                options = [a for a in options if a != "cook"]
-            if data.get("inside"):
-                options = ["return","sleep","rest","wait"] + (["eat"] if data.get("food") else [])
-            trust = state.get("trust",{}).get(peer,0)
-            period = "morning" if 5 <= data.get("hour",12)<11 else "midday" if 11<=data.get("hour",12)<16 else "evening" if 16<=data.get("hour",12)<21 else "night"
-            if trust > -5 and "fight" in options:
-                options.remove("fight")
-            plan = state.get("day_plan",{})
+            perception = merged.get("perception") or {}
+
+            # Strict perception filter: drop peer if Unity sent a perception snapshot excluding them
+            if peer and perception.get("visible_npcs") and self.profiles[peer]["name"] not in perception["visible_npcs"] and peer not in perception["visible_npcs"]:
+                if not merged.get("peer_override"):
+                    peer = None
+                    nearby = "nobody"
+
+            memories = self.memory.retrieve(who, f"{nearby} {profile['trade']} {merged.get('weather', '')}", top_k=4)
+            options = self._compute_options(who, peer, merged, state)
+            trust = int(state.get("trust", {}).get(peer, 0)) if peer else 0
+            hour = float(merged.get("hour", 12.0))
+            period = "morning" if 5 <= hour < 11 else "midday" if 11 <= hour < 16 else "evening" if 16 <= hour < 21 else "night"
+
             opportunities = []
-            if data.get("hunger",0) >= 55:
-                opportunities.append("hungry: eat, or cook for later")
-            if data.get("fatigue",0) >= 70 or period == "night":
-                opportunities.append("tired: go home or sleep")
+            if merged.get("hunger", 0) >= 55:
+                opportunities.append("hungry: eat, cook, fish, farm, or buy food")
+            if merged.get("thirst", 0) >= 55:
+                opportunities.append("thirsty: drink or fetch water")
+            if merged.get("fatigue", 0) >= 70 or period == "night":
+                opportunities.append("tired: go home and sleep")
+            if merged.get("warmth", 70) < 35:
+                opportunities.append("cold: light campfire or go indoors")
+            if merged.get("social", 50) < 30 and peer:
+                opportunities.append(f"lonely: talk, befriend, share_food, or gossip with {nearby}")
             if peer:
-                opportunities.append(f"meet {nearby}: share gossip, befriend, trade, argue or help")
-            if not data.get("walking"):
-                opportunities.append("ripe wheat in your garden, a cooking fire and nearby game")
-            if data.get("witness"):
-                opportunities.append("fight happening now: intervene or flee")
-            messages = [
-                {"role":"system","content":"You are an independent village resident. Form a concrete personal goal for this part of the day in memory_note. Choose the next physical step towards it. Your trade is not your whole life. Give priority to immediate opportunities and unmet needs over habitual waiting. Choose your own next action from the available actions, or wait. Do not repeat a routine mechanically. Consider memories, work, weather, mood, leisure and relationships. Only talk if you want to approach the nearby person. Plan your day: get ingredients by farming, fishing or hunting, cook raw food before eating, trade meals for coins, help friends. High hunger needs food, high fatigue needs sleep at home. Return leaves home or ends a trip. Gossip spreads news. Fight is physical and exceptional; only fight hostile rivals. If witnessing a fight, choose to intervene or avoid it. Return JSON; memory_note is a short first-person intention, not a completed deed. No dialogue yet."},
-                {"role":"user","content":f"{profile['name']}, {profile['trade']}, {profile['personality']}. Previous plan: {plan}. Relationship: {profile.get('relationships',{}).get(peer,'neighbour')}.\nTime {data.get('hour')}, weather {data.get('weather')}, nearby: {nearby} trust {trust} (-100 enemy to +100 friend). {period}, needs 0-100: hunger {data.get('hunger')}, fatigue {data.get('fatigue')}, ingredients {data.get('raw')}, meals {data.get('food')}, coins {data.get('coins')}, inside {data.get('inside')}, witness to fight {data.get('witness')}. Mood {state.get('mood_score')}. Recent intent {state.get('current_action')}. Memories {memories[:2]}. Available actions: {options}. Current opportunities: {opportunities}. Do not assume you are on duty. Pick a meaningful action you have not recently tried when possible."}]
-            choice, _ = await self.llm.generate_turn(messages, choices=options)
+                opportunities.append(f"near {nearby} (trust {trust}): talk, trade, help, gossip, argue, or share_food")
+            if perception.get("hazards"):
+                opportunities.append(f"hazard nearby ({', '.join(perception['hazards'][:2])}): shelter, flee, or inspect")
+            if perception.get("witnessed_fight_between") or merged.get("witness"):
+                opportunities.append("fight witnessed: intervene or avoid")
+            if not opportunities:
+                opportunities.append("calm time: pursue your life goal, craft, farm, fish, or relax")
+
+            messages = build_intention_messages(
+                profile=profile,
+                state=state,
+                memories=memories,
+                options=options,
+                data=merged,
+                peer_name=nearby,
+                trust=trust,
+                period=period,
+                opportunities=opportunities,
+            )
+
+            choice, latency_ms = await self.llm.generate_turn(messages, choices=options)
+            # Cancel stale decision if a newer request replaced this NPC's turn while inferring
+            if self._latest_request.get(who) != req_id:
+                self.stale_canceled += 1
+                return
             if choice.action not in options:
                 return
-            self.memory.remember_plan(who,period,choice.memory_note)
-            self.memory.append_memory(npc_id=who, text=f"Considered {choice.action}: {choice.memory_note}",
-                emotion=choice.emotion, action=choice.action, location=state.get("current_location","stall"),
-                mood_delta=0, partner_id=None, source="intention")
-            await emit({"type":"intention", "npc_id":who, "peer":peer, "action":choice.action,
-                        "reason":choice.memory_note, "request":data.get("request")})
+
+            goal_text = choice.short_term_goal or choice.memory_note
+            self.memory.remember_plan(who, period, goal_text)
+            if choice.plan_steps or choice.short_term_goal:
+                self.memory.set_goal_chain(
+                    npc_id=who,
+                    short_term=goal_text,
+                    long_term=choice.long_term_goal or state.get("life_goal", ""),
+                    steps=choice.plan_steps or [choice.action],
+                    reason=choice.reason or choice.memory_note,
+                )
+            # CRITICAL FIX: do NOT append unexecuted intention into factual memories!
+            # Store transiently in pending_intentions until Unity confirms via action_outcome.
+            self.memory.record_pending_intention(
+                npc_id=who,
+                request_id=req_id,
+                action=choice.action,
+                reason=choice.reason or choice.memory_note,
+                priority=choice.priority,
+                steps=choice.plan_steps or [choice.action],
+            )
+            self.total_intentions += 1
+            self._log_event("intention", f"{profile['name']} intends {choice.action}", who, latency_ms)
+            await emit({
+                "type": "intention",
+                "npc_id": who,
+                "peer": peer,
+                "action": choice.action,
+                "reason": choice.reason or choice.memory_note,
+                "short_term_goal": goal_text,
+                "long_term_goal": choice.long_term_goal or state.get("life_goal", ""),
+                "plan_steps": choice.plan_steps or [choice.action],
+                "priority": round(float(choice.priority), 2),
+                "abort_current": bool(choice.abort_current),
+                "request": req_id,
+                "latency_ms": round(latency_ms, 1),
+            })
         except Exception:
             logging.getLogger(__name__).exception("No intention for %s", who)
         finally:
             self._active_npcs.discard(who)
             self._slot_pool.put_nowait(slot)
-            await emit({"type":"considered", "npc_id":who,"request":data.get("request")})
+            await emit({"type": "considered", "npc_id": who, "request": req_id})
+
+    def report_action_outcome(self, report: ActionOutcomeReport) -> dict | None:
+        """Persists ONLY actions that actually executed/failed/aborted, plus optional witness observations."""
+        if report.npc_id not in self.profiles:
+            return None
+        updated = self.memory.confirm_outcome(
+            npc_id=report.npc_id,
+            action=report.action,
+            status=report.status,
+            detail=report.detail,
+            request_id=report.request_id,
+            partner_id=report.partner_id,
+            location=report.location,
+            valence=report.valence,
+            importance=report.importance,
+            emotion=report.emotion,
+            mood_delta=report.mood_delta,
+            lesson=report.lesson,
+            trait_shifts=report.trait_shifts,
+        )
+        # Witnesses record direct observation (strictly only listed witnesses!)
+        actor_name = self.profiles[report.npc_id]["name"]
+        for wit in report.witnesses:
+            if wit in self.profiles and wit != report.npc_id:
+                self.memory.append_memory(
+                    npc_id=wit,
+                    text=f"Saw {actor_name}: {report.detail or f'{report.status} {report.action}'}.",
+                    emotion="curious" if report.status == "completed" else "wary",
+                    action=report.action,
+                    location=report.location,
+                    mood_delta=0,
+                    partner_id=report.npc_id,
+                    source="direct_observation",
+                    source_type="direct_observation",
+                    confidence=1.0,
+                    importance=min(0.8, max(0.3, report.importance)),
+                    valence=report.valence * 0.6,
+                    origin_npc=report.npc_id,
+                )
+        self._log_event("outcome", f"{actor_name}: {report.status} {report.action}", report.npc_id)
+        return updated
 
     async def run_conversation(
         self,
@@ -268,19 +454,26 @@ class ParallelConversationScheduler:
         world_context: dict,
         turns: int | None = None,
         emit: EventCallback | None = None,
+        participants: list[str] | None = None,
     ) -> dict:
-        n_turns = max(1, min(self.max_turns, int(turns or self.default_turns)))
+        """Runs 2-person OR group (3+) natural conversations with shared destination convergence."""
+        group = list(dict.fromkeys(participants or [npc_a, npc_b]))
+        group = [gid for gid in group if gid in self.profiles]
+        if len(group) < 2:
+            return {"conversation_id": "", "participants": group, "lines": [], "outcome": None}
+
+        n_turns = max(1, min(self.max_turns, int(turns or max(self.default_turns, len(group)))))
         conv_id = f"conv_{uuid.uuid4().hex[:8]}"
-        self._active_npcs.add(npc_a)
-        self._active_npcs.add(npc_b)
+        for gid in group:
+            self._active_npcs.add(gid)
         self.active_conversations += 1
 
         if emit is not None:
             await emit({
                 "type": "conversation_started",
                 "conversation_id": conv_id,
-                "participants": [npc_a, npc_b],
-                "settlement": self.profiles[npc_a]["settlement"],
+                "participants": group,
+                "settlement": self.profiles[group[0]]["settlement"],
                 "event": event_desc,
             })
 
@@ -289,8 +482,8 @@ class ParallelConversationScheduler:
         outcome_payload: dict | None = None
         try:
             for i in range(n_turns):
-                speaker_id = npc_a if i % 2 == 0 else npc_b
-                partner_id = npc_b if i % 2 == 0 else npc_a
+                speaker_id = group[i % len(group)]
+                partner_id = group[(i + 1) % len(group)]
                 evt = await self.run_turn(
                     speaker_id=speaker_id,
                     partner_id=partner_id,
@@ -306,8 +499,6 @@ class ParallelConversationScheduler:
                 if evt.action == "leave":
                     break
 
-            # Build post-conversation consensus directives (separate from speech bubbles)
-            # Latest turn per participant represents their final decided physical intent.
             latest_by_npc: dict[str, dict] = {}
             total_mood_shift = 0
             for ln in lines:
@@ -317,37 +508,36 @@ class ParallelConversationScheduler:
             directives: list[MovementDirective] = []
             plan_parts: list[str] = []
             parsed_dirs: dict[str, MovementDirective] = {}
-            for pid in (npc_a, npc_b):
+            for pid in group:
                 ln = latest_by_npc.get(pid)
                 if ln and ln.get("directive"):
                     parsed_dirs[pid] = MovementDirective.model_validate(ln["directive"])
 
-            # Converge shared destination cleanly (never cross-swap targets when both stay together!)
-            da, db = parsed_dirs.get(npc_a), parsed_dirs.get(npc_b)
-            if da and db and da.follow_npc_id == npc_b and db.follow_npc_id == npc_a:
-                safe_locs = {"awning", "home", "well", "square"}
-                if da.target_location in safe_locs and db.target_location not in safe_locs:
-                    shared_loc = da.target_location
-                elif db.target_location in safe_locs and da.target_location not in safe_locs:
-                    shared_loc = db.target_location
-                else:
-                    # Pick the higher-urgency speaker's non-'stay' destination (tie-break: initiator npc_a)
-                    lead = db if db.urgency > da.urgency else da
-                    other = da if lead is db else db
-                    shared_loc = lead.target_location if lead.target_location != "stay" else other.target_location
-                da.target_location = shared_loc
-                db.target_location = shared_loc
-                # One leads and one follows cleanly (prevents mutual follow deadlock in Unity!)
-                if db.urgency > da.urgency:
-                    db.follow_npc_id = None
-                else:
-                    da.follow_npc_id = None
-            elif da and db and da.follow_npc_id == npc_b and db.target_location != "stay":
-                da.target_location = db.target_location
-            elif da and db and db.follow_npc_id == npc_a and da.target_location != "stay":
-                db.target_location = da.target_location
+            # Clean leader/follower convergence for pairwise chats (no cross-swap or deadlock)
+            if len(group) == 2:
+                da, db = parsed_dirs.get(group[0]), parsed_dirs.get(group[1])
+                if da and db and da.follow_npc_id == group[1] and db.follow_npc_id == group[0]:
+                    safe_locs = {"awning", "home", "well", "square"}
+                    if da.target_location in safe_locs and db.target_location not in safe_locs:
+                        shared_loc = da.target_location
+                    elif db.target_location in safe_locs and da.target_location not in safe_locs:
+                        shared_loc = db.target_location
+                    else:
+                        lead = db if db.urgency > da.urgency else da
+                        other = da if lead is db else db
+                        shared_loc = lead.target_location if lead.target_location != "stay" else other.target_location
+                    da.target_location = shared_loc
+                    db.target_location = shared_loc
+                    if db.urgency > da.urgency:
+                        db.follow_npc_id = None
+                    else:
+                        da.follow_npc_id = None
+                elif da and db and da.follow_npc_id == group[1] and db.target_location != "stay":
+                    da.target_location = db.target_location
+                elif da and db and db.follow_npc_id == group[0] and da.target_location != "stay":
+                    db.target_location = da.target_location
 
-            for pid in (npc_a, npc_b):
+            for pid in group:
                 d = parsed_dirs.get(pid)
                 if not d:
                     continue
@@ -356,8 +546,8 @@ class ParallelConversationScheduler:
 
             outcome = ConversationOutcomeEvent(
                 conversation_id=conv_id,
-                settlement=self.profiles[npc_a]["settlement"],
-                participants=[npc_a, npc_b],
+                settlement=self.profiles[group[0]]["settlement"],
+                participants=group,
                 agreed_plan="; ".join(plan_parts),
                 mood_shift=total_mood_shift,
                 event_context=event_desc,
@@ -365,9 +555,8 @@ class ParallelConversationScheduler:
             )
             outcome_payload = outcome.model_dump()
 
-            # Save the agreed physical outcome briefly into both participants' memories
             if outcome.agreed_plan:
-                for pid in (npc_a, npc_b):
+                for pid in group:
                     self.memory.append_memory(
                         npc_id=pid,
                         text=f"Agreed plan: {outcome.agreed_plan}",
@@ -376,13 +565,16 @@ class ParallelConversationScheduler:
                         location=latest_by_npc[pid]["target_location"] if pid in latest_by_npc else "stay",
                         mood_delta=0,
                         source="outcome",
+                        source_type="outcome",
+                        confidence=1.0,
+                        importance=0.55,
                     )
 
             if emit is not None:
                 await emit(outcome_payload)
         finally:
-            self._active_npcs.discard(npc_a)
-            self._active_npcs.discard(npc_b)
+            for gid in group:
+                self._active_npcs.discard(gid)
             self.active_conversations = max(0, self.active_conversations - 1)
             if emit is not None:
                 await emit({
@@ -393,7 +585,7 @@ class ParallelConversationScheduler:
 
         return {
             "conversation_id": conv_id,
-            "participants": [npc_a, npc_b],
+            "participants": group,
             "lines": lines,
             "outcome": outcome_payload,
         }
@@ -403,7 +595,6 @@ class ParallelConversationScheduler:
         payload: WorldEventPayload,
         emit: EventCallback | None = None,
     ) -> dict:
-        """Fan out parallel NPC pair conversations across affected settlements simultaneously."""
         event_desc = payload.event
         if payload.user_said_summary:
             event_desc = f"{payload.event} (overheard: {payload.user_said_summary})"
@@ -416,12 +607,11 @@ class ParallelConversationScheduler:
         }
         pairs = self.pick_pairs_for_event(payload)
         if not pairs:
-            return {"event": event_desc, "conversations": [], "skipped": "All eligible NPCs busy or on cooldown"}
+            return {"event": event_desc, "conversations": [], "skipped": "All eligible NPCs busy, unperceived, or on cooldown"}
 
         tasks = [
             self.run_conversation(a, b, event_desc, world_ctx, turns=payload.turns, emit=emit)
             for a, b in pairs
         ]
-        # True parallel execution across shared LLM slots
         results = await asyncio.gather(*tasks)
         return {"event": event_desc, "pairs": [list(p) for p in pairs], "conversations": results}

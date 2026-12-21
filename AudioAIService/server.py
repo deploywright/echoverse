@@ -14,7 +14,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
-from ears.audio_ingest import MicrophoneStream, load_audio_file, play_audio_async
+from ears.audio_ingest import MicrophoneStream, list_input_devices, load_audio_file, play_audio_async
 from ears.dsp_features import EnergyVAD, compute_level, detect_fast_cue, estimate_tone
 from ears.nonverbal_tagger import YAMNetTagger
 from ears.router import DecisionRouter, SoundDecision
@@ -151,7 +151,7 @@ class AudioAIEngine:
 
         # Speech path: only transcribe if YAMNet thinks speech OR tags are unavailable
         if (not tags) or speech_score >= 0.25 or tone.get("duration_sec", 0.0) >= 0.65:
-            transcript, _stt_ms = self.whisper.transcribe(x)
+            transcript, det_lang, _stt_ms = self.whisper.transcribe_with_lang(x)
             if transcript:
                 intent_key, conf, _top, _im_ms = self.intent_matcher.match(transcript)
                 sp_dec = self.router.route_speech(
@@ -163,6 +163,7 @@ class AudioAIEngine:
                     tone=tone,
                     top_tags=tags,
                     now=now,
+                    language=det_lang,
                 )
                 # If speech matcher ignored it, still check non-verbal cues (e.g., loud clap/laugh with speech)
                 if sp_dec.applied or sp_dec.label != "ignore_chatter":
@@ -184,6 +185,19 @@ class AudioAIEngine:
 class AnalyzeFileRequest(BaseModel):
     path: str
     play_audio: bool = False
+
+
+class AnalyzeTextRequest(BaseModel):
+    text: str
+    loudness: str = "normal"
+
+
+class SensitivityRequest(BaseModel):
+    sensitivity: float
+
+
+class DeviceRequest(BaseModel):
+    device_id: int | None = None
 
 
 def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
@@ -287,6 +301,57 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
     @app.get("/presets")
     def presets() -> list[dict]:
         return engine.list_presets()
+
+    @app.get("/devices")
+    def devices() -> dict[str, Any]:
+        return {"devices": list_input_devices(), "selected": mic.device}
+
+    @app.post("/device")
+    def set_device(req: DeviceRequest) -> dict[str, Any]:
+        was_running = mic.running
+        mic.stop()
+        mic.device = req.device_id
+        if was_running:
+            try:
+                mic.start()
+            except Exception:
+                pass
+        return {"selected": mic.device}
+
+    @app.post("/sensitivity")
+    def set_sensitivity(req: SensitivityRequest) -> dict[str, Any]:
+        sens = float(np.clip(req.sensitivity, 0.05, 1.0))
+        engine.vad.rms_threshold = float(0.055 - sens * 0.045)
+        return {"sensitivity": round(sens, 2), "rms_threshold": round(engine.vad.rms_threshold, 4)}
+
+    @app.get("/metrics")
+    def metrics() -> dict[str, Any]:
+        return {
+            "mode": engine.mode,
+            "mood_score": engine.router.mood_score,
+            "rms_threshold": round(engine.vad.rms_threshold, 4),
+            "whisper_model": cfg.get("models", {}).get("whisper_model", "base.en"),
+            "whisper_device": getattr(engine.whisper, "device_used", "none") if engine.whisper else "none",
+            "selected_device": mic.device,
+            "clients": len(clients),
+        }
+
+    @app.post("/analyze_text")
+    async def analyze_text_endpoint(req: AnalyzeTextRequest) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        intent_key, conf = ("ignore_chatter", 0.0)
+        if engine.intent_matcher is not None:
+            intent_key, conf, _top, _ms = await asyncio.to_thread(engine.intent_matcher.match, req.text)
+        dec = engine.router.route_speech(
+            transcript=req.text,
+            intent_key=intent_key,
+            confidence=conf,
+            source="text",
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            tone={"loudness": req.loudness},
+        )
+        await broadcast(dec.to_dict())
+        return dec.to_dict()
 
     @app.post("/analyze_file")
     async def analyze_file_endpoint(req: AnalyzeFileRequest) -> dict[str, Any]:

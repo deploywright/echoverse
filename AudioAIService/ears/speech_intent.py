@@ -115,12 +115,14 @@ class MiniLMIntentMatcher:
 
 
 class WhisperSTT:
-    """Thin wrapper over faster-whisper with automatic CUDA -> CPU fallback."""
+    """Thin wrapper over faster-whisper supporting auto/en/fa language detection and safe CUDA -> CPU fallback."""
 
-    def __init__(self, model_size: str = "base.en", device: str = "auto", compute_type: str = "int8_float16") -> None:
+    def __init__(self, model_size: str = "base.en", device: str = "auto", compute_type: str = "int8_float16", language: str = "auto") -> None:
         from faster_whisper import WhisperModel
 
         self.model_size = model_size
+        self.language_pref = (language or "auto").lower()
+        self.is_multilingual = not model_size.endswith(".en")
         self.device_used = "cpu"
         self.compute_used = "int8"
 
@@ -129,7 +131,7 @@ class WhisperSTT:
                 candidate = WhisperModel(model_size, device="cuda", compute_type=compute_type)
                 warm_segs, _ = candidate.transcribe(
                     np.zeros(4000, dtype=np.float32),
-                    language="en",
+                    language="en" if not self.is_multilingual else None,
                     beam_size=1,
                     vad_filter=False,
                 )
@@ -143,18 +145,34 @@ class WhisperSTT:
         self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
     def transcribe(self, audio_16k: np.ndarray) -> tuple[str, float]:
+        text, _lang, latency_ms = self.transcribe_with_lang(audio_16k)
+        return text, latency_ms
+
+    def transcribe_with_lang(self, audio_16k: np.ndarray) -> tuple[str, str, float]:
         t0 = time.perf_counter()
         x = np.asarray(audio_16k, dtype=np.float32).reshape(-1)
         if x.size < 3200:
-            return "", 0.0
-        segments, _info = self.model.transcribe(
+            return "", "en", 0.0
+        # Lightweight DC/hum high-pass cleanup for noise suppression
+        x = x - np.mean(x)
+        peak = float(np.max(np.abs(x)))
+        if peak < 0.004:
+            return "", "en", 0.0
+        if self.is_multilingual and self.language_pref == "auto":
+            lang_arg = None
+        elif self.is_multilingual and self.language_pref in ("en", "fa"):
+            lang_arg = self.language_pref
+        else:
+            lang_arg = "en"
+        segments, info = self.model.transcribe(
             x,
-            language="en",
+            language=lang_arg,
             beam_size=1,
             best_of=1,
             vad_filter=False,
             condition_on_previous_text=False,
         )
         text = " ".join(s.text.strip() for s in segments if s.text.strip()).strip()
+        detected = getattr(info, "language", lang_arg or "en") or "en"
         latency_ms = (time.perf_counter() - t0) * 1000.0
-        return text, latency_ms
+        return text, detected, latency_ms

@@ -68,6 +68,26 @@ def play_audio_async(audio_16k: np.ndarray, sr: int = 16000) -> None:
     threading.Thread(target=_play, daemon=True).start()
 
 
+def list_input_devices() -> list[dict]:
+    """Enumerate available microphone input devices safely via sounddevice."""
+    try:
+        import sounddevice as sd
+        devices = sd.query_devices()
+        default_in = sd.default.device[0] if sd.default.device else None
+        out = []
+        for idx, dev in enumerate(devices):
+            if int(dev.get("max_input_channels", 0)) > 0:
+                out.append({
+                    "id": idx,
+                    "name": str(dev.get("name", f"Input {idx}")),
+                    "channels": int(dev.get("max_input_channels", 1)),
+                    "default": idx == default_in,
+                })
+        return out
+    except Exception:
+        return []
+
+
 class MicrophoneStream:
     """Captures mono 16kHz float32 frames via sounddevice into a bounded queue."""
 

@@ -1,15 +1,44 @@
-"""Pydantic schemas and strict JSON schema for NPC dialogue and action decisions."""
+"""Pydantic schemas and strict JSON schemas for NPC dialogue, autonomy, perception, and outcomes."""
 
 from __future__ import annotations
 
 from typing import Literal
 from pydantic import BaseModel, Field
 
-EmotionType = Literal["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed"]
-ActionType = Literal["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey", "farm", "hunt", "cook", "eat", "sleep", "home", "trade", "fight", "gossip", "befriend", "help", "avoid", "intervene", "return"]
-TargetLocationType = Literal["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay", "river", "road"]
+EmotionType = Literal["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed", "sad", "proud", "jealous"]
+ActionType = Literal[
+    "work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll",
+    "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well",
+    "survey", "farm", "hunt", "cook", "eat", "drink", "sleep", "home", "trade", "fight",
+    "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
+    "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
+    "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+    "cancel", "reconsider",
+]
+TargetLocationType = Literal[
+    "stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge",
+    "stay", "river", "road", "garden", "fire", "woods", "inn", "forge", "bakery", "dock",
+]
 SpeedModeType = Literal["idle", "walk", "hurry", "run"]
-GestureType = Literal["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face"]
+GestureType = Literal["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face", "laugh", "sit", "eat", "drink"]
+MemorySourceType = Literal[
+    "seed", "direct_observation", "rumor", "conversation", "player_action",
+    "natural_event", "outcome", "lesson", "encounter",
+]
+
+ALL_ACTIONS: list[str] = [
+    "work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll",
+    "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well",
+    "survey", "farm", "hunt", "cook", "eat", "drink", "sleep", "home", "trade", "fight",
+    "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
+    "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
+    "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+    "cancel", "reconsider",
+]
+
+TRAIT_KEYS: tuple[str, ...] = (
+    "bravery", "honesty", "jealousy", "greed", "kindness", "anger", "curiosity", "cooperation",
+)
 
 NPC_TURN_JSON_SCHEMA: dict = {
     "type": "object",
@@ -18,23 +47,30 @@ NPC_TURN_JSON_SCHEMA: dict = {
         "say": {"type": "string"},
         "emotion": {
             "type": "string",
-            "enum": ["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed"],
+            "enum": ["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed", "sad", "proud", "jealous"],
         },
         "action": {
             "type": "string",
-            "enum": ["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey", "farm", "hunt", "cook", "eat", "sleep", "home", "trade", "fight", "gossip", "befriend", "help", "avoid", "intervene", "return"],
+            "enum": [
+                "work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll",
+                "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well",
+                "survey", "farm", "hunt", "cook", "eat", "drink", "sleep", "home", "trade", "fight",
+                "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
+                "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
+                "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+            ],
         },
         "target_location": {
             "type": "string",
-            "enum": ["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay", "river", "road"],
+            "enum": [
+                "stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge",
+                "stay", "river", "road", "garden", "fire", "woods", "inn", "forge", "bakery", "dock",
+            ],
         },
-        "speed_mode": {
-            "type": "string",
-            "enum": ["idle", "walk", "hurry", "run"],
-        },
+        "speed_mode": {"type": "string", "enum": ["idle", "walk", "hurry", "run"]},
         "gesture": {
             "type": "string",
-            "enum": ["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face"],
+            "enum": ["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face", "laugh", "sit", "eat", "drink"],
         },
         "stay_with_partner": {"type": "boolean"},
         "urgency": {"type": "number", "minimum": 0.0, "maximum": 1.0},
@@ -42,18 +78,51 @@ NPC_TURN_JSON_SCHEMA: dict = {
         "memory_note": {"type": "string"},
     },
     "required": [
-        "say",
-        "emotion",
-        "action",
-        "target_location",
-        "speed_mode",
-        "gesture",
-        "stay_with_partner",
-        "urgency",
-        "mood_delta",
-        "memory_note",
+        "say", "emotion", "action", "target_location", "speed_mode",
+        "gesture", "stay_with_partner", "urgency", "mood_delta", "memory_note",
     ],
 }
+
+
+def build_intention_schema(choices: list[str]) -> dict:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "action": {"type": "string", "enum": choices},
+            "short_term_goal": {"type": "string"},
+            "long_term_goal": {"type": "string"},
+            "plan_steps": {
+                "type": "array",
+                "items": {"type": "string"},
+                "maxItems": 4,
+            },
+            "priority": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+            "abort_current": {"type": "boolean"},
+            "reason": {"type": "string"},
+            "memory_note": {"type": "string"},
+        },
+        "required": ["action", "memory_note"],
+    }
+
+
+class PerceptionSnapshot(BaseModel):
+    """Strict sensory snapshot computed in Unity: NPC only knows what it can see or hear."""
+    visible_npcs: list[str] = Field(default_factory=list)
+    visible_npc_activities: dict[str, str] = Field(default_factory=dict)
+    heard_sounds: list[str] = Field(default_factory=list)
+    obstacles: list[str] = Field(default_factory=list)
+    hazards: list[str] = Field(default_factory=list)
+    weather: str = "Clear"
+    weather_changed: bool = False
+    usable_resources: list[str] = Field(default_factory=list)
+    player_visible: bool = False
+    player_distance: float = -1.0
+    echo_visible: bool = False
+    echo_distance: float = -1.0
+    witnessed_fight_between: list[str] = Field(default_factory=list)
+    is_indoor: bool = False
+    temperature_c: float = 14.0
 
 
 class MovementDirective(BaseModel):
@@ -67,8 +136,10 @@ class MovementDirective(BaseModel):
     follow_npc_id: str | None = None
     urgency: float = Field(default=0.35, ge=0.0, le=1.0)
     duration_sec: float = 12.0
-    free_steering: bool = True  # Always true: Unity owns left/right avoidance & stepping
+    free_steering: bool = True  # Unity owns left/right avoidance & stepping
     reason: str = ""
+    plan_steps: list[str] = Field(default_factory=list)
+    abort_current: bool = False
 
 
 class ConversationOutcomeEvent(BaseModel):
@@ -83,6 +154,24 @@ class ConversationOutcomeEvent(BaseModel):
     directives: list[MovementDirective]
 
 
+class ActionOutcomeReport(BaseModel):
+    """Sent by Unity ONLY after an action actually finishes, fails, or is canceled."""
+    npc_id: str
+    request_id: str | None = None
+    action: str
+    status: Literal["completed", "failed", "aborted", "blocked"]
+    detail: str = ""
+    partner_id: str | None = None
+    location: str = "stay"
+    valence: float = Field(default=0.0, ge=-1.0, le=1.0)
+    importance: float = Field(default=0.45, ge=0.0, le=1.0)
+    emotion: EmotionType = "calm"
+    mood_delta: int = Field(default=0, ge=-25, le=25)
+    lesson: str = ""
+    witnesses: list[str] = Field(default_factory=list)
+    trait_shifts: dict[str, float] = Field(default_factory=dict)
+
+
 class WorldEventPayload(BaseModel):
     event: str
     settlement: str | None = None  # None = all settlements
@@ -94,6 +183,7 @@ class WorldEventPayload(BaseModel):
     user_said_summary: str = ""
     turns: int | None = None
     priority: int = 1
+    perceived_by: list[str] | None = None  # Strict isolation: if set, only these NPCs perceive it
 
 
 class NPCTurnDecision(BaseModel):
@@ -107,6 +197,12 @@ class NPCTurnDecision(BaseModel):
     urgency: float = Field(default=0.35, ge=0.0, le=1.0)
     mood_delta: int = Field(default=0, ge=-25, le=25)
     memory_note: str = ""
+    short_term_goal: str = ""
+    long_term_goal: str = ""
+    plan_steps: list[str] = Field(default_factory=list)
+    priority: float = Field(default=0.5, ge=0.0, le=1.0)
+    abort_current: bool = False
+    reason: str = ""
 
 
 class NPCLineEvent(BaseModel):

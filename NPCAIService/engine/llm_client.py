@@ -6,7 +6,7 @@ import json
 import time
 import httpx
 
-from engine.schemas import NPC_TURN_JSON_SCHEMA, NPCTurnDecision
+from engine.schemas import NPC_TURN_JSON_SCHEMA, NPCTurnDecision, build_intention_schema
 
 
 class CircuitBreaker:
@@ -47,9 +47,10 @@ class LLMClient:
         self.provider = str(llm_cfg.get("provider", "ollama")).lower()
         self.base_url = str(llm_cfg.get("base_url", "http://127.0.0.1:11434")).rstrip("/")
         self.model = str(llm_cfg.get("model", "qwen3:4b-instruct"))
+        self.fast_model = str(llm_cfg.get("fast_model", "") or self.model)
         self.timeout_sec = float(llm_cfg.get("timeout_sec", 25.0))
         self.temperature = float(llm_cfg.get("temperature", 0.65))
-        self.max_tokens = int(llm_cfg.get("max_tokens", 130))
+        self.max_tokens = int(llm_cfg.get("max_tokens", 180))
         self.num_ctx = int(llm_cfg.get("num_ctx", 2048))
         self.keep_alive = str(llm_cfg.get("keep_alive", "15m"))
         self.max_parallel = int(llm_cfg.get("max_parallel_slots", 3))
@@ -60,9 +61,29 @@ class LLMClient:
         )
         limits = httpx.Limits(max_connections=max(6, self.max_parallel * 2), max_keepalive_connections=max(4, self.max_parallel))
         self._client = httpx.AsyncClient(timeout=self.timeout_sec, limits=limits, trust_env=False)
+        self.total_requests = 0
+        self.total_errors = 0
+        self.recent_latencies_ms: list[float] = []
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+    def set_model(self, model_name: str, fast_model: str | None = None) -> None:
+        self.model = model_name
+        if fast_model is not None:
+            self.fast_model = fast_model or model_name
+
+    def metrics(self) -> dict:
+        avg_ms = sum(self.recent_latencies_ms) / len(self.recent_latencies_ms) if self.recent_latencies_ms else 0.0
+        return {
+            "provider": self.provider,
+            "model": self.model,
+            "fast_model": self.fast_model,
+            "total_requests": self.total_requests,
+            "total_errors": self.total_errors,
+            "avg_latency_ms": round(avg_ms, 1),
+            "breaker_open": self.breaker.is_open,
+        }
 
     async def health(self) -> dict:
         try:
@@ -72,25 +93,29 @@ class LLMClient:
             models = []
             if ok and self.provider == "ollama":
                 models = [m.get("name", "") for m in r.json().get("models", [])]
-            return {"reachable": ok, "provider": self.provider, "model": self.model, "available_models": models, "breaker_open": self.breaker.is_open}
+            return {
+                "reachable": ok,
+                "provider": self.provider,
+                "model": self.model,
+                "fast_model": self.fast_model,
+                "available_models": models,
+                "breaker_open": self.breaker.is_open,
+            }
         except Exception as ex:
             return {"reachable": False, "provider": self.provider, "model": self.model, "error": str(ex), "breaker_open": self.breaker.is_open}
 
-    async def generate_turn(self, messages: list[dict], choices=None) -> tuple[NPCTurnDecision, float]:
-        schema = NPC_TURN_JSON_SCHEMA
-        if choices:
-            schema = {"type":"object", "additionalProperties":False,
-                      "properties":{"action":{"type":"string","enum":choices},
-                                    "memory_note":{"type":"string"}},
-                      "required":["action","memory_note"]}
+    async def generate_turn(self, messages: list[dict], choices=None, use_fast_model: bool = False) -> tuple[NPCTurnDecision, float]:
+        schema = build_intention_schema(choices) if choices else NPC_TURN_JSON_SCHEMA
         if not self.breaker.allow():
             raise RuntimeError("Circuit breaker open: LLM backend temporarily unavailable")
 
+        chosen_model = self.fast_model if (use_fast_model and self.fast_model) else self.model
         t0 = time.perf_counter()
+        self.total_requests += 1
         try:
             if self.provider == "ollama":
                 payload = {
-                    "model": self.model,
+                    "model": chosen_model,
                     "messages": messages,
                     "stream": False,
                     "keep_alive": self.keep_alive,
@@ -105,9 +130,8 @@ class LLMClient:
                 resp.raise_for_status()
                 content = resp.json()["message"]["content"]
             else:
-                # OpenAI-compatible llama-server / vLLM endpoint
                 payload = {
-                    "model": self.model,
+                    "model": chosen_model,
                     "messages": messages,
                     "temperature": self.temperature,
                     "max_tokens": self.max_tokens,
@@ -125,9 +149,12 @@ class LLMClient:
                 raise ValueError("Invalid resident intention")
             decision = NPCTurnDecision.model_validate(raw)
             latency_ms = (time.perf_counter() - t0) * 1000.0
+            self.recent_latencies_ms.append(latency_ms)
+            self.recent_latencies_ms = self.recent_latencies_ms[-40:]
             self.breaker.record_success()
             return decision, latency_ms
         except Exception:
+            self.total_errors += 1
             self.breaker.record_failure()
             raise
 

@@ -59,6 +59,8 @@ namespace Echoverse.World
             public Life life;
             public Transform body;
             public Animator animator;
+            public string activeRequestId, currentReason, lastEmotion = "calm";
+            public List<string> activePlanSteps = new();
             public Transform head, arm, hand, basket, shoulder, elbow, wrist;
             public float restBlend,workClock,cycle,lookDown;
             public Vector3 counterDirection, fruitHome;
@@ -105,6 +107,7 @@ namespace Echoverse.World
             explorer=player;
             brain=gameObject.AddComponent<ValleyAI>();
             gameObject.AddComponent<LittleListener>();
+            if(!GetComponent<VillagePersistence>()) gameObject.AddComponent<VillagePersistence>();
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
@@ -625,6 +628,7 @@ namespace Echoverse.World
             bool gale=core.WindStrength>(sheltered?.72f:.86f);
             float caution=Mathf.Max(core.FogDensity,core.SurfaceIceCoverage,core.DustLevel);
             bool close=gale || rain>(sheltered?0.08f:0.23f) || core.TimeOfDayHours<6 || core.TimeOfDayHours>=21;
+            if(!paused) UpdateEconomy(dt);
             if(!paused) ShelterTalk(dt,close && sheltered && core.TimeOfDayHours>=6 &&
                 core.TimeOfDayHours<21 && core.LightningFlash<.1f);
             nextGreeting=Mathf.Max(0,nextGreeting-dt);
