@@ -45,7 +45,9 @@ namespace Echoverse.World
                 ankles[i]=System.Array.Find(bones,b=>b.name==side+"Foot");
                 irons[i]=Strap(side+" stirrup iron",bronze,9,.012f,true);
                 leathers[i]=Strap(side+" stirrup leather",leather,4,.031f);
-                cheeks[i]=Strap(side+" cheekpiece",leather,6,.021f);
+                cheeks[i]=Strap(side+" cheekpiece",leather,Stations+3,.019f);
+                buckles[i]=Strap(side+" bridle buckle",bronze,4,.004f,true);
+                tongues[i]=Strap(side+" buckle tongue",bronze,2,.003f);
                 bits[i]=Strap(side+" snaffle ring",bronze,20,.009f,true);
             }
             brow=Strap("Browband",leather,17,.023f);
@@ -150,7 +152,7 @@ namespace Echoverse.World
                 if(start.sqrMagnitude>.13f) continue;
                 for(int i=0;i<radii.Length;i++)
                 {
-                    float angle=i*Mathf.PI/16;
+                    float angle=radii.Length==2 ? i*Mathf.PI : i*Mathf.PI/16;
                     var ray=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);
                     var across=Vector3.Cross(axis,ray);
                     float denom=Vector3.Dot(step,across);
@@ -163,6 +165,47 @@ namespace Echoverse.World
             }
             for(int i=0;i<radii.Length;i++)
                 radii[i]=float.IsInfinity(radii[i])?fallback:radii[i]+.005f;
+        }
+
+        const int Stations = 14;
+        readonly float[,] cheekFit = new float[2, Stations + 1];
+        readonly LineRenderer[] buckles = new LineRenderer[2], tongues = new LineRenderer[2];
+
+        // A cheekpiece runs behind the eye. Measure its surface along the
+        // head-to-muzzle axis, independently for each side of the skull.
+        static Vector3 Centre(int k, Vector3 head, Vector3 muzzle, Vector3 axis, Vector3 crest)
+        {
+            float u = k / (float)Stations;
+            float height = Mathf.Lerp(.075f, -.026f, u) - .042f * Mathf.Sin(u * Mathf.PI);
+            return Vector3.Lerp(head - axis * .054f, muzzle - axis * .025f, u) + crest * height;
+        }
+
+        void FitCheeks(Vector3[] v, int[] triangles, Vector3 axis, Vector3 side, Vector3 crest)
+        {
+            var pair = new float[2];
+            for (int k = 0; k <= Stations; k++)
+            {
+                var origin = Centre(k, head.position, muzzle.position, axis, crest);
+                Section(v, triangles, origin, axis, -side, crest, pair, Mathf.Lerp(.13f,.086f,k/(float)Stations));
+                for (int i = 0; i < 2; i++) cheekFit[i,k] = pair[i] + .005f;
+            }
+        }
+
+        void FitBuckle(int i, Vector3 outward)
+        {
+            var line = cheeks[i];
+            var along = (line.GetPosition(7) - line.GetPosition(5)).normalized;
+            var across = Vector3.Cross(along, outward).normalized;
+            var p = line.GetPosition(6) + outward * .004f;
+            var a = along * .018f;
+            var b = across * .014f;
+            var rim = buckles[i];
+            rim.SetPosition(0, p-a-b);
+            rim.SetPosition(1, p-a+b);
+            rim.SetPosition(2, p+a+b);
+            rim.SetPosition(3, p+a-b);
+            tongues[i].SetPosition(0, p-a);
+            tongues[i].SetPosition(1, p+a+outward*.002f);
         }
 
         public void Pose()
@@ -181,6 +224,7 @@ namespace Echoverse.World
                 for(int j=0;j<vertices.Length;j++) vertices[j]=model.transform.TransformPoint(vertices[j]);
                 Section(vertices,triangles,snout,axis,side,crest,noseFit,.087f);
                 Section(vertices,triangles,poll,axis,side,crest,browFit,.143f);
+                FitCheeks(vertices,triangles,axis,side,crest);
                 Object.Destroy(mesh);
                 model=null;
             }
@@ -196,20 +240,19 @@ namespace Echoverse.World
             {
                 float sign=i==0?-1:1;
                 var outwards=side*sign;
-                var bit=muzzle.position+outwards*.087f-crest*.035f;
-                attachments[i]=bit-axis*.028f;
+                var bit=muzzle.position+outwards*Mathf.Max(.092f,cheekFit[i,Stations])-crest*.035f;
+                attachments[i]=bit-axis*.034f;
                 for(int k=0;k<20;k++)
                 {
                     float a=k*Mathf.PI/10;
                     bits[i].SetPosition(k,bit+.034f*(axis*Mathf.Cos(a)+crest*Mathf.Sin(a)));
                 }
                 var cheek=cheeks[i];
-                cheek.SetPosition(0,bit);
-                cheek.SetPosition(1,band.GetPosition(i==0?16:0));
-                cheek.SetPosition(2,head.position+axis*.21f+outwards*.129f);
-                cheek.SetPosition(3,brow.GetPosition(i==0?16:0));
-                cheek.SetPosition(4,head.position+outwards*.136f+crest*.063f);
-                cheek.SetPosition(5,head.position-axis*.105f+outwards*.09f+crest*.103f);
+                cheek.SetPosition(0,head.position-axis*.105f+outwards*.09f+crest*.103f);
+                for(int k=0;k<=Stations;k++)
+                    cheek.SetPosition(k+1,Centre(k,head.position,muzzle.position,axis,crest)+outwards*cheekFit[i,k]);
+                cheek.SetPosition(Stations+2,bit-axis*.023f+crest*.025f);
+                FitBuckle(i,outwards);
                 PlaceIron(i,sign);
             }
         }
@@ -251,6 +294,8 @@ namespace Echoverse.World
             Object.Destroy(leather);Object.Destroy(bronze);
             foreach(var line in irons) if(line) Object.Destroy(line.gameObject);
             foreach(var line in leathers) if(line) Object.Destroy(line.gameObject);
+            foreach(var line in buckles) if(line) Object.Destroy(line.gameObject);
+            foreach(var line in tongues) if(line) Object.Destroy(line.gameObject);
             foreach(var line in cheeks) if(line) Object.Destroy(line.gameObject);
             foreach(var line in bits) if(line) Object.Destroy(line.gameObject);
             if(brow) Object.Destroy(brow.gameObject);
