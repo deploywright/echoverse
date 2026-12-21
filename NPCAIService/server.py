@@ -193,6 +193,10 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
                 if msg_type == "world_event":
                     payload = WorldEventPayload.model_validate(data.get("payload", data))
                     asyncio.create_task(scheduler.dispatch_world_event(payload, emit=broadcast))
+                elif msg_type == "consider":
+                    async def reply(message):
+                        await ws.send_json(message)
+                    asyncio.create_task(scheduler.consider(data, reply))
                 elif msg_type == "converse":
                     req = ConverseRequest.model_validate(data)
                     world_ctx = {"weather": req.weather, "hour": req.hour, "season": req.season, "mood_score": req.mood_score}

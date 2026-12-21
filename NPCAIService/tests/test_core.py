@@ -153,3 +153,27 @@ def test_scheduler_fallback_when_llm_offline(tmp_path: Path) -> None:
         finally:
             await llm.aclose()
     asyncio.run(_run())
+
+def test_intentions_and_ending_a_chat(tmp_path: Path) -> None:
+    class Decider:
+        async def generate_turn(self, messages, choices=None):
+            if choices is not None:
+                assert "talk" not in choices
+                assert "fish" in choices and "wait" in choices
+                return NPCTurnDecision(action="wait", memory_note="I may wait."), 1
+            return NPCTurnDecision(action="leave", say="I've got to go."), 1
+
+    async def run():
+        profiles = load_profiles()
+        sched = ParallelConversationScheduler(profiles, NPCMemoryStore(profiles, tmp_path / "mem"),
+                                              Decider(), load_config())
+        events = []
+        async def emit(event):
+            events.append(event)
+        await sched.consider({"npc_id":"bell_vendor_1","request":"q"}, emit)
+        assert events[0]["action"] == "wait" and events[0]["request"] == "q"
+        assert not sched.stats()["active_npcs"]
+        await sched.run_conversation("bell_vendor_1", "bell_porter_1", "Chat", {}, turns=4, emit=emit)
+        assert len([e for e in events if e["type"] == "npc_line"]) == 1
+        assert events[-1]["type"] == "conversation_ended"
+    asyncio.run(run())

@@ -6,8 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 EmotionType = Literal["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed"]
-ActionType = Literal["work", "shelter", "gather", "inspect", "calm", "flee", "talk"]
-TargetLocationType = Literal["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay"]
+ActionType = Literal["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey"]
+TargetLocationType = Literal["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay", "river", "road"]
 SpeedModeType = Literal["idle", "walk", "hurry", "run"]
 GestureType = Literal["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face"]
 
@@ -22,11 +22,11 @@ NPC_TURN_JSON_SCHEMA: dict = {
         },
         "action": {
             "type": "string",
-            "enum": ["work", "shelter", "gather", "inspect", "calm", "flee", "talk"],
+            "enum": ["work", "shelter", "gather", "inspect", "calm", "flee", "talk", "fish", "stroll", "argue", "leave", "wave", "wait", "watch", "rest", "browse", "stretch", "visit_well", "survey"],
         },
         "target_location": {
             "type": "string",
-            "enum": ["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay"],
+            "enum": ["stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge", "stay", "river", "road"],
         },
         "speed_mode": {
             "type": "string",

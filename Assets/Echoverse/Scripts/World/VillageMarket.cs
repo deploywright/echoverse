@@ -88,6 +88,7 @@ namespace Echoverse.World
         readonly List<Resident> people = new();
         readonly List<Material> materials = new();
         WorldSimulationCore core;
+        ValleyAI brain;
         PlayerCharacterController explorer;
         bool sheltered;
         public bool SeekingShelter => sheltered;
@@ -101,7 +102,8 @@ namespace Echoverse.World
             var player = FindFirstObjectByType<PlayerCharacterController>();
             if (!player || !player.visualRoot) return;
             explorer=player;
-            gameObject.AddComponent<ValleyAI>();
+            brain=gameObject.AddComponent<ValleyAI>();
+            gameObject.AddComponent<LittleListener>();
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
@@ -469,6 +471,16 @@ namespace Echoverse.World
         {
             var p=Lookup(order?.npc_id);
             if(p==null || !float.IsFinite(order.duration_sec)) return false;
+            if(order.action=="fish" || order.action=="stroll" || order.action=="leave")
+            {
+                if(order.action=="leave") p.talkingTo=null;
+                Depart(p,order.action=="fish");
+            }
+            if(order.action=="argue") { order.gesture="point"; order.speed_mode="idle"; }
+            if(order.action=="watch") order.gesture="look_sky";
+            if(order.action=="wave") order.gesture="wave";
+            if(order.action=="stretch") order.gesture="shrug";
+            if(order.action=="survey") order.gesture="point";
             p.order=order;
             p.remaining=Mathf.Clamp(order.duration_sec,1,45);
             p.orderTime=0;
@@ -616,6 +628,7 @@ namespace Echoverse.World
             nextGreeting=Mathf.Max(0,nextGreeting-dt);
             ShieldingCount=0;
             AtCover=0;
+            Fishing=0;
             VendorsWorking=0;
             foreach(var person in people)
             {
@@ -633,6 +646,10 @@ namespace Echoverse.World
                 var body=person.body;
                 float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
                 bool directed=Navigate(person,dt,close,ref target,ref pace);
+                bool away=Travel(person,close,dt,ref target,ref pace);
+                directed|=away;
+                bool free=brain && brain.ResidentsOnline && !directed && !close;
+                if(free) target=body.position;
                 var peerTalking=Lookup(person.talkingTo);
                 if(peerTalking!=null && !close && person.order==null) target=body.position;
                 var delta=target-body.position;
@@ -643,7 +660,7 @@ namespace Echoverse.World
                 walking &= !waiting;
                 person.animator.speed=paused?0:walking?pace/(close?2.05f:1.43f):1;
                 person.animator.SetFloat("Speed",walking?(close?0.57f:0.42f):0,0.12f,dt);
-                if(paused) { if(close && delta.sqrMagnitude<=0.0025f) AtCover++; continue; }
+                if(paused) { if(close && !away && delta.sqrMagnitude<=0.0025f) AtCover++; continue; }
                 if(walking)
                 {
                     var p=body.position+course*Mathf.Min(dt*pace,delta.magnitude);
@@ -655,9 +672,10 @@ namespace Echoverse.World
                 {
                     var direction=Vector3.ProjectOnPlane(peerTalking.body.position-body.position,Vector3.up);
                     if(direction.sqrMagnitude>.01f) person.facing=direction.normalized;
-                    if(close) AtCover++;
+                    if(close && !away) AtCover++;
                 }
                 else if(person.wait>0) person.wait-=dt;
+                else if(away || free) { }
                 else if(close) { AtCover++; person.facing=(person.stop-person.stall).normalized; }
                 else if(directed)
                 {
@@ -709,7 +727,8 @@ namespace Echoverse.World
                     person.restBlend=Mathf.MoveTowards(person.restBlend,walking?0:.58f,dt*3);
                     rest.Pose(person,Mathf.Repeat(Time.time+person.phase,rest.duration),person.restBlend);
                     float work=0,grip=0;
-                    if(!walking && !close && !person.returning && person.trade==Trade.Vendor && person.cycle>0)
+                    bool atWork=person.order?.action=="work" && (body.position-person.stall).sqrMagnitude<.1f;
+                    if(!walking && !close && (atWork || (!free && !away && !person.returning)) && person.trade==Trade.Vendor && person.cycle>0)
                     {
                         person.workClock+=dt;
                         float t=Mathf.Max(0,person.workClock);
@@ -718,7 +737,7 @@ namespace Echoverse.World
                             person.workClock=t=0;
                             person.cycle=person.Range(3.1f,4.6f);
                         }
-                        work=Mathf.SmoothStep(0,1,Mathf.Min(t,Mathf.Min(person.wait,reach.duration-t))*4);
+                        work=Mathf.SmoothStep(0,1,Mathf.Min(t,Mathf.Min(atWork?person.remaining:person.wait,reach.duration-t))*4);
                         reach.Pose(person,t,work);
                         float phase=t/reach.duration;
                         grip=work*Mathf.SmoothStep(0,1,(phase-.18f)*10)*Mathf.SmoothStep(0,1,(.76f-phase)*9);
@@ -738,6 +757,7 @@ namespace Echoverse.World
                 }
                 float nod=React(person,dt,close,walking,rain);
                 nod+=Gesture(person);
+                CastLine(person);
                 if(person.partner!=null)
                 {
                     float stage=person.turn/person.duration;

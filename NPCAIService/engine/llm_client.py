@@ -76,7 +76,13 @@ class LLMClient:
         except Exception as ex:
             return {"reachable": False, "provider": self.provider, "model": self.model, "error": str(ex), "breaker_open": self.breaker.is_open}
 
-    async def generate_turn(self, messages: list[dict]) -> tuple[NPCTurnDecision, float]:
+    async def generate_turn(self, messages: list[dict], choices=None) -> tuple[NPCTurnDecision, float]:
+        schema = NPC_TURN_JSON_SCHEMA
+        if choices:
+            schema = {"type":"object", "additionalProperties":False,
+                      "properties":{"action":{"type":"string","enum":choices},
+                                    "memory_note":{"type":"string"}},
+                      "required":["action","memory_note"]}
         if not self.breaker.allow():
             raise RuntimeError("Circuit breaker open: LLM backend temporarily unavailable")
 
@@ -88,7 +94,7 @@ class LLMClient:
                     "messages": messages,
                     "stream": False,
                     "keep_alive": self.keep_alive,
-                    "format": NPC_TURN_JSON_SCHEMA,
+                    "format": schema,
                     "options": {
                         "temperature": self.temperature,
                         "num_predict": self.max_tokens,
@@ -107,7 +113,7 @@ class LLMClient:
                     "max_tokens": self.max_tokens,
                     "response_format": {
                         "type": "json_schema",
-                        "json_schema": {"name": "npc_turn", "strict": True, "schema": NPC_TURN_JSON_SCHEMA},
+                        "json_schema": {"name": "npc_turn", "strict": True, "schema": schema},
                     },
                 }
                 resp = await self._client.post(f"{self.base_url}/v1/chat/completions", json=payload)
@@ -115,6 +121,8 @@ class LLMClient:
                 content = resp.json()["choices"][0]["message"]["content"]
 
             raw = json.loads(content)
+            if choices and raw.get("action") not in choices:
+                raise ValueError("Invalid resident intention")
             decision = NPCTurnDecision.model_validate(raw)
             latency_ms = (time.perf_counter() - t0) * 1000.0
             self.breaker.record_success()

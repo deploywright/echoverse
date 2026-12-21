@@ -97,7 +97,7 @@ class ParallelConversationScheduler:
         speaker = self.profiles[speaker_id]
         partner = self.profiles[partner_id]
         state = self.memory.load(speaker_id)
-        query = f"{event_desc} {last_partner_line}".strip()
+        query = f"{partner['name']} {event_desc} {last_partner_line}".strip()
         memories = self.memory.retrieve(speaker_id, query, top_k=self.retrieve_top_k)
 
         messages = build_npc_messages(
@@ -191,6 +191,49 @@ class ParallelConversationScheduler:
             await emit(line_evt.model_dump())
         return line_evt
 
+    async def consider(self, data: dict, emit: EventCallback):
+        """Choose an intention. No scripted substitute on inference failure."""
+        who = data.get("npc_id")
+        if who not in self.profiles or who in self._active_npcs or self._slot_pool.empty():
+            return
+        peer = data.get("peer")
+        if peer not in self.profiles or peer == who or peer in self._active_npcs:
+            peer = None
+        self._active_npcs.add(who)
+        slot = self._slot_pool.get_nowait()
+        try:
+            profile = self.profiles[who]
+            state = self.memory.load(who)
+            nearby = self.profiles[peer]["name"] if peer else "nobody"
+            memories = self.memory.retrieve(who, nearby + " " + profile["trade"], top_k=4)
+            options = ["wait", "work", "shelter", "rest", "watch", "stretch", "browse",
+                       "stroll", "fish", "visit_well", "survey", "gather"]
+            if peer:
+                options.extend(["talk", "argue", "wave", "leave"])
+            if profile["settlement"] != "Bell Square":
+                options.remove("visit_well")
+            if data.get("walking"):
+                options = [a for a in options if a in ("wave","talk","argue","leave","wait")]
+            if data.get("sheltered"):
+                options = [a for a in options if a in ("rest","wait","watch","stretch","talk","wave","argue")]
+            messages = [
+                {"role":"system","content":"You are an independent village resident. Choose your own next action from the available actions, or wait. Do not repeat a routine mechanically. Consider memories, work, weather, mood, leisure and relationships. Only talk if you want to approach the nearby person. A dispute is verbal. Return JSON; memory_note is a short first-person intention, not a completed deed. No dialogue yet."},
+                {"role":"user","content":f"{profile}\nTime {data.get('hour')}, weather {data.get('weather')}, nearby: {nearby}. Mood {state.get('mood_score')}. Recent intent {state.get('current_action')}. Memories {memories}. Available: {options}"}]
+            choice, _ = await self.llm.generate_turn(messages, choices=options)
+            if choice.action not in options:
+                return
+            self.memory.append_memory(npc_id=who, text=f"Considered {choice.action}: {choice.memory_note}",
+                emotion=choice.emotion, action=choice.action, location=state.get("current_location","stall"),
+                mood_delta=0, partner_id=None, source="intention")
+            await emit({"type":"intention", "npc_id":who, "peer":peer, "action":choice.action,
+                        "reason":choice.memory_note, "request":data.get("request")})
+        except Exception:
+            logging.getLogger(__name__).exception("No intention for %s", who)
+        finally:
+            self._active_npcs.discard(who)
+            self._slot_pool.put_nowait(slot)
+            await emit({"type":"considered", "npc_id":who,"request":data.get("request")})
+
     async def run_conversation(
         self,
         npc_a: str,
@@ -234,6 +277,8 @@ class ParallelConversationScheduler:
                 )
                 lines.append(evt.model_dump())
                 last_line = evt.say
+                if evt.action == "leave":
+                    break
 
             # Build post-conversation consensus directives (separate from speech bubbles)
             # Latest turn per participant represents their final decided physical intent.
