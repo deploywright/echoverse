@@ -11,7 +11,7 @@ namespace Echoverse.World
         readonly Dictionary<Mesh,Mesh> shells=new();
         readonly List<Material> panes=new();
         readonly List<Light> entrances=new();
-        Material wood,stone,iron;
+        Material wood,stone,iron,garden;
         LivingValley valley;
         public int Homes {get;private set;}
 
@@ -53,7 +53,25 @@ namespace Echoverse.World
                 new(91,158,102,255),new(98,147,192,255)}[variant]);
             var plaster=Finish(valley.limewash,new Color32[]{new(222,217,195,255),new(224,201,166,255),
                 new(211,211,194,255),new(205,190,167,255)}[variant]);
-            var glass=Finish(null,new Color32(61,79,86,255),.75f);
+            var glass=Finish(null,new Color32(255,255,255,255),.62f);
+            var drapes=new Texture2D(256,192,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
+            owned.Add(drapes);
+            for(int y=0;y<192;y++)
+            for(int i=0;i<256;i++)
+            {
+                float u=i/255f,v=y/191f;
+                float side=Mathf.Min(u,1-u);
+                float drop=Mathf.Abs(v-.34f);
+                float pull=.12f+.026f*variant+.33f*drop*drop+.009f*Mathf.Sin(v*10);
+                float fold=.76f+.17f*Mathf.Cos(120*(side-.16f*drop*drop))+.05f*Mathf.Sin(207*side);
+                Color shade=Color.Lerp(new Color(.105f,.094f,.079f),new Color(.31f,.39f,.45f),v);
+                Color linen=new Color(.62f,.55f,.425f)*fold;
+                Color pixel=Color.Lerp(shade,linen,Mathf.SmoothStep(0,1,(pull-side)*180));
+                pixel.a=1;
+                drapes.SetPixel(i,y,pixel);
+            }
+            drapes.Apply(true,true);
+            glass.mainTexture=drapes;
             // A soft vertical falloff avoids a single flat colour behind every pane.
             var light=new Texture2D(32,32,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
             for(int y=0;y<32;y++)
@@ -115,6 +133,8 @@ namespace Echoverse.World
             float wall=deep?2.93f:2.03f;
             float x=deep?-.09f:0;
             Bay(frame,x,wall,variant);
+            if(variant%2==0) Plant(frame,new Vector3(x,2.89f,wall+.60f),variant,
+                Mathf.RoundToInt(root.position.x*101+root.position.z*73));
             var pivot=root.Find("IntegratedDoorPivot");
             if(pivot)
             {
@@ -171,7 +191,7 @@ namespace Echoverse.World
             owned.Add(mesh);
             go.GetComponent<MeshFilter>().sharedMesh=mesh;
             go.GetComponent<MeshRenderer>().sharedMaterials=parts.door?
-                new[]{wood,paint,iron}:new[]{wood,paint,iron,glass,stone};
+                new[]{wood,paint,iron}:parts.planted?new[]{wood,paint,iron,glass,stone,garden}:new[]{wood,paint,iron,glass,stone};
         }
 
         void Update()
@@ -235,7 +255,56 @@ namespace Echoverse.World
                 Part(2,0,.885f-.061f*i,-.268f+.247f*i,2.07f,.046f,.29f,14);
             Part(0,0,.69f,.267f,2.09f,.11f,.074f);
             if(variant%2==0)
-                Part(1,0,-.54f,.24f,1.58f,.18f,.18f);
+                {
+                    Part(1,0,-.58f,.24f,1.58f,.18f,.18f);
+                    Part(0,0,-.495f,.24f,1.62f,.031f,.21f);
+                    for(int s=-1;s<=1;s+=2) Part(2,s*.55f,-.56f,.334f,.034f,.22f,.021f);
+                }
+        }
+
+        // One colour strip and one submesh per planted window, no per-flower objects.
+        void Plant(Joinery p,Vector3 origin,int variant,int seed)
+        {
+            if(!garden)
+            {
+                garden=Finish(null,new Color32(255,255,255,255),.12f);
+                garden.SetFloat("_Cull",0);
+                var palette=new Texture2D(8,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+                palette.SetPixels32(new Color32[]{new(44,72,32,255),new(73,107,43,255),
+                    new(116,142,61,255),new(151,36,36,255),new(229,67,48,255),
+                    new(244,194,76,255),new(245,223,173,255),new(180,87,67,255)});
+                palette.Apply(false,true);
+                owned.Add(palette);
+                garden.mainTexture=palette;
+            }
+            var rng=new System.Random(seed);
+            float R(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
+            for(int i=0;i<24;i++)
+            {
+                var basePoint=origin+new Vector3(R(-.72f,.72f),0,R(-.05f,.06f));
+                var tip=basePoint+new Vector3(R(-.085f,.085f),R(.12f,.36f),R(.03f,.14f));
+                p.Blade(basePoint,tip,Vector3.right*.006f,0);
+                for(int j=0;j<7;j++)
+                {
+                    var start=Vector3.Lerp(basePoint,tip,R(.09f,.78f));
+                    var direction=new Vector3(R(-1,1),R(-.85f,.56f),R(.18f,.9f)).normalized;
+                    var width=Vector3.Cross(direction,Vector3.forward).normalized*R(.024f,.058f);
+                    var mid=start+direction*.074f+Vector3.up*.025f;
+                    p.Blade(start,mid,mid+direction*.086f-Vector3.up*.067f,width,rng.Next(3));
+                }
+                for(int j=0;j<5;j++)
+                {
+                    var center=tip+new Vector3(R(-.046f,.046f),R(-.039f,.037f),R(-.025f,.025f));
+                    int tint=variant==0?rng.Next(3,5):rng.Next(5,7);
+                    for(int k=0;k<5;k++)
+                    {
+                        float a=k*1.257f+j;
+                        var ray=new Vector3(Mathf.Sin(a),Mathf.Cos(a),R(-.32f,.35f));
+                        p.Blade(center,center+ray*.021f,center+ray*.03f+Vector3.forward*.007f,
+                            new Vector3(ray.y,-ray.x,0)*.014f,tint);
+                    }
+                }
+            }
         }
 
         // Batch trim into a mesh per moving part. UVs follow the long axis of each board.
@@ -243,7 +312,17 @@ namespace Echoverse.World
         {
             readonly List<Vector3> vertices=new();
             readonly List<Vector2> uv=new();
-            readonly List<int>[] triangles={new(),new(),new(),new(),new()};
+            readonly List<int>[] triangles={new(),new(),new(),new(),new(),new()};
+            public bool planted=>triangles[5].Count>0;
+            public void Blade(Vector3 a,Vector3 b,Vector3 width,int tint)
+                =>Blade(a,(a+b)*.5f,b,width,tint);
+            public void Blade(Vector3 a,Vector3 mid,Vector3 b,Vector3 width,int tint)
+            {
+                int n=vertices.Count;
+                vertices.Add(a);vertices.Add(mid-width);vertices.Add(b);vertices.Add(mid+width);
+                for(int i=0;i<4;i++) uv.Add(new Vector2((tint+.5f)/8,.5f));
+                triangles[5].AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+            }
             public bool door=>triangles[4].Count==0;
             public void Box(int slot,Vector3 center,Vector3 size,float pitch=0)
             {
@@ -270,7 +349,7 @@ namespace Echoverse.World
             {
                 var m=new Mesh{name=label};
                 m.SetVertices(vertices);m.SetUVs(0,uv);
-                m.subMeshCount=door?3:5;
+                m.subMeshCount=door?3:planted?6:5;
                 for(int i=0;i<m.subMeshCount;i++) m.SetTriangles(triangles[i],i);
                 m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
                 return m;
