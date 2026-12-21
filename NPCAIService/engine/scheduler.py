@@ -72,7 +72,8 @@ class ParallelConversationScheduler:
         for st in settlements:
             members = [nid for nid in self.by_settlement[st] if nid not in used and (now - self._last_npc_time.get(nid, -1e9)) >= self.npc_cooldown_sec]
             if len(members) >= 2:
-                # Prefer pairing same-stall neighbors when available
+                # Stable ties retain stall order, but later events include quieter residents.
+                members.sort(key=lambda nid: self._last_npc_time.get(nid, -1.0))
                 a, b = members[0], members[1]
                 pairs.append((a, b))
                 used.add(a)

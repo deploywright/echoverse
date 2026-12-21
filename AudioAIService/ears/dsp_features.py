@@ -173,6 +173,12 @@ class EnergyVAD:
         self.game_audio_level = 0.0
         self.echo_guard_margin = 0.14
 
+    def discard_pending(self) -> None:
+        self._preroll.clear()
+        self._active.clear()
+        self._in_segment = self._long_silence_fired = False
+        self._silence_count = self._idle_silence_count = 0
+
     def effective_threshold(self) -> float:
         return self.rms_threshold + self.game_audio_level * self.echo_guard_margin
 

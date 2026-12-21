@@ -192,6 +192,19 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
     clients: set[WebSocket] = set()
     mic = MicrophoneStream(sample_rate=engine.sr, frame_ms=int(cfg["vad"].get("frame_ms", 30)))
     stop_event = asyncio.Event()
+    owner = None
+    generation = 0
+
+    def mute():
+        nonlocal owner, generation
+        owner = None
+        generation += 1
+        engine.mode = "muted"
+        engine.ptt_active = False
+        mic.stop()
+        engine.vad.discard_pending()
+        while not mic.frames.empty():
+            mic.frames.get_nowait()
 
     async def broadcast(payload: dict) -> None:
         if not clients:
@@ -232,19 +245,23 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
             if engine.mode == "mic_ptt" and not engine.ptt_active:
                 continue
 
+            session = generation
             now = time.monotonic()
             if now - last_emit >= emit_interval:
                 last_emit = now
                 lvl = compute_level(frame, engine.sr)
                 await broadcast(lvl.to_dict(source="mic"))
 
+            if session != generation:
+                continue
             event_kind, seg = engine.vad.push_frame(frame)
             if event_kind == "long_silence":
                 dec = engine.router.route_long_silence(source="mic")
                 await broadcast(dec.to_dict())
             elif event_kind == "segment" and seg is not None:
                 dec = await asyncio.to_thread(engine.analyze_segment, seg, "mic", True)
-                await broadcast(dec.to_dict())
+                if session == generation:
+                    await broadcast(dec.to_dict())
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -283,6 +300,7 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
+        nonlocal owner
         await ws.accept()
         clients.add(ws)
         await ws.send_text(json.dumps(engine.status_dict()))
@@ -293,7 +311,13 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
                 msg_type = data.get("type", "")
                 if msg_type == "set_mode":
                     mode = str(data.get("mode", "muted"))
-                    if mode in ("muted", "mic_vad", "mic_ptt"):
+                    if mode == "muted":
+                        mute()
+                    elif mode in ("mic_vad", "mic_ptt"):
+                        if owner is not None and owner is not ws:
+                            await ws.send_json({"type": "error", "message": "Microphone in use"})
+                            continue
+                        owner = ws
                         engine.mode = mode
                     if "sensitivity" in data:
                         sens = float(np.clip(float(data["sensitivity"]), 0.05, 1.0))
@@ -321,7 +345,11 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
                 elif msg_type == "ping":
                     await ws.send_text(json.dumps({"type": "pong", "mood_score": engine.router.mood_score}))
         except WebSocketDisconnect:
+            pass
+        finally:
             clients.discard(ws)
+            if owner is ws:
+                mute()
 
     return app
 
