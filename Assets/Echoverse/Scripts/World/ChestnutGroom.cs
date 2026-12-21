@@ -55,6 +55,7 @@ namespace Echoverse.World
                 vertices[i]=p;
             }
             coat.vertices=vertices;
+            coat.SetUVs(3,new List<Vector3>(vertices));
             coat.uv=uv;
             coat.subMeshCount=2;
             coat.SetTriangles(surface,0);
@@ -82,6 +83,10 @@ namespace Echoverse.World
             cornea.EnableKeyword("_EMISSION");
             body.sharedMesh=coat;
             body.sharedMaterials=new[]{body.sharedMaterial,cornea};
+            var markings=new MaterialPropertyBlock();
+            body.GetPropertyBlock(markings,0);
+            markings.SetFloat("_BayMarkings",1);
+            body.SetPropertyBlock(markings,0);
         }
         PlayerCharacterController rider;
         Transform nose, horse;

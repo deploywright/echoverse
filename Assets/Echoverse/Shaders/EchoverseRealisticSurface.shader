@@ -3,6 +3,7 @@ Shader "Echoverse/RealisticSurfacePBR"
     Properties
     {
         _BaseMap         ("Albedo (RGB)", 2D) = "white" {}
+        [HideInInspector] _BayMarkings ("Bay coat markings", Float) = 0
         [HideInInspector] _ClothDye ("Market coat dye", Color) = (0,0,0,0)
         _BaseColor       ("Base Tint", Color) = (1, 1, 1, 1)
         _BumpMap         ("NormalGL", 2D) = "bump" {}
@@ -46,6 +47,7 @@ Shader "Echoverse/RealisticSurfacePBR"
                 float3 normalOS   : NORMAL;
                 float4 tangentOS  : TANGENT;
                 float2 uv         : TEXCOORD0;
+                float3 rest : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -58,6 +60,7 @@ Shader "Echoverse/RealisticSurfacePBR"
                 float3 bitangentWS : TEXCOORD3;
                 float2 uv          : TEXCOORD4;
                 float  fogCoord    : TEXCOORD5;
+                float3 rest : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -69,6 +72,7 @@ Shader "Echoverse/RealisticSurfacePBR"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _ClothDye;
+                float _BayMarkings;
                 half4 _EmissionColor;
                 float4 _Tiling;
                 float _BumpScale;
@@ -112,6 +116,7 @@ Shader "Echoverse/RealisticSurfacePBR"
                 OUT.normalWS = vni.normalWS;
                 OUT.tangentWS = vni.tangentWS;
                 OUT.bitangentWS = vni.bitangentWS;
+                OUT.rest = IN.rest;
                 OUT.uv = IN.uv * _Tiling.xy + _Tiling.zw;
                 OUT.fogCoord = ComputeFogFactor(vpi.positionCS.z);
                 return OUT;
@@ -172,6 +177,32 @@ Shader "Echoverse/RealisticSurfacePBR"
                 }
 
                 half smoothness = saturate((1.0h - rough) * (half)_Smoothness * 1.45h);
+                // Bind-space markings follow skinning without breaking across UV islands.
+                UNITY_BRANCH if (_BayMarkings > .5)
+                {
+                    float3 p = IN.rest;
+                    float2 flank = float2(p.z + .39*p.x, p.y + .22*p.x);
+                    float patches = vnoise(flank*17) - .5;
+                    float2 grain = float2(flank.x + .58*flank.y, flank.y - .58*flank.x);
+                    float fibre = (vnoise(grain*float2(112,660))-.5) *
+                        (1-smoothstep(.001,.006,length(fwidth(flank))));
+                    float points = 1-smoothstep(.26,.77,p.y + .09*patches);
+                    float muzzle = smoothstep(1.364,1.48,p.z)* (1-smoothstep(1.54,1.67,p.y));
+                    albedo *= lerp(half3(1.22,.93,.79),half3(.49,.51,.55),max(points,muzzle));
+                    albedo *= 1+.29*patches+.38*fibre;
+                    smoothness = saturate(smoothness+.09+.07*patches+.12*muzzle);
+
+                    float2 face = float2(p.x, p.y-.55*(p.z-1.36));
+                    float edge = (vnoise(face*89)-.5)*.009 + (vnoise(face*269)-.5)*.003;
+                    float axis = p.x+.005*sin(face.y*48)+edge;
+                    float star = length(float2(axis,(face.y-1.78)*.58))-.028;
+                    float stripe = abs(axis)-.007-.008*smoothstep(1.57,1.76,face.y);
+                    stripe = max(stripe,max(1.553-face.y,face.y-1.78));
+                    float mark = min(star,stripe)+edge*.46;
+                    float aa = max(.001,fwidth(mark));
+                    float white = (1-smoothstep(-aa,aa,mark))*smoothstep(1.27,1.32,p.z);
+                    albedo = lerp(albedo,half3(.63,.56,.45)*(1+.25*patches+.38*fibre),white);
+                }
 
                 // Rain wetness darkening + damp specular highlights
                 float wet = _ValleyWetness * saturate(N.y * 0.65 + 0.35);
