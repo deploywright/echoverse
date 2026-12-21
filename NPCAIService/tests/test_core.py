@@ -84,6 +84,10 @@ class FakeParallelLLM(LLMClient):
                 emotion="urgent",
                 action="shelter",
                 target_location="awning",
+                speed_mode="run",
+                gesture="carry",
+                stay_with_partner=True,
+                urgency=0.88,
                 mood_delta=-6,
                 memory_note="Moved apples beneath awning as rain started.",
             ), self.delay_sec * 1000.0
@@ -104,6 +108,22 @@ def test_scheduler_runs_3_settlements_in_parallel(tmp_path: Path) -> None:
             assert fake.peak_in_flight == 3  # All 3 settlements executed concurrently!
             used_slots = {ln["slot_id"] for conv in res["conversations"] for ln in conv["lines"]}
             assert used_slots == {0, 1, 2}
+            for conv in res["conversations"]:
+                outcome = conv["outcome"]
+                assert outcome["type"] == "conversation_outcome"
+                assert len(outcome["directives"]) == 2
+                assert outcome["agreed_plan"]
+                for d in outcome["directives"]:
+                    assert d["free_steering"] is True
+                    assert d["speed_mode"] == "run"
+                    assert d["gesture"] == "carry"
+                # Exactly one leads and one follows (no mutual follow deadlock or target swap!)
+                follows = [d["follow_npc_id"] for d in outcome["directives"] if d["follow_npc_id"] is not None]
+                assert len(follows) == 1
+                assert len({d["target_location"] for d in outcome["directives"]}) == 1
+            # Confirm agreed plan persisted to both NPC memories
+            m_a = store.load("bell_vendor_1")
+            assert any("Agreed plan:" in m["text"] for m in m_a["memories"])
         finally:
             await fake.aclose()
     asyncio.run(_run())

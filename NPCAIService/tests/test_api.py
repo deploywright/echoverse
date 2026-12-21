@@ -27,6 +27,10 @@ def test_http_and_websocket_roundtrip_with_fallback(tmp_path: Path) -> None:
         assert r.status_code == 200
         data = r.json()
         assert len(data["conversations"]) == 3
+        for conv in data["conversations"]:
+            assert conv["outcome"]["type"] == "conversation_outcome"
+            assert len(conv["outcome"]["directives"]) == 2
+            assert all(d["free_steering"] is True for d in conv["outcome"]["directives"])
 
         mem = client.get("/npcs/bell_vendor_1/memory").json()
         assert len(mem["memories"]) >= 3

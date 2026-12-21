@@ -13,8 +13,12 @@ INVARIANT_SYSTEM_PREFIX = (
     "- React directly to the event, weather, and what your neighbor just said.\n"
     "- 'action': pick one physically sensible behavior (work, shelter, gather, inspect, calm, flee, talk).\n"
     "- 'target_location': pick one place (stall, awning, square, home, windmill, orchard, well, bridge, stay).\n"
-    "- 'mood_delta': integer -25..25 reflecting how this moment affects your mood.\n"
-    "- 'memory_note': one short factual sentence (max 14 words) summarizing what happened to remember later."
+    "- 'speed_mode': physical pace (idle, walk, hurry, run).\n"
+    "- 'gesture': body cue while speaking/acting (none, nod, wave, point, shrug, look_sky, carry, shield_face).\n"
+    "- 'stay_with_partner': true if you decide to move/stay together with your neighbor; false to split up.\n"
+    "- 'urgency': float 0.0..1.0 indicating how strongly this overrides normal routine.\n"
+    "- 'mood_delta': signed integer -25..25 (negative for fear/danger/annoyance/storm stress; positive for calm/joy/relief/celebration).\n"
+    "- 'memory_note': one short factual sentence (max 14 words) summarizing what you decided to remember later."
 )
 
 

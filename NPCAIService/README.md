@@ -33,9 +33,14 @@ python server.py
 - `POST /event` — Broadcast a world/audio event (`event`, `settlement`, `weather`, `hour`, `season`, `mood_score`, `trigger_source`, `user_said_summary`, `turns`) → runs parallel conversations across affected settlements.
 - `POST /converse` — Explicit 2-NPC conversation (`npc_a`, `npc_b`, `event`, `turns`).
 - `POST /turn` — Single NPC turn decision.
-- `WS /ws` — Streams `service_status`, `conversation_started`, `npc_line`, and `conversation_ended` JSON events for overhead bubbles & subtitles.
+- `WS /ws` — Streams `service_status`, `conversation_started`, `npc_line` (overhead bubble + per-turn `directive`), `conversation_outcome` (post-exchange consensus physical directives), and `conversation_ended`.
 
-### Example `npc_line` Event
+### Movement Autonomy & Consensus Protocol
+- Low-level left/right steering and obstacle avoidance remain **100% owned by Unity** (`free_steering: true` on every directive).
+- Every `npc_line` carries a high-level `directive` (`action`, `target_location`, `speed_mode`: `idle|walk|hurry|run`, `gesture`: `none|nod|wave|point|shrug|look_sky|carry|shield_face`, `look_at_npc_id`, `follow_npc_id`, `urgency`, `duration_sec`).
+- When a conversation ends, `NPCAIService` emits a separate **`conversation_outcome`** event containing `agreed_plan`, `mood_shift`, and one final `MovementDirective` per participant (also stored into both NPCs' memories) so dialogue and physical execution stay cleanly decoupled.
+
+### Example `npc_line` & `conversation_outcome` Events
 ```json
 {
   "type": "npc_line",
@@ -51,9 +56,26 @@ python server.py
   "emotion": "urgent",
   "action": "shelter",
   "target_location": "awning",
+  "speed_mode": "hurry",
+  "gesture": "carry",
+  "stay_with_partner": true,
+  "urgency": 0.85,
   "mood_score": -10,
   "mood_delta": -10,
   "memory_note": "Told Jakob to shelter apples before storm.",
+  "directive": {
+    "npc_id": "bell_vendor_1",
+    "action": "shelter",
+    "target_location": "awning",
+    "speed_mode": "hurry",
+    "gesture": "carry",
+    "look_at_npc_id": "bell_porter_1",
+    "follow_npc_id": "bell_porter_1",
+    "urgency": 0.85,
+    "duration_sec": 26.7,
+    "free_steering": true,
+    "reason": "Told Jakob to shelter apples before storm."
+  },
   "latency_ms": 640.2,
   "used_fallback": false,
   "slot_id": 0
@@ -68,10 +90,9 @@ python benchmark_parallel.py
 
 ## Measured Local Benchmark (`RTX 4070 Laptop 8 GB`, `qwen3:4b-instruct`, `OLLAMA_NUM_PARALLEL=3`, `q8_0` KV)
 
-- **Test suite (`pytest -v`):** `7/7 passed` (`7.58 s`)
+- **Test suite (`pytest -v`):** `7/7 passed` (`9.24 s`)
 - **VRAM footprint:** `3,702 MiB` used / **`4,247 MiB` free** for Unity (`~3.15 GiB` delta above idle)
-- **Warmup:** `9.28 s` (first load)
-- **Concurrent Scaling (0 fallbacks, 100% strict JSON Schema):**
-  - `1` slot (`2` turns): `wall = 3.38 s` (`0.59 turns/s`)
-  - `2` slots (`4` turns): `wall = 3.87 s` (`1.03 turns/s`, **1.75×** throughput)
-  - `3` slots (`6` turns): `wall = 4.67 s` (`1.29 turns/s`, **2.19×** throughput)
+- **Concurrent Scaling with Full Movement Directives & Consensus Outcome (0 fallbacks, 100% strict JSON Schema):**
+  - `1` slot (`2` turns): `wall = 4.58 s` (`0.44 turns/s`)
+  - `2` slots (`4` turns): `wall = 5.39 s` (`0.74 turns/s`, **1.68×** throughput)
+  - `3` slots (`6` turns): `wall = 6.60 s` (`0.91 turns/s`, **2.07×** throughput)

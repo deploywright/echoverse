@@ -134,6 +134,10 @@ def deterministic_fallback_turn(speaker: dict, event_desc: str, weather: str) ->
             emotion="urgent",
             action="shelter",
             target_location="awning",
+            speed_mode="run",
+            gesture="shield_face",
+            stay_with_partner=True,
+            urgency=0.92,
             mood_delta=-10,
             memory_note=f"Took cover during {weather or 'storm'}.",
         )
@@ -143,6 +147,10 @@ def deterministic_fallback_turn(speaker: dict, event_desc: str, weather: str) ->
             emotion="wary",
             action="shelter",
             target_location="awning",
+            speed_mode="hurry",
+            gesture="carry",
+            stay_with_partner=False,
+            urgency=0.68,
             mood_delta=-5,
             memory_note=f"Sheltered wares during {weather or 'bad weather'}.",
         )
@@ -152,6 +160,10 @@ def deterministic_fallback_turn(speaker: dict, event_desc: str, weather: str) ->
             emotion="happy",
             action="gather",
             target_location="square",
+            speed_mode="walk",
+            gesture="look_sky",
+            stay_with_partner=True,
+            urgency=0.55,
             mood_delta=10,
             memory_note="Watched a bright celebration in the valley.",
         )
@@ -160,6 +172,10 @@ def deterministic_fallback_turn(speaker: dict, event_desc: str, weather: str) ->
         emotion="calm",
         action="work",
         target_location="stall",
+        speed_mode="walk",
+        gesture="none",
+        stay_with_partner=False,
+        urgency=0.2,
         mood_delta=0,
         memory_note=f"Checked the sky near {speaker['settlement']}.",
     )

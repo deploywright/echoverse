@@ -10,7 +10,7 @@ from typing import Awaitable, Callable
 from engine.llm_client import LLMClient, deterministic_fallback_turn
 from engine.memory_store import NPCMemoryStore
 from engine.prompt_builder import build_npc_messages, clamp_bubble_line
-from engine.schemas import NPCLineEvent, WorldEventPayload
+from engine.schemas import ConversationOutcomeEvent, MovementDirective, NPCLineEvent, WorldEventPayload
 
 EventCallback = Callable[[dict], Awaitable[None]]
 
@@ -122,6 +122,13 @@ class ParallelConversationScheduler:
         finally:
             self._slot_pool.put_nowait(slot_id)
 
+        # Prevent small models from emitting positive mood deltas for negative emotions (e.g., scared/annoyed)
+        mood_delta = int(decision.mood_delta)
+        if decision.emotion in ("scared", "annoyed", "wary", "urgent") and mood_delta > 0:
+            mood_delta = -min(mood_delta, 15)
+        elif decision.emotion == "happy" and mood_delta < 0:
+            mood_delta = abs(mood_delta)
+
         say = clamp_bubble_line(decision.say, max_words=self.max_say_words)
         updated = self.memory.append_memory(
             npc_id=speaker_id,
@@ -129,12 +136,27 @@ class ParallelConversationScheduler:
             emotion=decision.emotion,
             action=decision.action,
             location=decision.target_location,
-            mood_delta=decision.mood_delta,
+            mood_delta=mood_delta,
             partner_id=partner_id,
             source="conversation",
         )
         self._last_npc_time[speaker_id] = time.monotonic()
         self.total_turns += 1
+
+        duration_sec = round(8.0 + float(decision.urgency) * 22.0, 1)
+        directive = MovementDirective(
+            npc_id=speaker_id,
+            action=decision.action,
+            target_location=decision.target_location,
+            speed_mode=decision.speed_mode,
+            gesture=decision.gesture,
+            look_at_npc_id=partner_id,
+            follow_npc_id=partner_id if decision.stay_with_partner else None,
+            urgency=round(float(decision.urgency), 2),
+            duration_sec=duration_sec,
+            free_steering=True,
+            reason=decision.memory_note or f"{decision.action} -> {decision.target_location}",
+        )
 
         line_evt = NPCLineEvent(
             conversation_id=conversation_id,
@@ -149,9 +171,14 @@ class ParallelConversationScheduler:
             emotion=decision.emotion,
             action=decision.action,
             target_location=decision.target_location,
+            speed_mode=decision.speed_mode,
+            gesture=decision.gesture,
+            stay_with_partner=decision.stay_with_partner,
+            urgency=round(float(decision.urgency), 2),
             mood_score=updated["mood_score"],
-            mood_delta=decision.mood_delta,
+            mood_delta=mood_delta,
             memory_note=decision.memory_note,
+            directive=directive,
             latency_ms=round(latency_ms, 1),
             used_fallback=used_fallback,
             slot_id=slot_id,
@@ -187,6 +214,7 @@ class ParallelConversationScheduler:
 
         lines: list[dict] = []
         last_line = ""
+        outcome_payload: dict | None = None
         try:
             for i in range(n_turns):
                 speaker_id = npc_a if i % 2 == 0 else npc_b
@@ -203,6 +231,81 @@ class ParallelConversationScheduler:
                 )
                 lines.append(evt.model_dump())
                 last_line = evt.say
+
+            # Build post-conversation consensus directives (separate from speech bubbles)
+            # Latest turn per participant represents their final decided physical intent.
+            latest_by_npc: dict[str, dict] = {}
+            total_mood_shift = 0
+            for ln in lines:
+                latest_by_npc[ln["npc_id"]] = ln
+                total_mood_shift += int(ln.get("mood_delta", 0))
+
+            directives: list[MovementDirective] = []
+            plan_parts: list[str] = []
+            parsed_dirs: dict[str, MovementDirective] = {}
+            for pid in (npc_a, npc_b):
+                ln = latest_by_npc.get(pid)
+                if ln and ln.get("directive"):
+                    parsed_dirs[pid] = MovementDirective.model_validate(ln["directive"])
+
+            # Converge shared destination cleanly (never cross-swap targets when both stay together!)
+            da, db = parsed_dirs.get(npc_a), parsed_dirs.get(npc_b)
+            if da and db and da.follow_npc_id == npc_b and db.follow_npc_id == npc_a:
+                safe_locs = {"awning", "home", "well", "square"}
+                if da.target_location in safe_locs and db.target_location not in safe_locs:
+                    shared_loc = da.target_location
+                elif db.target_location in safe_locs and da.target_location not in safe_locs:
+                    shared_loc = db.target_location
+                else:
+                    # Pick the higher-urgency speaker's non-'stay' destination (tie-break: initiator npc_a)
+                    lead = db if db.urgency > da.urgency else da
+                    other = da if lead is db else db
+                    shared_loc = lead.target_location if lead.target_location != "stay" else other.target_location
+                da.target_location = shared_loc
+                db.target_location = shared_loc
+                # One leads and one follows cleanly (prevents mutual follow deadlock in Unity!)
+                if db.urgency > da.urgency:
+                    db.follow_npc_id = None
+                else:
+                    da.follow_npc_id = None
+            elif da and db and da.follow_npc_id == npc_b and db.target_location != "stay":
+                da.target_location = db.target_location
+            elif da and db and db.follow_npc_id == npc_a and da.target_location != "stay":
+                db.target_location = da.target_location
+
+            for pid in (npc_a, npc_b):
+                d = parsed_dirs.get(pid)
+                if not d:
+                    continue
+                directives.append(d)
+                plan_parts.append(f"{self.profiles[pid]['name']}: {d.action}->{d.target_location} ({d.speed_mode})")
+
+            outcome = ConversationOutcomeEvent(
+                conversation_id=conv_id,
+                settlement=self.profiles[npc_a]["settlement"],
+                participants=[npc_a, npc_b],
+                agreed_plan="; ".join(plan_parts),
+                mood_shift=total_mood_shift,
+                event_context=event_desc,
+                directives=directives,
+            )
+            outcome_payload = outcome.model_dump()
+
+            # Save the agreed physical outcome briefly into both participants' memories
+            if outcome.agreed_plan:
+                for pid in (npc_a, npc_b):
+                    self.memory.append_memory(
+                        npc_id=pid,
+                        text=f"Agreed plan: {outcome.agreed_plan}",
+                        emotion="calm",
+                        action=latest_by_npc[pid]["action"] if pid in latest_by_npc else "talk",
+                        location=latest_by_npc[pid]["target_location"] if pid in latest_by_npc else "stay",
+                        mood_delta=0,
+                        source="outcome",
+                    )
+
+            if emit is not None:
+                await emit(outcome_payload)
         finally:
             self._active_npcs.discard(npc_a)
             self._active_npcs.discard(npc_b)
@@ -214,7 +317,12 @@ class ParallelConversationScheduler:
                     "turns": len(lines),
                 })
 
-        return {"conversation_id": conv_id, "participants": [npc_a, npc_b], "lines": lines}
+        return {
+            "conversation_id": conv_id,
+            "participants": [npc_a, npc_b],
+            "lines": lines,
+            "outcome": outcome_payload,
+        }
 
     async def dispatch_world_event(
         self,

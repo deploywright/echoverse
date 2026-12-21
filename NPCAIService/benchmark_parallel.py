@@ -44,7 +44,9 @@ async def run_batch(n_parallel: int) -> None:
             print(f"\n=== PARALLEL SLOTS = {n_parallel} | {total_turns} turns | wall={wall_s:.2f}s | {total_turns/wall_s:.2f} turns/s | fallbacks={fallbacks} ===")
             for r in results:
                 for ln in r["lines"]:
-                    print(f"  [slot {ln['slot_id']}] {ln['npc_name']} ({ln['emotion']}/{ln['action']}->{ln['target_location']}) {ln['latency_ms']:.0f}ms: \"{ln['say']}\"")
+                    print(f"  [slot {ln['slot_id']}] {ln['npc_name']} ({ln['emotion']}/{ln['action']}->{ln['target_location']} {ln['speed_mode']}/{ln['gesture']} u={ln['urgency']}) {ln['latency_ms']:.0f}ms: \"{ln['say']}\"")
+                if r.get("outcome"):
+                    print(f"  [OUTCOME] {r['outcome']['agreed_plan']} (mood_shift={r['outcome']['mood_shift']})")
         finally:
             await llm.aclose()
 
