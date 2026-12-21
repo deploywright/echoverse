@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **822** (`818` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **831** (`827` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -826,3 +826,12 @@ Total Indexed Items: **822** (`818` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-820` | `20261221_213134_VISUAL_ORIGINAL_Banks_b0d0b66.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `b0d0b66` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
 | `DF-821` | `20261221_213134_VISUAL_ORIGINAL_Pool_b0d0b66.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `b0d0b66` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
 | `DF-822` | `20261221_213134_VISUAL_ORIGINAL_Gate_b0d0b66.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `b0d0b66` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-823` | `20261221_213322_VISUAL_ORIGINAL_Outlet_b0d0b66.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `b0d0b66` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Outlet Sky blue ribbon with a sharp circular pool edge |
+| `DF-824` | `20261221_213322_VISUAL_ORIGINAL_Downstream_b0d0b66.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `b0d0b66` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Downstream Sky blue ribbon with a sharp circular pool edge |
+| `DF-825` | `20261221_213430_VISUAL_ORIGINAL_Outlet_da1ebdb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `da1ebdb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Outlet River reflection corrected but circular edge remains |
+| `DF-826` | `20261221_213430_VISUAL_ORIGINAL_Downstream_da1ebdb.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `da1ebdb` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Downstream River reflection corrected but circular edge remains |
+| `DF-827` | `20261221_213556_VISUAL_ORIGINAL_Outlet_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Outlet Soft outlet transition with angular banks still visible |
+| `DF-828` | `20261221_213556_VISUAL_ORIGINAL_Downstream_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Downstream Soft outlet transition with angular banks still visible |
+| `DF-829` | `20261221_213557_VISUAL_ORIGINAL_Banks_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks Waterfall basin context after rim blending |
+| `DF-830` | `20261221_213557_VISUAL_ORIGINAL_Pool_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool Waterfall basin context after rim blending |
+| `DF-831` | `20261221_213558_VISUAL_ORIGINAL_Gate_16c96e0.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `16c96e0` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate Waterfall basin context after rim blending |
