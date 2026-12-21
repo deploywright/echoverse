@@ -49,7 +49,7 @@ namespace Echoverse.World
     {
         public static VillagePersistence Instance { get; private set; }
         public string SaveDirectory => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
             "Echoverse", "Saves");
         public string LastSaveStatus { get; private set; } = "No save yet";
         public string LastSavePath { get; private set; } = "";
@@ -127,7 +127,7 @@ namespace Echoverse.World
             }
         }
 
-        public bool LoadSyncLocalOnly(string slotName = "slot_1", out string brainJson)
+        public bool LoadSyncLocalOnly(string slotName, out string brainJson)
         {
             brainJson = null;
             try

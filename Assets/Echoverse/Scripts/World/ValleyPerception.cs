@@ -29,7 +29,7 @@ namespace Echoverse.World
         const float HearingRange = 20f;
         readonly Dictionary<string, string> _lastPerceivedWeather = new();
 
-        internal bool CanSeePoint(Resident viewer, Vector3 target, float maxRange = VisionRange)
+        bool CanSeePoint(Resident viewer, Vector3 target, float maxRange = VisionRange)
         {
             var eye = viewer.head ? viewer.head.position : viewer.body.position + Vector3.up * 1.55f;
             var to = target - eye;

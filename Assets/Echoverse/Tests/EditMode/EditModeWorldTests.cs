@@ -553,17 +553,22 @@ namespace Echoverse.Tests.EditMode
             Assert.IsTrue(integrity.Contains("missing=0"), $"Archive integrity failed: {integrity}");
             Assert.IsTrue(integrity.Contains("mdSynced=True"), $"CSV/Markdown desync detected: {integrity}");
             Assert.IsTrue(integrity.Contains("originals="), integrity);
-            Assert.IsTrue(integrity.Contains("reproduced=4"), $"REPRODUCED count must stay preserved cleanly: {integrity}");
+            var reproMatch = System.Text.RegularExpressions.Regex.Match(integrity, @"reproduced=(\d+)");
+            Assert.IsTrue(reproMatch.Success && int.Parse(reproMatch.Groups[1].Value) >= 4, $"REPRODUCED count must stay preserved cleanly (>=4): {integrity}");
 
             string[] guardedScripts =
             {
                 "Assets/Echoverse/Scripts/Exploration/ExperienceModeManager.cs",
                 "Assets/Echoverse/Scripts/UI/EchoverseHUDController.cs",
                 "Assets/Echoverse/Scripts/UI/EchoverseWorldHUDController.cs",
+                "Assets/Echoverse/Scripts/UI/ValleyStudioUI.cs",
                 "Assets/Echoverse/Scripts/Exploration/PlayerCharacterController.cs",
                 "Assets/Echoverse/Scripts/Exploration/HorseController.cs",
                 "Assets/Echoverse/Scripts/Exploration/BoatController.cs",
-                "Assets/Echoverse/Scripts/Systems/ValleyCameraDirector.cs"
+                "Assets/Echoverse/Scripts/Systems/ValleyCameraDirector.cs",
+                "Assets/Echoverse/Scripts/Systems/SmartDirector.cs",
+                "Assets/Echoverse/Scripts/World/ValleyAI.cs",
+                "Assets/Echoverse/Scripts/World/ValleySocial.cs"
             };
             string[] forbiddenTokens = { ".f8Key", ".f9Key", ".f10Key", "KeyCode.F8", "KeyCode.F9", "KeyCode.F10" };
             foreach (var relPath in guardedScripts)

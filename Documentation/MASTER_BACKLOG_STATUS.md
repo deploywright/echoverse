@@ -1,0 +1,50 @@
+# Echoverse Master Backlog — Honest Implementation & Verification Status
+
+**Active Branch:** `master-backlog-overhaul` (branched from `codex/living-valley` at `94dd6a5`)  
+**Scope:** End-to-end execution of the 18-section / 13-phase Master Backlog.
+
+---
+
+## Completed & Verified (Code + Tests)
+
+| Area | Implemented | Verification |
+|---|---|---|
+| **Branch & Audit (Phase 1)** | Verified `codex/living-valley` (`94dd6a5`) already merged `audio-ai-service` & `npc-ai-service`. Created `master-backlog-overhaul`, committed `/learn` rules (`AGENTS.md`, `.agents/skills/echoverse-unity-ops/SKILL.md`). | `git status`, `git log`, baseline `pytest` (`AudioAI` 9/9, `NPCAI` 9/9). |
+| **Deep NPC Traits & Drift (1.2)** | All 12 resident profiles in `NPCAIService/data/npcs.json` enriched with 8 numeric traits (`bravery`, `honesty`, `jealousy`, `greed`, `kindness`, `anger`, `curiosity`, `cooperation`), `beliefs`, `fears`, `interests`, `life_goal`, `gender`, `height_scale`, `build`, `home_id`. Clamped gradual drift via `apply_trait_drift()`. | `test_deep_personality_traits_and_drift` passed. |
+| **Long-Term Memory & Rumors (1.3, 4.4)** | Upgraded `NPCMemoryStore` with `source_type` (`direct_observation`, `rumor`, `conversation`, `lesson`, `seed`, `outcome`), `confidence`, `importance`, `valence`, `origin_npc`, `hop_count`, forgetting decay (`prune_and_decay()`), rumor mutation (`mutate_rumor()`), and **strict separation of `pending_intentions` from factual `memories`**. | `test_forgetting_keeps_important_and_lessons`, `test_rumor_provenance_and_mutation`, `test_unexecuted_intention_never_logged_as_fact` passed. |
+| **Autonomy, Anti-Repetition & Outcomes (1.1)** | Removed camera-proximity decision bias in `ValleySocial.cs`. Added multi-step goal chains (`short_term_goal`, `long_term_goal`, `plan_steps`), `abort_current`, anti-repetition filtering, stale request cancellation, dedup counters, and real `action_outcome` reporting (`ValleyAI.ReportOutcome`). | `test_perception_isolation_and_anti_repetition` + `NPCAIService` **15/15 passed**. |
+| **Real Environmental Perception (1.4)** | Added `ValleyPerception.cs`: 140° FoV + `Physics.Linecast` LoS, hearing radius, visible activities, player/Echo detection, hazard/fire/storm/fight witnessing, usable resources, strict `perceived_by` event filtering. | Wired into `ValleySocial.cs` & `scheduler.py` (`test_perception_isolation_and_anti_repetition`). Unity compile/Play Mode pending task `6869`. |
+| **Full Human Needs & Economy Chain (2.1, 3.x, 5.1, 5.2)** | Added `VillageEconomy.cs`: 11 human needs, expanded inventory (`wheat`, `flour`, `bread`, `fish`, `meat`, `herbs`, `wood`, `water`, `debt`), dynamic supply/demand pricing, crop weather damage, production chain (`farm -> wheat -> mill_grain -> flour -> bake -> bread -> buy`), and leisure/craft job rewards. | Wired into `VillageLife.cs` & `VillageMarket.cs`. Unity compile/Play Mode pending. |
+| **Household Interiors (2.3)** | Added hinged door pivots, bed, table/stool, pantry shelf, and auto-toggling warm interior hearth lamp inside all 4 household cottages (`VillageLife.cs`). | Unity compile/visual Play Mode inspection pending. |
+| **World Persistence & Sync (14)** | Added `VillagePersistence.cs`: atomic `.tmp` Save/Load, multi-slot (`slot_1`, etc.), `autosave` (180s), and synchronized Python `GET /snapshot` + `POST /snapshot/restore`. | Python API tested (`test_group_conversation_and_snapshot_api`). Unity compile/Play Mode pending. |
+| **UI Bug Fix & Studio UI Suite (10.1–10.8)** | **Fixed real `[H]` hotkey collision** between `HorseMountSystem` whistle and `ValleyCameraDirector` Presentation Mode (moved Presentation toggle to `[P]`, synced `EchoverseWorldHUD.uxml`). Added `ValleyStudioUI.cs`: `[I]` NPC Inspector, `[U]` Audio AI Panel (with live EN/FA text test & sensitivity slider), `[F11]` AI Dashboard + Economy + Save/Load, `[O]` persistent Settings & Accessibility. Anti-overlap speech bubbles with name headers & clean filming toggle in `ValleySocial.cs`. | Unity compile/visual Play Mode inspection pending. |
+| **Bilingual AudioAI & Semantic NLU (9.1–9.3)** | Added `AudioAIService/ears/nlu.py`: Persian (`fa`) + English (`en`) detection, indirect commands, multi-command parsing, context follow-ups (`more`, `stop it`, `بیشتر`, `بسه`), joke safety guard, negation guard, emotion/delivery (`whisper`/`shout`). Upgraded `WhisperSTT` with `transcribe_with_lang` + DC/hum cleanup. Added `GET /devices`, `POST /device`, `POST /sensitivity`, `POST /analyze_text`, `GET /metrics`. | `AudioAIService` **`13/13 passed` (5.76s)**. |
+| **Little Listener / Echo Upgrade (8.1–8.3)** | Sculpted alpine scarf, brass collar bell, brow tufts, ear tips, layered plume tail, crystal pulse core, autonomous states (`Idle`, `Listening`, `Success`, `Confused`, `Scared`, `Joyful`, `Sleeping`), command-specific spin/hop/tuck animations, exposed `WorldAnchor` for perception. | Fixed `didApply` state bug. Unity compile/visual Play Mode inspection pending. |
+| **Smart Director & Cinematic Camera (16.1–16.2)** | Added `SmartDirector.cs`: `[F12]` autonomous event scanner (fights, active LLM chats, jobs, aerial sweep), smooth `FollowNpc`, `Orbit`, `Dolly`, `OverShoulder`, `Aerial` modes, episode tag & shot metadata log. | Unity compile/visual Play Mode inspection pending. |
+| **One-Command Launcher (15)** | Added `Start-Echoverse.ps1` (dependency check, Ollama model check + auto-start with parallel slots, AudioAI + NPCAI startup + `/health` wait, optional `-LaunchUnity`, `-CheckOnly`) and `Stop-Echoverse.ps1`. | `Start-Echoverse.ps1 -CheckOnly` **PASSED** (Python, deps, Ollama, AudioAI, NPCAI all verified live). |
+
+---
+
+## Remaining / Next Deep Iterations (Tracked Honestly)
+
+1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.
+2. **Multilingual Whisper Model Download (Section 9.1):** Current local HuggingFace cache has `faster-whisper-base.en` & `small.en` (English-only). Download multilingual `faster-whisper-base` or `small` for live Persian microphone transcription (NLU already handles Persian text!).
+3. **Full Custom Animation Clips & IK (Section 6.2–6.3):** Dedicated skeletal animations for sit/eat/drink/farm/fish/hunt/cook/trade/fight/fear/laugh/sad/door-open + full Unity Foot IK & Hand IK rigging.
+4. **NPC Visual Diversity & Population Scaling > 12 (Section 7.1–7.2):** Distinct 3D face/hair/beard/gender/clothing meshes, travelers & peddlers, off-camera simulation LOD.
+5. **World Environment Defects (Section 12.1–12.5):** Floating boulders right of waterfall (`BankWood_916d360`, `Profile_53585d4`), ribbon-like right stream (`Gate_53585d4`), horizontal trunk seam on pear trees (`OrchardTrail_916d360`), sparse small turf, sharp grey skyline cut behind bell tower (`Town_03d30f2`), expanded wildlife herds/birds/fish.
+6. **Per-NPC TTS Voices & 3D Indoor/Outdoor Acoustics (Section 13):** Local TTS engine integration (e.g., Piper/Kokoro), lip sync, indoor low-pass acoustic filter, surface footsteps.
+7. **Full Multi-Hour Soak Test, Memory-Leak Profiling & Standalone Build (Section 17).**
+
+---
+
+## Section 18 — Open Creative Decisions (Defaults Used; Confirm Before Final Story Lock)
+
+| Decision | Current Working Default |
+|---|---|
+| Historical era | ~1800 fictional alpine mountain valley (`LIVING_VALLEY.md`) |
+| History & fantasy level | Grounded semi-realistic with subtle atmospheric responsiveness (aurora, reactive weather) |
+| Echo's story role & NPC visibility | Visible floating woodland spirit/companion (`LittleListener`); NPCs can see Echo within 14m |
+| Can NPCs hear the user's voice? | Yes — indirectly as valley sounds/atmospheric shifts (`heard_sounds`) |
+| Do NPCs know world is artificial? | No (stay strictly in-character) |
+| Player role | Traveler/observer capable of riding, interacting, and influencing the valley via voice |
+| Aging & cross-episode persistence | No aging yet; full world persistence supported via `VillagePersistence` multi-slot saves |

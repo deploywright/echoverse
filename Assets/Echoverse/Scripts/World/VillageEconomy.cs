@@ -226,7 +226,7 @@ namespace Echoverse.World
         }
 
         // Trade bread/meals at real dynamic supply/demand price
-        internal bool TryBuyBread(Resident buyer, Resident seller)
+        bool TryBuyBread(Resident buyer, Resident seller)
         {
             if (buyer?.life == null || seller?.life == null) return false;
             int price = Economy.breadPrice;
