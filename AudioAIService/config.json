@@ -1,0 +1,493 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "sample_rate": 16000,
+    "level_emit_hz": 24
+  },
+  "vad": {
+    "frame_ms": 30,
+    "rms_threshold": 0.018,
+    "min_speech_ms": 240,
+    "silence_hangover_ms": 550,
+    "max_utterance_sec": 8.0,
+    "long_silence_sec": 20.0
+  },
+  "routing": {
+    "min_nonverbal_confidence": 0.30,
+    "min_intent_confidence": 0.42,
+    "echo_guard_margin": 0.14,
+    "global_event_cooldown_sec": 1.2,
+    "allowlist": [
+      "weather.set_preset",
+      "weather.set_rain",
+      "weather.set_snow",
+      "weather.set_hail",
+      "weather.set_wind",
+      "weather.set_fog",
+      "weather.trigger_lightning",
+      "time.set_hour",
+      "time.set_preset",
+      "season.set",
+      "temperature.set_offset",
+      "hydrology.set_water_gate",
+      "hydrology.set_drainage_obstructed",
+      "fire.set_state",
+      "fire.refuel",
+      "physics.trigger_rockfall",
+      "vegetation.topple_tree",
+      "vegetation.snap_branch",
+      "structures.set_doors",
+      "wildlife.trigger_behavior",
+      "events.trigger",
+      "music.control",
+      "music.set_track",
+      "horse.recall"
+    ]
+  },
+  "models": {
+    "whisper_model": "base.en",
+    "whisper_device": "auto",
+    "whisper_compute_type": "int8_float16",
+    "yamnet_onnx": "models/yamnet/yamnet.onnx",
+    "yamnet_classes": "models/yamnet/yamnet_class_map.csv",
+    "minilm_onnx": "models/minilm/onnx/model_quantized.onnx",
+    "minilm_tokenizer": "models/minilm/tokenizer.json"
+  },
+  "nonverbal_mappings": {
+    "clap": {
+      "yamnet_labels": ["Clapping", "Hands", "Applause", "Finger snapping"],
+      "min_conf": 0.25,
+      "cooldown_sec": 2.5,
+      "mood_delta": 8,
+      "element": "spark_burst",
+      "reason": "Sharp clap detected — startle birds and spark lights",
+      "actions": [
+        { "CapabilityId": "wildlife.trigger_behavior", "Option": "flee" },
+        { "CapabilityId": "events.trigger", "Option": "BellEvent", "Flag": true, "Value": 8 }
+      ]
+    },
+    "glass_break": {
+      "yamnet_labels": ["Glass", "Shatter", "Breaking", "Smash, crash", "Crash"],
+      "min_conf": 0.22,
+      "cooldown_sec": 5.0,
+      "mood_delta": -20,
+      "element": "storm_shock",
+      "reason": "Shatter / impact detected — flicker lights and trigger rockfall tremor",
+      "actions": [
+        { "CapabilityId": "events.trigger", "Option": "LightingOutage", "Flag": true, "Value": 10 },
+        { "CapabilityId": "wildlife.trigger_behavior", "Option": "flee" },
+        { "CapabilityId": "physics.trigger_rockfall", "Flag": false }
+      ]
+    },
+    "thunder": {
+      "yamnet_labels": ["Thunder", "Thunderstorm", "Boom", "Explosion"],
+      "min_conf": 0.22,
+      "cooldown_sec": 4.0,
+      "mood_delta": -16,
+      "element": "lightning",
+      "reason": "Thunder rumble detected — trigger lightning strike across the valley",
+      "actions": [
+        { "CapabilityId": "weather.trigger_lightning" }
+      ]
+    },
+    "rain": {
+      "yamnet_labels": ["Rain", "Raindrop", "Rain on surface", "Pour"],
+      "min_conf": 0.30,
+      "cooldown_sec": 6.0,
+      "mood_delta": -5,
+      "element": "rain",
+      "reason": "Rain ambience detected — shift valley into light rain",
+      "actions": [
+        { "CapabilityId": "weather.set_preset", "Option": "LightRain", "Flag": true }
+      ]
+    },
+    "wind": {
+      "yamnet_labels": ["Wind", "Howl (wind)", "Rustling leaves", "Whoosh, swoosh, swish"],
+      "min_conf": 0.30,
+      "cooldown_sec": 6.0,
+      "mood_delta": -4,
+      "element": "wind",
+      "reason": "Strong wind sound detected — raise valley wind gusts",
+      "actions": [
+        { "CapabilityId": "weather.set_wind", "Value": 0.85 }
+      ]
+    },
+    "laughter": {
+      "yamnet_labels": ["Laughter", "Giggle", "Chuckle, chortle", "Belly laugh", "Snicker"],
+      "min_conf": 0.25,
+      "cooldown_sec": 5.0,
+      "mood_delta": 18,
+      "element": "warm_ember",
+      "reason": "Laughter detected — warm the valley and release lanterns",
+      "actions": [
+        { "CapabilityId": "weather.set_preset", "Option": "Clear", "Flag": true },
+        { "CapabilityId": "events.trigger", "Option": "LanternRelease", "Flag": true, "Value": 20 }
+      ]
+    },
+    "fire_crackle": {
+      "yamnet_labels": ["Fire", "Crackle", "Bonfire"],
+      "min_conf": 0.28,
+      "cooldown_sec": 6.0,
+      "mood_delta": 10,
+      "element": "warm_ember",
+      "reason": "Crackling fire detected — ignite exposed campfire",
+      "actions": [
+        { "CapabilityId": "fire.refuel", "Value": 1.0 },
+        { "CapabilityId": "fire.set_state", "TargetId": "camp_exposed", "Flag": true }
+      ]
+    },
+    "whistle": {
+      "yamnet_labels": ["Whistling", "Whistle", "Wolf-whistling"],
+      "min_conf": 0.22,
+      "cooldown_sec": 4.0,
+      "mood_delta": 8,
+      "element": "wind_chime",
+      "reason": "Whistle detected — recall the horse across the valley",
+      "actions": [
+        { "CapabilityId": "horse.recall" }
+      ]
+    },
+    "shout_anger": {
+      "yamnet_labels": ["Shout", "Yell", "Screaming", "Roar", "Battle cry", "Bellow"],
+      "min_conf": 0.28,
+      "cooldown_sec": 6.0,
+      "mood_delta": -25,
+      "element": "storm_shock",
+      "reason": "Loud shout detected — gather storm clouds and startle wildlife",
+      "actions": [
+        { "CapabilityId": "weather.set_preset", "Option": "Thunderstorm", "Flag": true },
+        { "CapabilityId": "wildlife.trigger_behavior", "Option": "seek_shelter" }
+      ]
+    },
+    "music": {
+      "yamnet_labels": ["Music", "Singing", "Piano", "Guitar", "Violin, fiddle", "Flute", "Orchestra"],
+      "min_conf": 0.35,
+      "cooldown_sec": 8.0,
+      "mood_delta": 12,
+      "element": "aurora",
+      "reason": "Music detected — illuminate the valley with subtle celebration glow",
+      "actions": [
+        { "CapabilityId": "events.trigger", "Option": "AuroraSky", "Flag": true, "Value": 30 }
+      ]
+    }
+  },
+  "ignored_yamnet_labels": [
+    "Silence",
+    "Static",
+    "White noise",
+    "Pink noise",
+    "Hum",
+    "Cough",
+    "Throat clearing",
+    "Sneeze",
+    "Sniff",
+    "Breathing",
+    "Tick-tock",
+    "Typing",
+    "Computer keyboard",
+    "Mouse",
+    "Click"
+  ],
+  "speech_intents": {
+    "weather_clear": {
+      "examples": [
+        "clear the sky",
+        "make it sunny and bright",
+        "stop the rain and clear up",
+        "bring back sunshine and blue sky",
+        "calm clear peaceful weather"
+      ],
+      "element": "sunlight",
+      "mood_delta": 15,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "Clear", "Flag": true }]
+    },
+    "weather_overcast": {
+      "examples": [
+        "make it cloudy and overcast",
+        "cover the sky with heavy grey clouds",
+        "everything feels heavy and gloomy today",
+        "dim the sky with overcast clouds"
+      ],
+      "element": "fog",
+      "mood_delta": -8,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "Overcast", "Flag": true }]
+    },
+    "weather_rain": {
+      "examples": [
+        "make it rain",
+        "make it rain across the valley",
+        "start a gentle rainfall",
+        "let the rain pour down",
+        "I want to hear rain falling",
+        "heavy downpour across the valley",
+        "bring rain clouds over the valley"
+      ],
+      "element": "rain",
+      "mood_delta": -6,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "HeavyRain", "Flag": true }]
+    },
+    "weather_storm": {
+      "examples": [
+        "summon a thunderstorm",
+        "bring lightning thunder and storm",
+        "unleash a violent storm right now",
+        "strike the mountains with lightning",
+        "dark raging tempest"
+      ],
+      "element": "lightning",
+      "mood_delta": -20,
+      "cooldown_sec": 4.0,
+      "actions": [
+        { "CapabilityId": "weather.set_preset", "Option": "Thunderstorm", "Flag": true },
+        { "CapabilityId": "weather.trigger_lightning" }
+      ]
+    },
+    "weather_snow": {
+      "examples": [
+        "make it snow",
+        "cover the valley in falling snow",
+        "winter blizzard and snowflakes",
+        "turn everything freezing cold and snowy"
+      ],
+      "element": "snow",
+      "mood_delta": -4,
+      "cooldown_sec": 3.0,
+      "actions": [
+        { "CapabilityId": "season.set", "Option": "Winter" },
+        { "CapabilityId": "weather.set_preset", "Option": "Snowfall", "Flag": true }
+      ]
+    },
+    "weather_hail": {
+      "examples": [
+        "start a hailstorm",
+        "drop ice and hailstones from the sky",
+        "freezing hail pounding the roofs"
+      ],
+      "element": "snow",
+      "mood_delta": -14,
+      "cooldown_sec": 4.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "Hailstorm", "Flag": true }]
+    },
+    "weather_fog": {
+      "examples": [
+        "surround the valley in thick fog",
+        "bring dense rolling mist",
+        "I can barely see through the fog"
+      ],
+      "element": "fog",
+      "mood_delta": -6,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "DenseFog", "Flag": true }]
+    },
+    "weather_wind": {
+      "examples": [
+        "make the wind blow hard",
+        "strong howling gusts through the trees",
+        "spin the windmill with fierce wind"
+      ],
+      "element": "wind",
+      "mood_delta": -6,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "weather.set_preset", "Option": "Windy", "Flag": true }]
+    },
+    "time_sunrise": {
+      "examples": [
+        "turn it to sunrise",
+        "dawn is breaking over the mountains",
+        "early morning golden light"
+      ],
+      "element": "sunlight",
+      "mood_delta": 12,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "time.set_preset", "Option": "Sunrise" }]
+    },
+    "time_midday": {
+      "examples": [
+        "make it midday noon",
+        "bright afternoon daylight",
+        "switch to daytime sun"
+      ],
+      "element": "sunlight",
+      "mood_delta": 8,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "time.set_preset", "Option": "Midday" }]
+    },
+    "time_sunset": {
+      "examples": [
+        "change to sunset",
+        "golden hour dusk evening light",
+        "warm orange evening sky"
+      ],
+      "element": "warm_ember",
+      "mood_delta": 10,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "time.set_preset", "Option": "Sunset" }]
+    },
+    "time_night": {
+      "examples": [
+        "turn it to midnight night",
+        "make it dark under the stars",
+        "nighttime with lanterns glowing"
+      ],
+      "element": "night",
+      "mood_delta": -2,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "time.set_preset", "Option": "Midnight" }]
+    },
+    "season_autumn": {
+      "examples": [
+        "switch to autumn fall",
+        "turn the leaves orange and golden",
+        "crisp autumn season"
+      ],
+      "element": "warm_ember",
+      "mood_delta": 6,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "season.set", "Option": "Autumn" }]
+    },
+    "season_spring": {
+      "examples": [
+        "bring back spring",
+        "melt the snow and bloom the valley",
+        "warm green spring morning"
+      ],
+      "element": "sunlight",
+      "mood_delta": 14,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "season.set", "Option": "Spring" }]
+    },
+    "hydro_open_gate": {
+      "examples": [
+        "open the water gate",
+        "open the sluice gate and release the waterfall",
+        "release the dam and flood the waterfall",
+        "unleash the river sluice gate",
+        "let the waterfall roar open"
+      ],
+      "element": "rain",
+      "mood_delta": -4,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "hydrology.set_water_gate", "Value": 1.0 }]
+    },
+    "hydro_close_gate": {
+      "examples": [
+        "close the water gate",
+        "shut the sluice gate",
+        "shut the dam and stop the waterfall",
+        "turn off the dam water flow"
+      ],
+      "element": "fog",
+      "mood_delta": 0,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "hydrology.set_water_gate", "Value": 0.05 }]
+    },
+    "fire_ignite": {
+      "examples": [
+        "light the campfire",
+        "start a warm cozy fire",
+        "ignite the hearth flames"
+      ],
+      "element": "warm_ember",
+      "mood_delta": 12,
+      "cooldown_sec": 3.0,
+      "actions": [
+        { "CapabilityId": "fire.refuel", "Value": 1.0 },
+        { "CapabilityId": "fire.set_state", "TargetId": "camp_exposed", "Flag": true }
+      ]
+    },
+    "fire_extinguish": {
+      "examples": [
+        "put out the fire",
+        "extinguish the campfire flames"
+      ],
+      "element": "fog",
+      "mood_delta": -4,
+      "cooldown_sec": 3.0,
+      "actions": [{ "CapabilityId": "fire.set_state", "TargetId": "camp_exposed", "Flag": false }]
+    },
+    "event_rockfall": {
+      "examples": [
+        "trigger a rockfall landslide",
+        "drop boulders down the cliff",
+        "shake the mountain rocks loose"
+      ],
+      "element": "storm_shock",
+      "mood_delta": -18,
+      "cooldown_sec": 6.0,
+      "actions": [{ "CapabilityId": "physics.trigger_rockfall", "Flag": true }]
+    },
+    "event_aurora": {
+      "examples": [
+        "show the northern lights aurora",
+        "paint green aurora across the night sky"
+      ],
+      "element": "aurora",
+      "mood_delta": 20,
+      "cooldown_sec": 5.0,
+      "actions": [
+        { "CapabilityId": "time.set_preset", "Option": "Midnight" },
+        { "CapabilityId": "events.trigger", "Option": "AuroraSky", "Flag": true, "Value": 45 }
+      ]
+    },
+    "event_fireworks": {
+      "examples": [
+        "launch fireworks celebration",
+        "light up the sky with fireworks festival"
+      ],
+      "element": "spark_burst",
+      "mood_delta": 22,
+      "cooldown_sec": 6.0,
+      "actions": [{ "CapabilityId": "events.trigger", "Option": "Fireworks", "Flag": true, "Value": 25 }]
+    },
+    "event_lanterns": {
+      "examples": [
+        "release the sky lanterns",
+        "send glowing lanterns floating into the air"
+      ],
+      "element": "warm_ember",
+      "mood_delta": 20,
+      "cooldown_sec": 5.0,
+      "actions": [{ "CapabilityId": "events.trigger", "Option": "LanternRelease", "Flag": true, "Value": 30 }]
+    },
+    "event_outage": {
+      "examples": [
+        "cut the village lights",
+        "trigger a blackout power outage",
+        "turn off all the lamps"
+      ],
+      "element": "night",
+      "mood_delta": -14,
+      "cooldown_sec": 5.0,
+      "actions": [{ "CapabilityId": "events.trigger", "Option": "LightingOutage", "Flag": true, "Value": 25 }]
+    },
+    "horse_recall": {
+      "examples": [
+        "call my horse here",
+        "whistle for the horse to come",
+        "bring the horse to my side"
+      ],
+      "element": "wind_chime",
+      "mood_delta": 8,
+      "cooldown_sec": 4.0,
+      "actions": [{ "CapabilityId": "horse.recall" }]
+    },
+    "ignore_chatter": {
+      "examples": [
+        "let me grab a cup of coffee",
+        "testing microphone one two three",
+        "hold on a second I need to check my email",
+        "yeah that makes total sense to me",
+        "what should I eat for dinner tonight",
+        "sorry about that I was talking to someone else"
+      ],
+      "element": "neutral",
+      "mood_delta": 0,
+      "cooldown_sec": 0.0,
+      "actions": []
+    }
+  }
+}
