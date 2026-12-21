@@ -11,7 +11,7 @@ namespace Echoverse.World
         readonly Dictionary<Mesh,Mesh> shells=new();
         readonly List<Material> panes=new();
         readonly List<Light> entrances=new();
-        Material wood,stone,iron,garden;
+        Material wood,stone,iron,garden,lampGlass;
         LivingValley valley;
         public int Homes {get;private set;}
 
@@ -29,6 +29,8 @@ namespace Echoverse.World
         public void Dress(LivingValley assets)
         {
             valley=assets;
+            lampGlass=Finish(null,new Color32(115,109,86,255),.43f);
+            lampGlass.EnableKeyword("_EMISSION");
             if(!assets.joinery || !assets.limewash || !assets.masonry) return;
             wood=Finish(assets.joinery,new Color32(171,146,123,255));
             stone=Finish(assets.masonry,new Color32(185,181,167,255));
@@ -154,6 +156,8 @@ namespace Echoverse.World
                             door.Box(2,new(.06f+.19f*i,y,.178f),new(.029f,.031f,.022f));
                     }
                     door.Box(2,new(.94f,1.05f,.15f),new(.15f,.31f,.025f));
+                    door.Box(2,new(.94f,1.13f,.198f),new(.048f,.041f,.094f));
+                    door.Pull(new(.94f,1.065f,.233f));
                     Install(door,pivot,"Strap hinges",1,paint,glass);
                 }
             }
@@ -164,7 +168,9 @@ namespace Echoverse.World
                 Vector3 center=new(.73f,1.83f,pivot?pivot.localPosition.z+.47f:wall+.48f);
                 frame.Box(2,center+new Vector3(0,.237f,-.15f),new(.044f,.046f,.43f));
                 frame.Box(2,center+Vector3.up*.186f,new(.021f,.116f,.021f));
-                frame.Box(3,center,new(.148f,.231f,.148f));
+                var globe=new Joinery();
+                globe.Box(0,center,new(.148f,.231f,.148f));
+                Install(globe,root,"Lantern glass",unit,paint,glass,true);
                 for(int s=-1;s<=1;s+=2)
                 {
                     frame.Box(2,center+Vector3.up*(s*.135f),new(.203f,.045f,.203f));
@@ -182,15 +188,15 @@ namespace Echoverse.World
             Homes++;
         }
 
-        void Install(Joinery parts,Transform parent,string label,float scale,Material paint,Material glass)
+        void Install(Joinery parts,Transform parent,string label,float scale,Material paint,Material glass,bool lantern=false)
         {
             var go=new GameObject(label,typeof(MeshFilter),typeof(MeshRenderer));
             go.transform.SetParent(parent,false);
             go.transform.localScale=Vector3.one*scale;
-            var mesh=parts.Build(label);
+            var mesh=parts.Build(label,lantern);
             owned.Add(mesh);
             go.GetComponent<MeshFilter>().sharedMesh=mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterials=parts.door?
+            go.GetComponent<MeshRenderer>().sharedMaterials=lantern?new[]{lampGlass}:parts.door?
                 new[]{wood,paint,iron}:parts.planted?new[]{wood,paint,iron,glass,stone,garden}:new[]{wood,paint,iron,glass,stone};
         }
 
@@ -200,6 +206,7 @@ namespace Echoverse.World
             if(!hub || hub.Core==null) return;
             float hour=hub.Core.TimeOfDayHours;
             bool lit=hub.Core.VillageLightsOn;
+            if(lampGlass) lampGlass.SetColor("_EmissionColor",lit?new Color(1.6f,.68f,.17f):Color.black);
             foreach(var light in entrances)
                 if(light && light.enabled!=lit) light.enabled=lit;
             for(int i=0;i<panes.Count;i++)
@@ -324,6 +331,25 @@ namespace Echoverse.World
                 triangles[5].AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
             }
             public bool door=>triangles[4].Count==0;
+            public void Pull(Vector3 center)
+            {
+                const int sections=24, sides=8;
+                int start=vertices.Count;
+                for(int i=0;i<sections;i++)
+                {
+                    float angle=2*Mathf.PI*i/sections;
+                    var radial=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+                    for(int j=0;j<sides;j++)
+                    {
+                        float a=2*Mathf.PI*j/sides;
+                        vertices.Add(center+radial*(.068f+.011f*Mathf.Cos(a))+Vector3.forward*(.011f*Mathf.Sin(a)));
+                        uv.Add(new Vector2(i/(float)sections,j/(float)sides));
+                        int k=start+i*sides, next=start+(i+1)%sections*sides;
+                        int t=(j+1)%sides;
+                        triangles[2].AddRange(new[]{k+j,next+j,next+t,k+j,next+t,k+t});
+                    }
+                }
+            }
             public void Box(int slot,Vector3 center,Vector3 size,float pitch=0)
             {
                 var rot=Quaternion.Euler(pitch,0,0);
@@ -345,11 +371,11 @@ namespace Echoverse.World
                 }
                 Face(z,x,y); Face(-z,-x,y); Face(x,y,z); Face(-x,-y,z); Face(y,z,x); Face(-y,-z,x);
             }
-            public Mesh Build(string label)
+            public Mesh Build(string label,bool lantern=false)
             {
                 var m=new Mesh{name=label};
                 m.SetVertices(vertices);m.SetUVs(0,uv);
-                m.subMeshCount=door?3:planted?6:5;
+                m.subMeshCount=lantern?1:door?3:planted?6:5;
                 for(int i=0;i<m.subMeshCount;i++) m.SetTriangles(triangles[i],i);
                 m.RecalculateNormals();m.RecalculateTangents();m.RecalculateBounds();
                 return m;

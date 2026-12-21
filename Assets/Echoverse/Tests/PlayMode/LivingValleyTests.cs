@@ -57,6 +57,9 @@ namespace Echoverse.Tests.PlayMode
             var windows=Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
                 .Where(r=>r.name=="Glazed bay").ToArray();
             Assert.AreEqual(9,windows.Length);
+            var globes=windows.Select(r=>r.transform.parent.Find("Lantern glass").GetComponent<MeshRenderer>()).ToArray();
+            Assert.IsTrue(globes.All(g=>g.sharedMaterial.mainTexture==null));
+            Assert.IsTrue(windows.Any(w=>w.sharedMaterials.Length==6));
             var lights=windows.Select(r=>r.transform.parent.Find("InteriorWarmLight").GetComponent<Light>()).ToArray();
             int hinged=0;
             foreach(var window in windows)
@@ -78,6 +81,7 @@ namespace Echoverse.Tests.PlayMode
                 yield return null;
                 Assert.AreEqual(!outage,core.VillageLightsOn);
                 Assert.IsTrue(lights.All(l=>l.enabled==!outage));
+                Assert.IsTrue(globes.All(g=>(g.sharedMaterial.GetColor("_EmissionColor").r>0)==!outage));
                 foreach(var window in windows)
                     Assert.AreEqual(!outage,window.sharedMaterials[3].GetColor("_EmissionColor").r>0);
             }
