@@ -94,6 +94,7 @@ namespace Echoverse.World
         readonly LineRenderer[] reins=new LineRenderer[2];
         Material dark, warm;
         RidingTack tack;
+        LineRenderer bight;
         SkinnedMeshRenderer gloves;
         int curl = -1;
         bool holding;
@@ -231,6 +232,13 @@ namespace Echoverse.World
                 strap.useWorldSpace=true;
                 strap.enabled=false;
                 reins[i]=strap;
+                if (i==0)
+                {
+                    bight=Instantiate(strap,strap.transform.parent);
+                    bight.name="Loose rein between hands";
+                    bight.positionCount=19;
+                    bight.widthMultiplier=.013f;
+                }
             }
         }
 
@@ -257,6 +265,24 @@ namespace Echoverse.World
                     p+=(horse.right*(sign*.069f)-Vector3.up*.083f)*(4*u*(1-u));
                     strap.SetPosition(j,p);
                 }
+            }
+            if (!bight) return;
+            bight.enabled = rider.IsMounted && curl >= 0 && hands[0] && hands[1];
+            if (!bight.enabled) return;
+            // Continue through each fist, exiting beside the thumb. The free
+            // leather falls back toward the saddle between the two hands.
+            Vector3 left = reins[0].GetPosition(12);
+            Vector3 right = reins[1].GetPosition(12);
+            bight.SetPosition(0, left);
+            bight.SetPosition(18, right);
+            Vector3 a = left + hands[0].TransformVector(new Vector3(-4.4f,0,3.3f));
+            Vector3 b = right + hands[1].TransformVector(new Vector3(4.4f,0,3.3f));
+            float drop = Mathf.Sqrt(Mathf.Max(.0025f, .135f - (a-b).sqrMagnitude)) * .45f;
+            for (int j=0; j<=16; j++)
+            {
+                float u = j / 16f;
+                bight.SetPosition(j+1, Vector3.Lerp(a,b,u) -
+                    (Vector3.up * drop + horse.forward * .069f) * (4*u*(1-u)));
             }
         }
 
