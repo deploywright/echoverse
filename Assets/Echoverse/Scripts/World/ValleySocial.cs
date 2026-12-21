@@ -38,7 +38,10 @@ namespace Echoverse.World
                     if(q.settlement!=p.settlement || !Free(q) ||
                         (p.body.position-q.body.position).sqrMagnitude>16) continue;
                     float score=p.Range(0,1);
-                    if(camera && (camera.transform.position-p.body.position).sqrMagnitude<625) score*=5;
+                    if(camera && (camera.transform.position-p.body.position).sqrMagnitude<625) {
+                        var view=camera.WorldToViewportPoint(p.body.position+Vector3.up);
+                        score*=view.z>0 && view.x>0 && view.x<1 && view.y>0 && view.y<1 ? 12 : 3;
+                    }
                     if(score<=best) continue;
                     best=score;
                     a=Ids[i]; b=Ids[j];
@@ -62,6 +65,7 @@ namespace Echoverse.World
         readonly List<string> finished=new List<string>();
         readonly System.Random social=new System.Random();
         float nextChat;
+        void Start() => nextChat=Time.time+4;
         public int Spontaneous { get; private set; }
         static readonly string[] Topics={
             "Ask about a small detail of today's work.",
@@ -151,7 +155,7 @@ namespace Echoverse.World
             if(!cam) return;
             caption ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,
                 wordWrap=true,richText=false,fontStyle=FontStyle.Bold,normal={textColor=Color.white} };
-            caption.fontSize=Mathf.Clamp(Screen.height/51,14,26);
+            caption.fontSize=Mathf.Clamp(Screen.height/42,15,34);
             var old=GUI.color;
             foreach(var chat in chats.Values)
             {
@@ -170,7 +174,7 @@ namespace Echoverse.World
                 if(rect.y<0 || rect.yMax>Screen.height) continue;
                 float alpha=Mathf.Clamp01((23-distance)/5);
                 GUI.color=new Color(.055f,.09f,.105f,.91f*alpha);
-                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,Color.white,0,13);
+                GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,GUI.color,0,13);
                 GUI.color=new Color(.99f,.84f,.55f,alpha);
                 GUI.DrawTexture(new Rect(screen.x-7,rect.yMax-2,14,3),Texture2D.whiteTexture);
                 GUI.color=new Color(1,.98f,.91f,alpha);
