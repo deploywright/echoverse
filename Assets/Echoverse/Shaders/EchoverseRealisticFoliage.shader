@@ -70,6 +70,7 @@ Shader "Echoverse/RealisticFoliage"
                 float2 uv          : TEXCOORD4;
                 float  fogCoord    : TEXCOORD5;
                 float  instanceHue : TEXCOORD6;
+                half bladeHeight : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -144,6 +145,7 @@ Shader "Echoverse/RealisticFoliage"
                 OUT.uv = IN.uv;
                 OUT.fogCoord = ComputeFogFactor(vpi.positionCS.z);
                 OUT.instanceHue = seed;
+                OUT.bladeHeight = heightFactor;
                 return OUT;
             }
 
@@ -174,10 +176,12 @@ Shader "Echoverse/RealisticFoliage"
                     // Harmonize meadow grass blades smoothly with sunlit warm olive-ochre valley floor
                     half3 bladeTex = tex.rgb * _BaseColor.rgb;
                     half bladeLuma = saturate(dot(bladeTex, half3(0.299h, 0.587h, 0.114h)) * 2.1h);
-                    half3 warmOlive = lerp(half3(0.30h, 0.28h, 0.12h), half3(0.24h, 0.26h, 0.10h), IN.instanceHue);
+                    half3 warmOlive = lerp(half3(.19h,.18h,.057h),half3(.064h,.129h,.041h),IN.instanceHue);
                     albedo = warmOlive * lerp(0.86h, 1.14h, bladeLuma);
-                    half3 rootGround = half3(0.30h, 0.24h, 0.10h);
-                    albedo = lerp(rootGround, albedo, smoothstep(0.0h, 0.62h, (half)IN.uv.y));
+                    // Texture islands do not consistently point up. Shade from the
+                    // planted base to the wind-flexed tip in mesh space.
+                    half3 rootGround = half3(.042h,.038h,.014h);
+                    albedo = lerp(rootGround,albedo,smoothstep(.04h,.85h,IN.bladeHeight));
                 }
                 else
                 {

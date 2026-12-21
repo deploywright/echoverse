@@ -203,7 +203,7 @@ namespace Echoverse.World
 
         void PlantUnderstory()
         {
-            if(!shrub || !fern || !flowers) return;
+            if(!fern || !flowers) return;
             var bed=new GameObject("Gorge and orchard understory").transform;
             bed.SetParent(transform,false);
             void Cluster(float cx,float cz,bool gorge)
@@ -221,8 +221,8 @@ namespace Echoverse.World
                     float dx=WorldTopology.SampleHeight(x+.4f,z)-WorldTopology.SampleHeight(x-.4f,z);
                     float dz=WorldTopology.SampleHeight(x,z+.4f)-WorldTopology.SampleHeight(x,z-.4f);
                     if(dx*dx+dz*dz>.54f) continue;
-                    var prefab=i==0?shrub:!gorge && i>=4?flowers:fern;
-                    float height=(i==0?Range(.64f,1.35f):Range(.27f,.72f))*scale;
+                    var prefab=!gorge && i>=4?flowers:fern;
+                    float height=(i==0?Range(.62f,1.03f):Range(.27f,.72f))*scale;
                     Place(prefab,x,z,height,bed);
                 }
             }

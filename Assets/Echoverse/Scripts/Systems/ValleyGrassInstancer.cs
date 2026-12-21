@@ -119,7 +119,9 @@ namespace Echoverse.Systems
                 {
                     float x=orchard.x+(float)rand.NextDouble()*34-17;
                     float z=orchard.y-7.1f-(float)rand.NextDouble()*6.9f;
-                    float verge=Mathf.SmoothStep(0,1,(orchard.y-z-7.1f)*.62f);
+                    float patch=Mathf.PerlinNoise(x*.41f,z*.38f);
+                    float verge=Mathf.SmoothStep(0,1,(orchard.y-z-7.1f)*.62f)
+                        *Mathf.SmoothStep(0,1,(patch-.24f)*2.8f);
                     if(rand.NextDouble()>verge || WorldTopology.GetRoadDistance(x,z)<2.8f) continue;
                     float y=WorldTopology.SampleHeight(x,z);
                     float size=.54f+.53f*Mathf.PerlinNoise(x*.8f,z*.8f);
