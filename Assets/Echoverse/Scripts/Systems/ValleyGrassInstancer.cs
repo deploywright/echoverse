@@ -110,6 +110,26 @@ namespace Echoverse.Systems
                 placed++;
             }
 
+            // Leave a mown path between the stalls and the pear trees. Seed the
+            // edges separately so additions do not reshuffle the rest of the valley.
+            if(GetComponent<LivingValley>() || FindFirstObjectByType<LivingValley>())
+            {
+                foreach(var orchard in new[]{new Vector2(109,-124),new Vector2(-122,-159)})
+                for(int i=0;i<1900;i++)
+                {
+                    float x=orchard.x+(float)rand.NextDouble()*34-17;
+                    float z=orchard.y-7.1f-(float)rand.NextDouble()*6.9f;
+                    float verge=Mathf.SmoothStep(0,1,(orchard.y-z-7.1f)*.62f);
+                    if(rand.NextDouble()>verge || WorldTopology.GetRoadDistance(x,z)<2.8f) continue;
+                    float y=WorldTopology.SampleHeight(x,z);
+                    float size=.54f+.53f*Mathf.PerlinNoise(x*.8f,z*.8f);
+                    var key=new Vector2Int(Mathf.FloorToInt(x/cellSize),Mathf.FloorToInt(z/cellSize));
+                    if(!bins.TryGetValue(key,out var batch)) bins[key]=batch=new List<Matrix4x4>();
+                    batch.Add(Matrix4x4.TRS(new Vector3(x,y-.025f,z),
+                        Quaternion.Euler(0,(float)rand.NextDouble()*360,0),new Vector3(size,size*verge*.57f,size)));
+                }
+            }
+
             foreach (var kv in bins)
             {
                 var list = kv.Value;

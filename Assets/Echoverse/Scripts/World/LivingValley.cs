@@ -76,6 +76,7 @@ namespace Echoverse.World
             }
             Plant();
             gameObject.AddComponent<Orchard>().Grow(pearBark);
+            PlantUnderstory();
             var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();
             if(cameraRig)
             {
@@ -200,9 +201,44 @@ namespace Echoverse.World
             }
         }
 
-        void Place(GameObject source, float x, float z, float height)
+        void PlantUnderstory()
         {
-            var item = Instantiate(source, transform);
+            if(!shrub || !fern || !flowers) return;
+            var bed=new GameObject("Gorge and orchard understory").transform;
+            bed.SetParent(transform,false);
+            void Cluster(float cx,float cz,bool gorge)
+            {
+                float scale=Range(.72f,1.27f);
+                for(int i=0;i<6;i++)
+                {
+                    float angle=Range(0,Mathf.PI*2);
+                    float reach=i==0?0:Range(.45f,1.68f)*scale;
+                    float x=cx+Mathf.Cos(angle)*reach,z=cz+Mathf.Sin(angle)*reach;
+                    if(WorldTopology.GetRoadDistance(x,z)<3.4f) continue;
+                    float y=WorldTopology.SampleHeight(x,z);
+                    if(gorge && (Mathf.Abs(x)<7 || y<14.4f || z>86)) continue;
+                    if(WorldTopology.IsInRiverOrLakeWater(x,z,out float water) && water>y-.1f) continue;
+                    float dx=WorldTopology.SampleHeight(x+.4f,z)-WorldTopology.SampleHeight(x-.4f,z);
+                    float dz=WorldTopology.SampleHeight(x,z+.4f)-WorldTopology.SampleHeight(x,z-.4f);
+                    if(dx*dx+dz*dz>.54f) continue;
+                    var prefab=i==0?shrub:!gorge && i>=4?flowers:fern;
+                    float height=(i==0?Range(.64f,1.35f):Range(.27f,.72f))*scale;
+                    Place(prefab,x,z,height,bed);
+                }
+            }
+            foreach(var c in new[]{new Vector2(109,-124),new Vector2(-122,-159)})
+                for(int i=0;i<7;i++)
+                    Cluster(c.x-14+i*4.7f+Range(-.8f,.8f),c.y-9+Range(-.8f,.5f),false);
+            for(int side=-1;side<=1;side+=2)
+                for(int i=0;i<32;i++)
+                    Cluster(side*Range(7.8f,21),Range(53,85),true);
+        }
+
+        void Place(GameObject source, float x, float z, float height,Transform bed=null)
+        {
+            var item = Instantiate(source, bed?bed:transform);
+            if(bed)
+                foreach(var collider in item.GetComponentsInChildren<Collider>(true)) collider.enabled=false;
             var t = item.transform;
             t.rotation = Quaternion.Euler(0,Range(0,360),0);
             var renderers = item.GetComponentsInChildren<MeshRenderer>();
