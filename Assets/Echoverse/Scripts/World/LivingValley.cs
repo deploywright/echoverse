@@ -63,6 +63,7 @@ namespace Echoverse.World
             slopes[2] = Grade(GameObject.Find("ValleyTerrain_SE"));
             slopes[3] = Grade(GameObject.Find("ValleyTerrain_SW"));
             HasPass = true;
+            SeatRiverStones();
             // Keep the authored boulder and its collider together, outside the riding lane.
             if (mountain)
             {
@@ -93,6 +94,42 @@ namespace Echoverse.World
                 var streaks=environment.rainParticles.GetComponent<ParticleSystemRenderer>();
                 streaks.velocityScale=.047f;
                 streaks.lengthScale=3.1f;
+            }
+        }
+
+        // The moss scan contains six separate stones spread across several metres.
+        // A single box bridges the gaps and leaves the downhill stones suspended.
+        static void SeatRiverStones()
+        {
+            var basin = GameObject.Find("RegionF_RiverBasin");
+            if (!basin) return;
+            foreach (Transform cluster in basin.transform)
+            {
+                if (cluster.name != "Rock_Moss" || !cluster.TryGetComponent<BoxCollider>(out var box)) continue;
+                var parts = cluster.GetComponentsInChildren<MeshFilter>();
+                if (parts.Length < 2 || System.Array.Exists(parts, part => !part.sharedMesh ||
+                    !part.sharedMesh.name.StartsWith("rock_moss_set_01_rock"))) continue;
+
+                foreach (var part in parts)
+                {
+                    var stone = part.gameObject.AddComponent<MeshCollider>();
+                    stone.sharedMesh = part.sharedMesh;
+                    var b = stone.bounds;
+                    // Probe the underside, ignoring empty corners of the world bounds.
+                    float lift = float.NegativeInfinity;
+                    for (int i = -2; i <= 2; ++i)
+                    for (int j = -2; j <= 2; ++j)
+                    {
+                        var start = new Vector3(b.center.x + i * b.extents.x * .31f,
+                            b.min.y - .1f, b.center.z + j * b.extents.z * .31f);
+                        if (stone.Raycast(new Ray(start, Vector3.up), out var hit, b.size.y + .2f))
+                            lift = Mathf.Max(lift, WorldTopology.SampleHeight(start.x, start.z) - hit.point.y);
+                    }
+                    if (float.IsNegativeInfinity(lift))
+                        lift = WorldTopology.SampleHeight(b.center.x, b.center.z) - b.min.y;
+                    part.transform.position += Vector3.up * (lift - .32f * b.size.y);
+                }
+                box.enabled = false;
             }
         }
 
