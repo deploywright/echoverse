@@ -33,3 +33,20 @@ Every agent MUST:
 ### Available Capture Tooling
 - **Editor Menu:** `Echoverse > Dev Footage > Capture Bug Before Fix (Game View PNG)`, `Capture Fix After Verification (Game View PNG)`, `Toggle Continuous PlayMode Recording [F8]`, `Start Rolling 15s Buffer (PlayMode)`, `Save Last 15s Rolling Buffer Clip [F9]`, `Open DevelopmentFootage Archive`, `Verify Archive Integrity`, `Backup DevelopmentFootage Outside Repo`, `Build Standalone With Archive Guard`.
 - **PlayMode Hotkeys (Opt-In):** `[F8]` Start/Stop raw video+audio capture, `[F9]` start / save rolling ~15s pre-event + ~5s post-event MP4 clip, `[F10]` instant unique bug/blooper PNG capture. Zero runtime overhead when idle.
+
+---
+
+## 3. Quality Acceptance, Audio Verification & Exploration Invariants
+1. **Direct Inspection Over Assumptions:** Never claim a visual, animation, or audio fix is complete solely because a script compiles, a prefab exists, or a test passes. Inspect rendered Play Mode frames visually and listen directly to every newly added or replaced audio clip (`read_file` on `.wav`/`.ogg`/`.mp3`) before importing into `Assets/` to catch speech slates, hiss, synth pads, chiptune fallbacks, clicks, or mismatched sounds.
+2. **Time-of-Day & Weather Audio Gating:** Gate ambient fauna loops (e.g., birds vs. night crickets) in `ValleyEnvironmentVisualController` against `TimeOfDayHours`, precipitation, and season; do not leave nocturnal loops set to `playOnAwake = true`. Keep playback `pitch = 1.0f` regardless of simulation clock speed.
+3. **Standard Exploration & Grounding Invariants:**
+   - Keep `CursorLockMode.Locked` (`visible = false`) during active gameplay (`ImmersiveExploration` / `CreativeMode`) so mouse look works without holding RMB, unlocking only when drawers/map/settings/`WorldDirectorMode`/`CinematicMode` are open, with a 1-frame cursor-lock delta-spike guard.
+   - Maintain a single `[E]` input owner (`PlayerInteractionSystem`) with same-frame toggle guards (`_lastToggleFrame`) in `HorseMountSystem` so one press never mounts and immediately dismounts or vice versa.
+   - Measure visual grounding from the lowest baked mesh vertex (boots/hooves) to terrain (`~0.00m` gap), compensate `CharacterController.skinWidth` (`0.02f`) with `minMoveDistance = 0f`, and use non-self-hitting `RaycastNonAlloc` for ground snapping.
+4. **External Media Licensing & Attribution:** Verify Public Domain / CC0 / CC-BY license metadata before adding external assets, log exact source URLs, authors, and licenses in `Documentation/ASSET_CREDITS.md`, and archive replaced defective media in `DevelopmentFootage/` first.
+
+---
+
+## 4. Collaboration, Discussion-Only Turns & Git/LFS Hygiene
+1. **Discussion-Only Respect:** When the user explicitly asks to discuss, brainstorm, or inspect without implementing changes, do not edit files, trigger builds, or launch heavy autonomous workflows — reply directly in chat text.
+2. **Large Archives & LFS:** Keep bulky bundles (`Screenshots/*.zip`, `Screenshots/*.7z`, `Documentation.zip`) and `DevelopmentFootage/` binary media excluded in `.gitignore` while keeping `FOOTAGE_INDEX.{csv,md}` tracked. Expect `git push` on `realistic-living-world` to transfer large LFS objects (`~1.8 GB`); monitor async pushes to completion instead of canceling prematurely.
