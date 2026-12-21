@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **959** (`948` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **961** (`950` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -963,3 +963,5 @@ Total Indexed Items: **959** (`948` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-957` | `20261221_221559_VISUAL_ORIGINAL_RainRoad_70bb901.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `70bb901` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RainRoad Shorter drops and high precision rain impacts |
 | `DF-958` | `20261221_221601_VISUAL_ORIGINAL_WetPaving_70bb901.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `70bb901` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode WetPaving Shorter drops and high precision rain impacts |
 | `DF-959` | `20261221_221628_VISUAL_ORIGINAL_WetPaving_70bb901.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `70bb901` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode WetPaving Shorter drops and high precision rain impacts |
+| `DF-960` | `20261222_020924_VISUAL_ORIGINAL_Village_ea8ecdc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ea8ecdc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Village period art review |
+| `DF-961` | `20261222_020938_VISUAL_ORIGINAL_VillageWet_ea8ecdc.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `ea8ecdc` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode VillageWet period art review |
