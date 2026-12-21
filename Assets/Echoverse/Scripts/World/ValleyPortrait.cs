@@ -64,7 +64,7 @@ namespace Echoverse.World
                 if(center.y<-.87f || center.y>3.05f) continue;
                 if(Vector3.Dot(normal,new Vector3(center.x,0,center.z))<0) normal=-normal;
                 bool lipZone=center.z>1.88f && center.y>.22f && center.y<.93f && Mathf.Abs(center.x-.07f)<.86f;
-                int samples=Mathf.FloorToInt(area*(lipZone?1550:style==0?650:285)+Next());
+                int samples=Mathf.FloorToInt(area*(lipZone?2400:style==0 && center.y<1?1080:style==0?650:285)+Next());
                 for(int j=0;j<samples;j++)
                 {
                     float u=Next(),t=Next();
@@ -87,13 +87,20 @@ namespace Echoverse.World
                     }
                     if(!scalp && !temple && !beard && !upperLip) continue;
                     Vector3 root=Fit(p);
-                    float length=(scalp?.031f:temple?.016f:upperLip?.008f:.014f)*(.56f+Next()*.71f);
+                    float taper=1;
+                    if(beard || upperLip)
+                    {
+                        float margin=upperLip ? .79f-.22f*x-p.y : .16f+x*.63f-p.y;
+                        taper=.22f+.78f*Mathf.SmoothStep(0,1,margin/.21f);
+                    }
+                    float length=taper*(scalp?.031f:temple?.016f:upperLip?.0067f:.0115f)*(.56f+Next()*.71f);
                     if(style!=0 && beard) length*=.64f+.29f*(style%5);
-                    var direction=new Vector3(side*(upperLip?1.25f:-.14f)+.25f*(Next()-.5f),-1,scalp?-.34f:0);
+                    var direction=new Vector3(side*(upperLip?.98f:-.25f)+.54f*(Next()-.5f),-1,scalp?-.34f:0);
                     var end=root+(direction.normalized+normal*.27f)*length;
                     var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
-                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00041f+Next()*.00087f)*(upperLip?.65f:1);
+                    Vector3 width=Vector3.Cross(direction,normal).normalized*(.00041f+Next()*.00087f)*(upperLip?.39f:beard?.55f:1)*taper;
                     int n=points.Count;
+                    if(beard || upperLip) root-=normal*.00065f;
                     points.Add(root-width);points.Add(root+width);
                     points.Add(mid-width*.7f);points.Add(mid+width*.7f);points.Add(end);
                     for(int k=0;k<5;k++){weights.Add(weight);uv.Add(new Vector2(k%2,k*.25f));}
@@ -134,7 +141,7 @@ namespace Echoverse.World
             var closed=new List<Vector3>();
             for(int side=-1;side<=1;side+=2)
             {
-                float cx=side<0?-.526f:.682f,cy=side<0?1.676f:1.707f;
+                float cx=side<0?-.526f:.682f,cy=side<0?1.704f:1.679f;
                 var patch=new List<int>();
                 for(int i=0;i<indices.Length;i+=3)
                 {
@@ -180,9 +187,9 @@ namespace Echoverse.World
                 {
                     float s=i*2f/columns-1;
                     float x=cx+s*.267f;
-                    float mid=cy+.018f*s*side;
+                    float mid=cy+.018f*s*side-.008f*s;
                     float arc=Mathf.Pow(Mathf.Max(0,1-s*s),.76f);
-                    float low=mid-.064f*arc,high=mid+.097f*arc*(1-.13f*s*side);
+                    float low=mid-.064f*arc,high=mid+.088f*arc*(1-.13f*s*side);
                     float seam=mid-.032f*arc;
                     float seamDepth=Depth(x,seam,out _);
                     if(layer==0)
@@ -194,7 +201,7 @@ namespace Echoverse.World
                             float y=Mathf.Lerp(low,high,t);
                             float bulge=.009f+.047f*arc*Mathf.Sin(Mathf.PI*t);
                             var point=Fit(new Vector3(x,y,Depth(x,y,out _)+bulge));
-                            Strip(9,rows,i,j,point,shut,new Vector2(.5f+(x-cx)/.55f,.5f+(y-cy)/.55f));
+                            Strip(9,rows,i,j,point,shut,new Vector2(.5f+(x-cx)/.55f+side*.016f,.5f+(y-cy)/.55f));
                         }
                         continue;
                     }
