@@ -94,6 +94,22 @@ namespace Echoverse.World
         readonly LineRenderer[] reins=new LineRenderer[2];
         Material dark, warm;
         RidingTack tack;
+        SkinnedMeshRenderer gloves;
+        int curl = -1;
+        bool holding;
+
+        void SetGrip(bool mounted)
+        {
+            if (mounted == holding) return;
+            if (mounted)
+            {
+                gloves = rider.visualRoot.GetComponentInChildren<SkinnedMeshRenderer>();
+                curl = gloves && gloves.sharedMesh ? gloves.sharedMesh.GetBlendShapeIndex("OarGrip") : -1;
+            }
+            // Release once. Rowing owns this same finger pose after dismount.
+            if (gloves && curl >= 0 && !rider.IsBoating) gloves.SetBlendShapeWeight(curl, mounted ? 100 : 0);
+            holding = mounted;
+        }
 
         void Start()
         {
@@ -221,6 +237,7 @@ namespace Echoverse.World
         void LateUpdate()
         {
             if(!rider||!nose||!horse) return;
+            SetGrip(rider.IsMounted);
             tack?.Pose();
             for(int i=0;i<2;i++)
             {
@@ -230,12 +247,14 @@ namespace Echoverse.World
                 if(!strap.enabled) continue;
                 float sign=i==0?-1:1;
                 Vector3 start=tack!=null?tack.Bit(i):nose.position+horse.right*(sign*.098f);
-                Vector3 end=hands[i].position+horse.forward*.062f;
+                // Centre of the curled fingers in ValleyTailor hand space (centimetres).
+                Vector3 end = curl >= 0 ? hands[i].TransformPoint(new Vector3(sign*2.4f,10,-3.2f))
+                    : hands[i].position+horse.forward*.062f;
                 for(int j=0;j<strap.positionCount;j++)
                 {
                     float u=j/12f;
                     var p=Vector3.Lerp(start,end,u);
-                    p+=(horse.right*(sign*.135f)-Vector3.up*.105f)*(4*u*(1-u));
+                    p+=(horse.right*(sign*.069f)-Vector3.up*.083f)*(4*u*(1-u));
                     strap.SetPosition(j,p);
                 }
             }
@@ -243,6 +262,7 @@ namespace Echoverse.World
 
         void OnDestroy()
         {
+            if (rider) SetGrip(false);
             tack?.Dispose();
             if(coat) Destroy(coat);
             if(cornea) Destroy(cornea);

@@ -252,6 +252,8 @@ namespace Echoverse.World
                 for(int k=0;k<=Stations;k++)
                     cheek.SetPosition(k+1,Centre(k,head.position,muzzle.position,axis,crest)+outwards*cheekFit[i,k]);
                 cheek.SetPosition(Stations+2,bit-axis*.023f+crest*.025f);
+                // Join the browband to the same cheek anchor on both sides.
+                brow.SetPosition(i==0 ? 16 : 0, cheek.GetPosition(5));
                 FitBuckle(i,outwards);
                 PlaceIron(i,sign);
             }
