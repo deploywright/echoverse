@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Echoverse.World
 {
     // Two merchant families share the square. All routes run along clear lanes beside the well.
-    public sealed class VillageMarket : MonoBehaviour
+    public sealed partial class VillageMarket : MonoBehaviour
     {
         // Sample the source skeleton once. Directions in actor space transfer
         // across different bind rotations without copying scales or root motion.
@@ -64,6 +64,8 @@ namespace Echoverse.World
             public Transform fruit;
             public float grip;
             public Trade trade;
+            public string talkingTo;
+            public float socialRest;
             public ValleyOrder order;
             public Vector3 destination;
             public float remaining, orderTime;
@@ -631,6 +633,8 @@ namespace Echoverse.World
                 var body=person.body;
                 float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
                 bool directed=Navigate(person,dt,close,ref target,ref pace);
+                var peerTalking=Lookup(person.talkingTo);
+                if(peerTalking!=null && !close && person.order==null) target=body.position;
                 var delta=target-body.position;
                 delta.y=0;
                 bool walking=delta.sqrMagnitude>0.0025f && person.wait<=0;
@@ -647,6 +651,12 @@ namespace Echoverse.World
                     person.facing=course;
                 }
                 else if(waiting) person.facing=delta.normalized;
+                else if(peerTalking!=null && (!close || delta.sqrMagnitude<=.0025f))
+                {
+                    var direction=Vector3.ProjectOnPlane(peerTalking.body.position-body.position,Vector3.up);
+                    if(direction.sqrMagnitude>.01f) person.facing=direction.normalized;
+                    if(close) AtCover++;
+                }
                 else if(person.wait>0) person.wait-=dt;
                 else if(close) { AtCover++; person.facing=(person.stop-person.stall).normalized; }
                 else if(directed)

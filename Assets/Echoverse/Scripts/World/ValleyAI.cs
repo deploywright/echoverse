@@ -92,7 +92,7 @@ namespace Echoverse.World
         }
     }
 
-    public sealed class ValleyAI : MonoBehaviour
+    public sealed partial class ValleyAI : MonoBehaviour
     {
         static readonly HashSet<string> Allowed = new(StringComparer.Ordinal)
         {
@@ -131,7 +131,7 @@ namespace Echoverse.World
         void OnDisable()
         {
             audio?.Dispose();
-            villagers?.Dispose();
+            villagers?.Dispose(); ResetTalk();
             Listening = false;
             Level = 0;
         }
@@ -164,7 +164,7 @@ namespace Echoverse.World
             Drain(villagers, false, hub);
             string current = State(hub.Core);
             if (previous != null && previous != current) Notify("Valley changed to " + current);
-            previous = current;
+            previous = current; SocialTick(hub.Core);
         }
 
         void Drain(ValleySocket channel, bool sound, WorldEngineHub hub)
@@ -175,7 +175,7 @@ namespace Echoverse.World
                 {
                     var msg = JObject.Parse(packet);
                     if (sound) Sound(msg,hub);
-                    else ResidentMessage(msg);
+                    else ReceiveTalk(msg);
                 }
                 catch (Exception e) { Debug.LogWarning("Valley AI message: " + e.Message); }
             }
