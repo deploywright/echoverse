@@ -110,22 +110,24 @@ Shader "Echoverse/ValleyTerrainDynamic"
             void SamplePlanarPBR(TEXTURE2D_PARAM(tex, smp), TEXTURE2D_PARAM(normTex, normSmp), float2 uv, half boost, float2 worldXZ, out half3 col, out half3 tNorm)
             {
                 // Anti-tiling dual-scale + rotated offset blend so terrain never tiles visibly from afar
-                float2 rotUv = float2(uv.x * 0.866 - uv.y * 0.5, uv.x * 0.5 + uv.y * 0.866) * 0.37 + float2(0.41, 0.73);
-                float tileNoise = vnoise(worldXZ * 0.045);
+                float2 rotUv = float2(uv.x * 0.866 - uv.y * 0.5, uv.x * 0.5 + uv.y * 0.866) * 0.79 + float2(0.41, 0.73);
+                float tileNoise = smoothstep(.27,.73,vnoise(worldXZ*.39)+.22*(vnoise(worldXZ*1.7)-.5));
                 half3 cNear = SAMPLE_TEXTURE2D(tex, smp, uv).rgb;
                 half3 cFar  = SAMPLE_TEXTURE2D(tex, smp, rotUv).rgb;
-                col = lerp(cNear, cFar, lerp(0.25h, 0.62h, tileNoise)) * boost;
+                col = lerp(cNear, cFar, tileNoise) * boost;
 
                 half3 nNear = UnpackNormal(SAMPLE_TEXTURE2D(normTex, normSmp, uv));
                 half3 nFar  = UnpackNormal(SAMPLE_TEXTURE2D(normTex, normSmp, rotUv));
-                tNorm = normalize(half3((nNear.xy + nFar.xy * 0.45h) * _BumpStrength, 1.0h));
+                // Rotate sampled slopes back to the first basis before blending.
+                half2 slope = half2(.866*nFar.x+.5*nFar.y, -.5*nFar.x+.866*nFar.y);
+                tNorm = normalize(half3(lerp(nNear.xy,slope,tileNoise)*_BumpStrength,1));
             }
 
-            void SampleTriplanarRock(float3 posWS, float3 absN, out half3 col, out half3 worldN)
+            void SampleTriplanarRock(float3 posWS, float3 surfaceN, out half3 col, out half3 worldN)
             {
-                float3 blend = pow(absN, 4.0);
+                float3 blend = pow(abs(surfaceN), 4.0);
                 blend /= max(0.0001, blend.x + blend.y + blend.z);
-                float s = _TileScale * 0.42;
+                float s = _TileScale * 1.35;
 
                 half3 cx = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.zy * s).rgb;
                 half3 cy = SAMPLE_TEXTURE2D(_RockTex, sampler_GrassTex, posWS.xz * s).rgb;
@@ -137,11 +139,10 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 half3 nx = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.zy * s));
                 half3 ny = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.xz * s));
                 half3 nz = UnpackNormal(SAMPLE_TEXTURE2D(_RockNorm, sampler_GrassTex, posWS.xy * s));
-                // Whiteout-style world derivative perturbation
-                worldN = normalize(half3(
-                    nz.x * blend.z + ny.x * blend.y,
-                    nx.y * blend.x + nz.y * blend.z + blend.y,
-                    nx.x * blend.x + ny.y * blend.y));
+                // A neutral map must leave every face aligned with its geometric normal.
+                float3 detail = float3(nz.x*blend.z + ny.x*blend.y,
+                    nx.y*blend.x + nz.y*blend.z, nx.x*blend.x + ny.y*blend.y);
+                worldN = normalize(surfaceN + (detail - surfaceN*dot(surfaceN,detail))*_BumpStrength);
             }
 
             Varyings vert(Attributes IN)
@@ -185,14 +186,14 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 half3 cMud,   nMud;
                 half3 cSnow,  nSnow;
 
-                SamplePlanarPBR(TEXTURE2D_ARGS(_GrassTex, sampler_GrassTex), TEXTURE2D_ARGS(_GrassNorm, sampler_GrassTex), wuv * 1.15, 0.86h, IN.posWS.xz, cGrass, nGrass);
-                SamplePlanarPBR(TEXTURE2D_ARGS(_SoilTex,  sampler_GrassTex), TEXTURE2D_ARGS(_SoilNorm,  sampler_GrassTex), wuv * 1.05, 0.84h, IN.posWS.xz, cSoil, nSoil);
-                SamplePlanarPBR(TEXTURE2D_ARGS(_RoadTex,  sampler_GrassTex), TEXTURE2D_ARGS(_RoadNorm,  sampler_GrassTex), wuv * 1.55, 0.78h, IN.posWS.xz, cRoad, nRoad);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_GrassTex, sampler_GrassTex), TEXTURE2D_ARGS(_GrassNorm, sampler_GrassTex), wuv * 3.2, 0.86h, IN.posWS.xz, cGrass, nGrass);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_SoilTex,  sampler_GrassTex), TEXTURE2D_ARGS(_SoilNorm,  sampler_GrassTex), wuv * 4.3, 0.84h, IN.posWS.xz, cSoil, nSoil);
+                SamplePlanarPBR(TEXTURE2D_ARGS(_RoadTex,  sampler_GrassTex), TEXTURE2D_ARGS(_RoadNorm,  sampler_GrassTex), wuv * 2.7, 0.78h, IN.posWS.xz, cRoad, nRoad);
                 SamplePlanarPBR(TEXTURE2D_ARGS(_MudTex,   sampler_GrassTex), TEXTURE2D_ARGS(_MudNorm,   sampler_GrassTex), wuv * 1.25, 0.78h, IN.posWS.xz, cMud, nMud);
                 SamplePlanarPBR(TEXTURE2D_ARGS(_SnowTex,  sampler_GrassTex), TEXTURE2D_ARGS(_SnowNorm,  sampler_GrassTex), wuv * 0.85, 0.90h, IN.posWS.xz, cSnow, nSnow);
 
                 half3 cRock, rockPerturbN;
-                SampleTriplanarRock(IN.posWS, abs(baseN), cRock, rockPerturbN);
+                SampleTriplanarRock(IN.posWS, baseN, cRock, rockPerturbN);
                 half3 cMoss = SAMPLE_TEXTURE2D(_MossTex, sampler_GrassTex, wuv * 0.85).rgb * 0.82h;
                 half3 cBurn = SAMPLE_TEXTURE2D(_BurnTex, sampler_GrassTex, wuv * 1.4).rgb;
 
@@ -229,8 +230,9 @@ Shader "Echoverse/ValleyTerrainDynamic"
                 half ao = lerp(0.72h, 1.0h, saturate(dot(flatTS, half3(0, 0, 1))));
 
                 // Construct world-space perturbed normal for horizontal terrain (T=(1,0,0), B=(0,0,1))
-                float3 T = normalize(cross(float3(0, 0, 1), baseN));
-                float3 B = normalize(cross(baseN, T));
+                float3 reference = abs(baseN.x)>.99 ? float3(0,0,1) : float3(1,0,0);
+                float3 T = normalize(reference-baseN*dot(reference,baseN));
+                float3 B = cross(T,baseN);
                 float3 Nflat = normalize(T * flatTS.x + B * flatTS.y + baseN * flatTS.z);
                 float3 Nrock = normalize(lerp(baseN, rockPerturbN, 0.78));
 
