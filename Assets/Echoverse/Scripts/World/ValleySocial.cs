@@ -26,7 +26,7 @@ namespace Echoverse.World
         internal bool Ready(string id)
         {
             var p=Lookup(id);
-            return p!=null && p.order==null && p.talkingTo==null &&
+            return p!=null && p.life!=null && (p.life.activity==null || p.life.inside) && p.order==null && p.talkingTo==null &&
                 p.socialRest<=Time.time && p.greeting<=0;
         }
         internal bool Near(string a,string b) => Ready(b) && (Crown(a)-Crown(b)).sqrMagnitude<16;
@@ -137,7 +137,7 @@ namespace Echoverse.World
             foreach(string key in finished)
                 if(chats.Remove(key,out var c)) Release(c);
 
-            if(Time.time>=nextChat && core.TimeOfDayHours>=6 && core.TimeOfDayHours<21) Decide(core);
+            if(Time.time>=nextChat) Decide(core);
         }
         readonly Dictionary<string,string> pendingIdeas=new Dictionary<string,string>();
         readonly Dictionary<string,float> expires=new Dictionary<string,float>();
@@ -168,11 +168,11 @@ namespace Echoverse.World
             foreach(var id in VillageMarket.Citizens)
                 if(id!=a && !pendingIdeas.ContainsKey(id) && market.Near(a,id)) { b=id; break; }
             string request=System.Guid.NewGuid().ToString("N");
-            if(!villagers.Post(new {type="consider",npc_id=a,peer=b,request,walking=market.Walking(a),
+            if(!villagers.Post(new {type="consider",npc_id=a,peer=b,request,needs=market.Needs(a),walking=market.Walking(a),
                 hour=core.TimeOfDayHours,weather=core.ActiveWeatherPreset.ToString(),sheltered=market.SeekingShelter})) return;
             pendingIdeas[a]=request;
             expires[a]=Time.time+95;
-            nextChat=Time.time+social.Next(3,8);
+            nextChat=Time.time+social.Next(1,4);
         }
 
         void Intent(JObject msg)
@@ -183,13 +183,15 @@ namespace Echoverse.World
             expires.Remove(a);
             if(!market.Ready(a)) return;
             var core=WorldEngineHub.Instance.Core;
-            if(core.TimeOfDayHours<6 || core.TimeOfDayHours>=21) return;
+            if(market.Special(a,b,act)) { Decisions++; LastChoice=a+" "+act; return; }
             Decisions++;
             LastChoice=a+" "+act;
             if(act=="talk" || act=="argue")
             {
                 if(b==null || pendingIdeas.ContainsKey(b) || !market.Near(a,b)) return;
-                string topic=act=="argue" ? "Voice your disagreement without violence." : Topics[social.Next(Topics.Length)];
+                if(act=="argue") Record(a,b,act);
+                string topic=act=="argue" ? "Voice your disagreement without violence." :
+                    ((string)msg["reason"] ?? Topics[social.Next(Topics.Length)]);
                 if(villagers.Post(new {type="converse",npc_a=a,npc_b=b,
                     @event=topic+" Use your memories. You can end this conversation by choosing leave.",
                     weather=core.ActiveWeatherPreset.ToString(),hour=core.TimeOfDayHours,

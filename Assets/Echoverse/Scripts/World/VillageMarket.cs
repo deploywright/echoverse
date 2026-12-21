@@ -56,6 +56,7 @@ namespace Echoverse.World
 
         sealed class Resident
         {
+            public Life life;
             public Transform body;
             public Animator animator;
             public Transform head, arm, hand, basket, shoulder, elbow, wrist;
@@ -207,6 +208,7 @@ namespace Echoverse.World
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
                 }
             }
+            BuildLife();
         }
 
         // A dimpled apple and a tapered pear, including a short tilted stalk.
@@ -646,6 +648,7 @@ namespace Echoverse.World
                 var body=person.body;
                 float pace=(close?2.12f+person.pace*.36f:person.pace)*(1-.31f*caution);
                 bool directed=Navigate(person,dt,close,ref target,ref pace);
+                Day(person,dt);
                 bool away=Travel(person,close,dt,ref target,ref pace);
                 directed|=away;
                 bool free=brain && brain.ResidentsOnline && !directed && !close;
@@ -758,6 +761,7 @@ namespace Echoverse.World
                 float nod=React(person,dt,close,walking,rain);
                 nod+=Gesture(person);
                 CastLine(person);
+                ActivityPose(person,dt);
                 if(person.partner!=null)
                 {
                     float stage=person.turn/person.duration;

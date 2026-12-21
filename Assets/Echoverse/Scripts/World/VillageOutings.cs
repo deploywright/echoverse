@@ -9,7 +9,8 @@ namespace Echoverse.World
         {
             public List<Vector3> route=new List<Vector3>();
             public int step;
-            public bool returning,ready,fish;
+            public bool returning,ready,fish,rewarded;
+            public string job;
             public float rest,blocked;
             public Transform rod;
         }
@@ -55,11 +56,18 @@ namespace Echoverse.World
                 var here=new Vector2Int(item.Item2,item.Item3);
                 if(!seen.Add(here)) continue;
                 var from=positions[here];
-                if((from-goal).sqrMagnitude<5)
+                if((from-goal).sqrMagnitude<(trip.job!=null?1.25f:5f))
                 {
                     for(var k=here;k!=zero;k=back[k]) trip.route.Add(positions[k]);
                     trip.route.Add(start);
                     trip.route.Reverse();
+                    if(Household(trip))
+                    {
+                        var home=p.life.home;
+                        trip.route.Add(Ground(home.x,home.z+2.6f));
+                        trip.route.Add(Ground(home.x,home.z+1.2f));
+                        trip.route.Add(Ground(home.x+(people.IndexOf(p)%3-1)*1.1f,home.z));
+                    }
                     trip.ready=true;
                     yield break;
                 }
@@ -90,10 +98,11 @@ namespace Echoverse.World
             target=p.body.position;
             if(!trip.ready)
             {
-                if(close) journeys.Remove(p);
-                return !close;
+                if(close && !Household(trip)) journeys.Remove(p);
+                return !close || Household(trip);
             }
-            if(close || trip.blocked>6) trip.returning=true;
+            if((close && !Household(trip)) || trip.blocked>6) trip.returning=true;
+            if(trip.returning) FinishJob(p,trip);
             if(trip.returning && trip.rod)
             {
                 Destroy(trip.rod.gameObject);
@@ -120,6 +129,8 @@ namespace Echoverse.World
                 }
                 return true;
             }
+            if(trip.job!=null) WorkAtSite(p,trip);
+            if(Household(trip)) return true;
             trip.rest-=dt;
             if(trip.rest<=0) trip.returning=true;
             if(trip.fish)
