@@ -338,6 +338,9 @@ namespace Echoverse.Tests.PlayMode
             Assert.Zero(closedMist);
             Assert.Zero(closedSpray);
             Assert.Zero(closedFoam);
+            Assert.IsNotNull(visuals.ImpactDrops);
+            Assert.Zero(visuals.ImpactDrops.emission.rateOverTime.constant);
+            Assert.Zero(visuals.ImpactDrops.particleCount);
             float closedRadius=impactProperties.GetVector("_CascadeImpact").z;
 
             hub.ExecuteAction(new WorldActionRequest { CapabilityId = "hydrology.set_water_gate", Value = 1f });
@@ -353,6 +356,11 @@ namespace Echoverse.Tests.PlayMode
             float openFoam = impactProperties.GetVector("_CascadeImpact").w;
             Assert.That(openFoam, Is.GreaterThan(closedFoam));
             Assert.Greater(impactProperties.GetVector("_CascadeImpact").z,closedRadius);
+            Assert.Greater(visuals.ImpactDrops.emission.rateOverTime.constant,0);
+            Assert.That(visuals.ImpactDrops.transform.position.y,
+                Is.EqualTo(visuals.waterfallImpactPool.bounds.center.y+.065f).Within(.01f));
+            yield return new WaitForSeconds(.25f);
+            Assert.Greater(visuals.ImpactDrops.particleCount,0);
             TestContext.WriteLine($"Flow {closedFlow:F3} to {hub.Core.WaterfallFlow:F3}, foam {closedFoam:F3} to {openFoam:F3}.");
 
             if (!string.IsNullOrEmpty(captureDirectory))

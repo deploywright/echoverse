@@ -73,6 +73,7 @@ namespace Echoverse.Systems
         private static readonly int PropRain = Shader.PropertyToID("_ValleyRain");
         private static readonly int PropBurnSpots = Shader.PropertyToID("_ValleyBurnSpots");
 
+        public ParticleSystem ImpactDrops { get; private set; }
         private MaterialPropertyBlock _waterfallImpactBlock;
         private Vector4 _authoredWaterfallImpact;
         private static readonly int PropCascadeImpact = Shader.PropertyToID("_CascadeImpact");
@@ -171,6 +172,7 @@ namespace Echoverse.Systems
             ClearPS(snowParticles);
             ClearPS(hailParticles);
             ClearPS(dustParticles);
+            ClearPS(ImpactDrops);
         }
 
         private static void ClearPS(ParticleSystem ps)
@@ -188,7 +190,80 @@ namespace Echoverse.Systems
             {
                 _waterfallImpactBlock = new MaterialPropertyBlock();
                 _authoredWaterfallImpact = waterfallImpactPool.sharedMaterial.GetVector(PropCascadeImpact);
+                if(waterfallSprayParticles && _authoredWaterfallImpact.w>0)
+                    BuildImpactDrops();
             }
+        }
+
+        private void BuildImpactDrops()
+        {
+            var go=new GameObject("Plunge rebound droplets");
+            go.transform.SetParent(transform,false);
+            var ps=go.AddComponent<ParticleSystem>();
+            ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=ps.main;
+            main.playOnAwake=false;
+            // The gate can be operated from upstream, outside the pool camera frustum.
+            main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;
+            main.scalingMode=ParticleSystemScalingMode.Shape;
+            main.maxParticles=1152;
+            main.startSpeed=0;
+            main.startLifetime=new ParticleSystem.MinMaxCurve(.38f,.94f);
+            main.startSize=new ParticleSystem.MinMaxCurve(.035f,.145f);
+            main.startColor=new Color(.87f,.95f,1,.82f);
+            main.gravityModifier=1;
+            var shape=ps.shape;
+            shape.enabled=true;
+            shape.shapeType=ParticleSystemShapeType.Box;
+            var velocity=ps.velocityOverLifetime;
+            velocity.enabled=true;
+            velocity.space=ParticleSystemSimulationSpace.World;
+            var fade=ps.colorOverLifetime;
+            fade.enabled=true;
+            var gradient=new Gradient();
+            gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+                new[]{new GradientAlphaKey(.4f,0),new GradientAlphaKey(1,.12f),
+                    new GradientAlphaKey(.85f,.55f),new GradientAlphaKey(0,1)});
+            fade.color=gradient;
+            var renderer=go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial=waterfallSprayParticles.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+            renderer.renderMode=ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale=.028f;
+            renderer.lengthScale=1.25f;
+            ImpactDrops=ps;
+        }
+
+        private void UpdateImpactDrops(WorldSimulationCore core,float density,Vector3 wind)
+        {
+            var ps=ImpactDrops;
+            if(!ps || !waterfallImpactPool) return;
+            if(core.LegacyEngine.Clock.IsPaused)
+            {
+                if(ps.isPlaying) ps.Pause();
+                return;
+            }
+            float energy=Mathf.Sqrt(Mathf.InverseLerp(.03f,.8f,core.WaterfallFlow));
+            var emission=ps.emission;
+            float rate=energy*(210+820*energy)*density*(1-Mathf.Clamp01(core.SurfaceIceCoverage));
+            emission.rateOverTime=rate;
+            if(rate<=0)
+            {
+                if(!ps.isStopped) ClearPS(ps);
+                return;
+            }
+            float scale=Mathf.Min(1,_authoredWaterfallImpact.z/9f);
+            var origin=new Vector3(_authoredWaterfallImpact.x,waterfallImpactPool.bounds.center.y+.065f,
+                _authoredWaterfallImpact.y-1.32f*scale);
+            ps.transform.position=origin;
+            var shape=ps.shape;
+            shape.scale=new Vector3((2+5*energy)*scale,.12f,1.25f*scale);
+            var velocity=ps.velocityOverLifetime;
+            float lift=2.4f+energy*4.3f;
+            velocity.x=new ParticleSystem.MinMaxCurve(-2.6f+wind.x*.09f,2.6f+wind.x*.09f);
+            velocity.y=new ParticleSystem.MinMaxCurve(lift*.44f,lift);
+            velocity.z=new ParticleSystem.MinMaxCurve(-4.3f+wind.z*.09f,-.6f+wind.z*.09f);
+            if(!ps.isPlaying) ps.Play();
         }
 
         private void Update()
@@ -469,6 +544,7 @@ namespace Echoverse.Systems
             UpdatePrecipSystem(dustParticles, new Vector3(followPos.x, groundHeight + 3.5f, followPos.z), core.DustLevel, 240f * qMult, windVec * 0.9f);
 
             // Stop generating impact particles below the visible flow threshold.
+            UpdateImpactDrops(core,qMult,windVec);
             float turbulence = Mathf.InverseLerp(0.03f, 0.65f, core.WaterfallFlow);
             if (mistParticles != null)
             {
