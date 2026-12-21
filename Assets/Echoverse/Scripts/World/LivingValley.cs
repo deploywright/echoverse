@@ -264,6 +264,7 @@ namespace Echoverse.World
 
         void DressCanopies()
         {
+            var seasons = FindFirstObjectByType<Echoverse.Systems.ValleyVegetationController>();
             foreach (var group in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
             {
                 Mesh middle = null;
@@ -294,11 +295,12 @@ namespace Echoverse.World
                     if (!leafTints.TryGetValue(leaf, out var tint))
                     {
                         tint = new Material(leaf);
-                        tint.SetColor("_BaseColor", firTree ? new Color(.82f,.92f,.78f) : new Color(.69f,.35f,.47f));
+                        tint.SetColor("_BaseColor", firTree ? new Color(.82f,.92f,.78f) : new Color(.98f,.72f,.68f));
                         leafTints.Add(leaf, tint);
                     }
                     materials[leaves] = tint;
                     renderer.sharedMaterials = materials;
+                    if (seasons) seasons.SetCanopyBase(renderer, leaves, tint.GetColor("_BaseColor"));
                 }
             }
         }

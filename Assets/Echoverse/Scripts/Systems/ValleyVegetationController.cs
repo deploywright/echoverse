@@ -66,6 +66,15 @@ namespace Echoverse.Systems
             }
         }
 
+        // A runtime canopy can replace a material after Awake. Keep seasonal
+        // overrides relative to the replacement rather than the imported tint.
+        public void SetCanopyBase(Renderer renderer, int slot, Color tint)
+        {
+            if (!_origSlotColors.TryGetValue(renderer, out var colors) || slot < 0 || slot >= colors.Length) return;
+            colors[slot] = tint;
+            _lastSeason = (SeasonType)(-1);
+        }
+
         private void CacheOriginalColors()
         {
             for (int i = 0; i < trees.Count; i++)
