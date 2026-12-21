@@ -126,7 +126,9 @@ namespace Echoverse.Tests.PlayMode
             float deadline = Time.realtimeSinceStartup + 15;
             while (market.AtCover < 12 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.AreEqual(12, market.AtCover);
-            yield return null;
+            // The last arrival can coincide with a break between conversations.
+            deadline=Time.realtimeSinceStartup+10;
+            while(market.Conversing==0 && Time.realtimeSinceStartup<deadline) yield return null;
             Assert.GreaterOrEqual(market.Conversing,2);
             Assert.AreEqual(0,market.Conversing%2);
             foreach(var sample in samples)
