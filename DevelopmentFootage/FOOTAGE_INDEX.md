@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **575** (`571` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **587** (`583` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -579,3 +579,15 @@ Total Indexed Items: **575** (`571` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-573` | `20261221_112737_VISUAL_ORIGINAL_Hands_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
 | `DF-574` | `20261221_112750_BTS_ORIGINAL_LakeRowing_577ebf5.mp4` | BTS | **ORIGINAL** | `1920x1080` | `11.0s` / `30 fps` | `577ebf5` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (LakeRowing; audio: Captured (48000Hz/2ch peak=0.3393)). |
 | `DF-575` | `20261221_112949_VISUAL_ORIGINAL_PierApproach_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierApproach period art review |
+| `DF-576` | `20261221_113100_VISUAL_ORIGINAL_LeftPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftPalm period art review |
+| `DF-577` | `20261221_113100_VISUAL_ORIGINAL_LeftKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftKnuckle period art review |
+| `DF-578` | `20261221_113101_VISUAL_ORIGINAL_RightPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightPalm period art review |
+| `DF-579` | `20261221_113101_VISUAL_ORIGINAL_RightKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightKnuckle period art review |
+| `DF-580` | `20261221_113120_VISUAL_ORIGINAL_LeftPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftPalm period art review |
+| `DF-581` | `20261221_113120_VISUAL_ORIGINAL_LeftKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftKnuckle period art review |
+| `DF-582` | `20261221_113121_VISUAL_ORIGINAL_RightPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightPalm period art review |
+| `DF-583` | `20261221_113121_VISUAL_ORIGINAL_RightKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightKnuckle period art review |
+| `DF-584` | `20261221_113130_VISUAL_ORIGINAL_LeftPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftPalm period art review |
+| `DF-585` | `20261221_113130_VISUAL_ORIGINAL_LeftKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LeftKnuckle period art review |
+| `DF-586` | `20261221_113130_VISUAL_ORIGINAL_RightPalm_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightPalm period art review |
+| `DF-587` | `20261221_113130_VISUAL_ORIGINAL_RightKnuckle_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode RightKnuckle period art review |
