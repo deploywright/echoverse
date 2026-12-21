@@ -673,7 +673,7 @@ namespace Echoverse.Systems
             main.startLifetime = 1.1f;
             main.startSize = new ParticleSystem.MinMaxCurve(.017f, .043f);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(.72f,.82f,.91f,.32f), new Color(.95f,.97f,1f,.68f));
+                new Color(.72f,.82f,.91f,.26f), new Color(.95f,.97f,1f,.54f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var shape = rainParticles.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
@@ -681,7 +681,7 @@ namespace Echoverse.Systems
             var velocity = rainParticles.velocityOverLifetime;
             velocity.space = ParticleSystemSimulationSpace.World;
             var streaks = rainParticles.GetComponent<ParticleSystemRenderer>();
-            streaks.velocityScale = .026f;
+            streaks.velocityScale = .017f;
             streaks.lengthScale = 1.2f;
             streaks.maxParticleSize = .07f;
             // Stretch billboards run along texture U. A vertical mask on this
@@ -704,8 +704,8 @@ namespace Echoverse.Systems
             contact.enabled=true;
             contact.type=ParticleSystemCollisionType.World;
             contact.mode=ParticleSystemCollisionMode.Collision3D;
-            contact.quality=ParticleSystemCollisionQuality.Medium;
-            contact.voxelSize=.4f;
+            contact.quality=ParticleSystemCollisionQuality.High;
+            contact.bounce=0;
             contact.lifetimeLoss=1;
             contact.radiusScale=.15f;
             contact.enableDynamicColliders=false;
