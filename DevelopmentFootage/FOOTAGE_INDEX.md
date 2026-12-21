@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **759** (`755` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **772** (`768` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -763,3 +763,16 @@ Total Indexed Items: **759** (`755` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-757` | `20261221_124255_BTS_ORIGINAL_DropletArc_4b3a1de.mp4` | BTS | **ORIGINAL** | `1920x1080` | `14.0s` / `30 fps` | `4b3a1de` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (DropletArc; audio: Captured (48000Hz/2ch peak=0.2356)). |
 | `DF-758` | `20261221_124333_VISUAL_ORIGINAL_Rebound_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rebound period art review |
 | `DF-759` | `20261221_124354_VISUAL_ORIGINAL_Rebound_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Rebound period art review |
+| `DF-760` | `20261221_124526_VISUAL_ORIGINAL_Profile_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-761` | `20261221_124526_VISUAL_ORIGINAL_Chute_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-762` | `20261221_124526_VISUAL_ORIGINAL_LedgeHits27_4b3a1de.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `4b3a1de` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LedgeHits27 period art review |
+| `DF-763` | `20261221_124752_VISUAL_ORIGINAL_Profile_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Profile period art review |
+| `DF-764` | `20261221_124752_VISUAL_ORIGINAL_Chute_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Chute period art review |
+| `DF-765` | `20261221_124752_VISUAL_ORIGINAL_LedgeHits27_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode LedgeHits27 period art review |
+| `DF-766` | `20261221_124754_VISUAL_ORIGINAL_Banks_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
+| `DF-767` | `20261221_124754_VISUAL_ORIGINAL_Pool_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
+| `DF-768` | `20261221_124754_VISUAL_ORIGINAL_Gate_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
+| `DF-769` | `20261221_124859_BTS_ORIGINAL_GorgeProfile_53585d4.mp4` | BTS | **ORIGINAL** | `1920x1080` | `14.0s` / `30 fps` | `53585d4` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (GorgeProfile; audio: Captured (48000Hz/2ch peak=0.2071)). |
+| `DF-770` | `20261221_124913_VISUAL_ORIGINAL_Banks_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Banks period art review |
+| `DF-771` | `20261221_124913_VISUAL_ORIGINAL_Pool_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Pool period art review |
+| `DF-772` | `20261221_124914_VISUAL_ORIGINAL_Gate_53585d4.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `53585d4` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Gate period art review |
