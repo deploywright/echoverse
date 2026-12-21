@@ -227,8 +227,8 @@ namespace Echoverse.Systems
             for(float station=12;station<(side<0?66:35);station+=Range(4.1f,6.7f))
             {
                 float tilt=Range(-.25f,.25f);
-                float toe=Range(19.8f,23.4f);
-                float height=Range(5.5f,9);
+                float toe=Range(21.7f,23.3f);
+                float height=Range(8.5f,11.5f);
                 for(int layer=0;layer<3;layer++)
                 {
                     float y=toe+layer*5.25f+Range(-1,1);
@@ -248,10 +248,10 @@ namespace Echoverse.Systems
                     var rock=new GameObject("Berm outcrop",typeof(MeshFilter),typeof(MeshRenderer));
                     var t=rock.transform;
                     t.SetParent(ledges.transform,false);
-                    t.localScale=new Vector3(Range(6,11)/size.x,
-                        Mathf.Min(height*Range(.85f,1.36f),2*(37-y))/size.y,Range(4.8f,8.4f)/size.z);
-                    t.rotation=Quaternion.Euler(Range(-15,8),Range(-21,21)+180*random.Next(2),tilt*46+Range(-7,7));
-                    t.position=new Vector3(x,y,hi+.25f)-t.TransformVector(mesh.bounds.center);
+                    t.localScale=new Vector3((Range(9,14)-layer*.85f)/size.x,
+                        Mathf.Min(height*Range(.85f,1.36f),2*(38-y))/size.y,Range(6,9)/size.z);
+                    t.rotation=Quaternion.Euler(Range(7,19),Range(-11,11)+180*random.Next(2),tilt*32+Range(-6,6));
+                    t.position=new Vector3(x,y,hi-.95f+layer*.92f)-t.TransformVector(mesh.bounds.center);
                     rock.GetComponent<MeshFilter>().sharedMesh=mesh;
                     rock.GetComponent<MeshRenderer>().sharedMaterial=source.GetComponent<MeshRenderer>().sharedMaterial;
                     rock.AddComponent<MeshCollider>().sharedMesh=mesh;
