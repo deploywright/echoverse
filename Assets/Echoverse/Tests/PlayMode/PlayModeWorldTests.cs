@@ -1090,6 +1090,10 @@ namespace Echoverse.Tests.PlayMode
             yield return new WaitForSeconds(0.8f);
             Assert.Greater(anim.GetFloat("RowSpeed"), 0.25f, "Active rowing must drive positive RowSpeed animator effort.");
             var bones=player.GetComponentsInChildren<Transform>();
+            var rower=player.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            int curl=rower.sharedMesh.GetBlendShapeIndex("OarGrip");
+            Assert.GreaterOrEqual(curl,0);
+            Assert.AreEqual(100f,rower.GetBlendShapeWeight(curl));
             var left=bones.First(b=>b.name=="LeftHand");
             var right=bones.First(b=>b.name=="RightHand");
             float until=Time.time+2.4f;
@@ -1098,6 +1102,10 @@ namespace Echoverse.Tests.PlayMode
                 yield return new WaitForEndOfFrame();
                 var gripL=lakeBoat.rightOarPivot.TransformPoint(new Vector3(.36f,.126f,.035f));
                 var gripR=lakeBoat.leftOarPivot.TransformPoint(new Vector3(-.36f,.126f,.035f));
+                // Grip axis in bind-space centimetres: back=-4, lateral=0.
+                // Left and right dorsal axes are mirrored across the wrist.
+                Assert.Less(Vector3.Distance(left.TransformPoint(-2.4f,10f,-3.2f),gripL),.045f,"Left grip drift");
+                Assert.Less(Vector3.Distance(right.TransformPoint(2.4f,10f,-3.2f),gripR),.045f,"Right grip drift");
                 Assert.Less(Vector3.Distance(left.position,gripL),.16f,"Left wrist lost the oar.");
                 Assert.Less(Vector3.Distance(right.position,gripR),.16f,"Right wrist lost the oar.");
             }
@@ -1105,6 +1113,7 @@ namespace Echoverse.Tests.PlayMode
             Assert.IsTrue(lakeBoat.ExitBoat());
             yield return null;
             Assert.IsFalse(anim.GetBool("Boating"));
+            Assert.AreEqual(0f,rower.GetBlendShapeWeight(curl),"Release the grip on dismount");
         }
 
         [UnityTest]

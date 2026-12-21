@@ -196,6 +196,8 @@ namespace Echoverse.Exploration
             _occupant = null;
             if(rower && gripShape>=0) rower.SetBlendShapeWeight(gripShape,0);
             rower=null;
+            port?.ResetShoulder();
+            starboard?.ResetShoulder();
             port=starboard=null;
             _autoControl = false;
 
@@ -236,6 +238,16 @@ namespace Echoverse.Exploration
         {
             readonly Transform shoulder, elbow, hand, pivot;
             readonly float sign;
+            Quaternion restClavicle, posedClavicle;
+            bool protracted;
+
+            public void ResetShoulder()
+            {
+                if(!protracted || !shoulder) return;
+                if(Quaternion.Angle(shoulder.parent.localRotation,posedClavicle)<.001f)
+                    shoulder.parent.localRotation=restClavicle;
+                protracted=false;
+            }
 
             public RowingArm(Transform[] bones,string side,Transform pivot,float sign)
             {
@@ -275,6 +287,22 @@ namespace Echoverse.Exploration
                 if(!pivot || !shoulder || !elbow || !hand) return;
                 // Grip centre on the sloping oak shaft, offset back to the wrist joint.
                 var target=WristTarget(boat);
+                // Protract the collarbone at full reach rather than stretching the forearm.
+                var clavicle=shoulder.parent;
+                if(clavicle && clavicle.name.EndsWith("Shoulder"))
+                {
+                    var span=shoulder.position-clavicle.position;
+                    var deficit=ReachDeficit(boat);
+                    if(deficit>0 && span.sqrMagnitude>.0001f)
+                    {
+                        restClavicle=clavicle.localRotation;
+                        var reach=Vector3.ProjectOnPlane(target-shoulder.position,span);
+                        var turn=Quaternion.FromToRotation(span,span+reach.normalized*(deficit*1.24f));
+                        clavicle.rotation=Quaternion.RotateTowards(Quaternion.identity,turn,30)*clavicle.rotation;
+                        posedClavicle=clavicle.localRotation;
+                        protracted=true;
+                    }
+                }
                 var offset=target-shoulder.position;
                 float a=Vector3.Distance(shoulder.position,elbow.position);
                 float b=Vector3.Distance(elbow.position,hand.position);
@@ -294,6 +322,8 @@ namespace Echoverse.Exploration
         void LateUpdate()
         {
             if(!_occupant) return;
+            port?.ResetShoulder();
+            starboard?.ResetShoulder();
             // Reach the catch with the torso before solving the elbows. Restore
             // our previous offset if animation did not sample a new pose this frame.
             if(torso && port!=null && starboard!=null)
@@ -302,7 +332,7 @@ namespace Echoverse.Exploration
                     torso.localRotation=basePose;
                 basePose=torso.localRotation;
                 float reach=Mathf.Max(port.ReachDeficit(transform),starboard.ReachDeficit(transform));
-                torso.rotation=Quaternion.AngleAxis(Mathf.Clamp(reach*155f,0,22),transform.right)*torso.rotation;
+                torso.rotation=Quaternion.AngleAxis(Mathf.Clamp(reach*190f,0,25),transform.right)*torso.rotation;
                 leanedPose=torso.localRotation;
                 appliedLean=true;
             }
