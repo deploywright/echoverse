@@ -15,6 +15,7 @@ Shader "Echoverse/ValleyWaterDynamic"
         _ShoreFoamBreakup ("Shore Foam Breakup", Range(0, 1)) = 0
         _GorgeSpan ("Crest Z, impact Z, unused, enabled", Vector) = (0,0,0,0)
         _CascadeBreakup ("Cascade Stream Breakup", Range(0, 1)) = 0
+        [HideInInspector] _PoolRim ("Pool Rim", Float) = 0
         _CascadeImpact ("Cascade Impact XZ, Radius, Strength", Vector) = (0, 0, 1, 0)
     }
     SubShader
@@ -71,6 +72,7 @@ Shader "Echoverse/ValleyWaterDynamic"
                 float4 _GorgeSpan;
                 float _CascadeBreakup;
                 float4 _CascadeImpact;
+                float _PoolRim;
             CBUFFER_END
 
             float _ValleyWaterFlow;
@@ -332,6 +334,16 @@ Shader "Echoverse/ValleyWaterDynamic"
                 half finalAlpha = saturate(lerp(max(edgeAlpha, totalFoam * 0.85), 0.96h, iceMask));
 
                 waterCol = MixFog(waterCol, IN.fogCoord);
+                // Disc UVs run from radius zero at the impact basin to one at its rim.
+                // Ease into the lower river over a longer reach on the outlet side.
+                if (_PoolRim > 0.5)
+                {
+                    float radius = length(IN.uv * 2.0 - 1.0);
+                    float outlet = 1.0 - smoothstep(0.12, 0.38, IN.uv.y);
+                    float bank = vnoise(IN.posWS.xz * 0.53);
+                    float start = lerp(0.87, 0.62, outlet) - bank * 0.09;
+                    finalAlpha *= 1.0 - smoothstep(start, 0.985, radius);
+                }
                 return half4(waterCol, finalAlpha);
             }
             ENDHLSL

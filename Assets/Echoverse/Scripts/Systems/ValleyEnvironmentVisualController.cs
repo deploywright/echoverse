@@ -484,6 +484,7 @@ namespace Echoverse.Systems
                     Mathf.Lerp(.73f,1f,aeration);
                 waterfallImpactPool.GetPropertyBlock(_waterfallImpactBlock);
                 _waterfallImpactBlock.SetVector(PropCascadeImpact, impact);
+                _waterfallImpactBlock.SetFloat("_PoolRim", 1f);
                 waterfallImpactPool.SetPropertyBlock(_waterfallImpactBlock);
             }
 
