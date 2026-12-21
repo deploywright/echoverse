@@ -115,7 +115,7 @@ namespace Echoverse.World
                 int i=Mathf.Min(3,(int)key);
                 return new BoneWeight {boneIndex0=chain[i],boneIndex1=chain[i+1],weight0=1-(key-i),weight1=key-i};
             }
-            for(int lockId=0;lockId<1060;lockId++)
+            for(int lockId=0;lockId<1200;lockId++)
             {
                 bool mane=lockId<580;
                 float d=R(0,1), z=.36f+d*.67f;
@@ -132,7 +132,20 @@ namespace Echoverse.World
                     float t=j/8f;
                     Vector3 p,axis;
                     BoneWeight bw;
-                    if(mane)
+                    if(lockId>=1060)
+                    {
+                        // A swept forelock rooted between the ears. Follow the skull
+                        // instead of inheriting the flick of either ear.
+                        float u=t*reach;
+                        float across=Mathf.Sin(angle);
+                        float x=.029f*across+u*(.022f+.016f*across)+.009f*Mathf.Sin(6*u+angle);
+                        float y=1.929f+lift*Mathf.Sin(3.6f*u)-.071f*u*u;
+                        float front=1.052f+.286f*Mathf.Sin(u*1.45f)+.013f*across;
+                        p=new Vector3(x,y,front);
+                        axis=new Vector3(1,.22f*across,.15f);
+                        bw=Weights(neck,4);
+                    }
+                    else if(mane)
                     {
                         float root=1.50f+.53f*d-.087f*d*d;
                         p=new Vector3(side*(spread*Mathf.Sin(t*1.93f)+.009f*t*Mathf.Sin(t*10+angle)),
