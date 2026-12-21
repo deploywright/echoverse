@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **567** (`563` **ORIGINAL**, `4` **REPRODUCED**)
+Total Indexed Items: **574** (`570` **ORIGINAL**, `4` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -571,3 +571,10 @@ Total Indexed Items: **567** (`563` **ORIGINAL**, `4` **REPRODUCED**)
 | `DF-565` | `20261221_024625_VISUAL_ORIGINAL_Aboard_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
 | `DF-566` | `20261221_024625_VISUAL_ORIGINAL_PierTop_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
 | `DF-567` | `20261221_024625_VISUAL_ORIGINAL_Hands_3ef4611.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `3ef4611` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
+| `DF-568` | `20261221_112734_VISUAL_ORIGINAL_SideBoat_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode SideBoat period art review |
+| `DF-569` | `20261221_112734_VISUAL_ORIGINAL_Keel_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Keel period art review |
+| `DF-570` | `20261221_112734_VISUAL_ORIGINAL_Bow_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Bow period art review |
+| `DF-571` | `20261221_112737_VISUAL_ORIGINAL_Aboard_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Aboard period art review |
+| `DF-572` | `20261221_112737_VISUAL_ORIGINAL_PierTop_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode PierTop period art review |
+| `DF-573` | `20261221_112737_VISUAL_ORIGINAL_Hands_577ebf5.png` | VISUAL | **ORIGINAL** | `1600x900` | `N/A (Still)` / `N/A (Still)` | `577ebf5` | Stage 4+ - Active Development | Pending | ProfessionalWorld PlayMode Hands period art review |
+| `DF-574` | `20261221_112750_BTS_ORIGINAL_LakeRowing_577ebf5.mp4` | BTS | **ORIGINAL** | `1920x1080` | `11.0s` / `30 fps` | `577ebf5` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (LakeRowing; audio: Captured (48000Hz/2ch peak=0.3393)). |
