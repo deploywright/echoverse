@@ -98,7 +98,7 @@ namespace Echoverse.World
             var wool = Fabric(0xffffff,0.18f);
             wool.color = colour;
             r.sharedMesh = mesh;
-            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,skin,Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
+            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,Fabric((style%3) switch { 1=>0x695747, 2=>0x524E43, _=>0x49423F },.12f),Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
             if(portrait)
             {
                 var face=Fabric(0xFFDEBA,.27f);
@@ -178,7 +178,10 @@ namespace Echoverse.World
                 Vector3 p = (points[tris[i]]+points[tris[i+1]]+points[tris[i+2]])/3;
                 if(portrait && p.y>1.48f && Mathf.Abs(p.x)<.195f) continue;
                 if(p.y>1 && p.y<1.59f && p.z < -0.07f && Mathf.Abs(p.x)<0.226f) continue;
-                int slot=p.y>1.52f || p.y<.8f ? 6 : 0;
+                // Keep the hands outside the trouser pattern in the spread-arm bind pose.
+                int slot=0;
+                if(p.y<1.02f && Mathf.Abs(p.x)<.32f)
+                    slot=p.y<.185f?2:6;
                 if(p.y>.92f && p.y<1.46f && Mathf.Abs(p.x)<.166f) continue;
                 if(p.y>1.04f && p.y<1.46f) slot=1;
                 if(p.y>1.44f && p.y<1.63f && (p.z<.074f || Mathf.Abs(p.x)>.09f)) slot=4;
@@ -187,10 +190,10 @@ namespace Echoverse.World
                 for(int j=0;j<3;j++) faces[slot].Add(tris[i+j]);
             }
             // Profile samples are (height, half width, half depth, sagittal offset).
-            bool drape=false, millinery=false;
+            bool drape=false, millinery=false, coat=true;
             void Turn(int slot,int bone,float dx,params Vector4[] profile)
             {
-                int steps=drape?112:48;
+                int steps=drape||coat?112:48;
                 for(int j=0;j<profile.Length;j++)
                 {
                     var p=profile[j];
@@ -201,6 +204,15 @@ namespace Echoverse.World
                         int n=points.Count;
                         float height=p.x;
                         float s=Mathf.Sin(a), c=Mathf.Cos(a);
+                        if(coat)
+                        {
+                            float flare=Mathf.InverseLerp(1.04f,.78f,height);
+                            float tension=Mathf.Exp(-Mathf.Pow((height-1.13f)*16,2));
+                            float phase=9*a+1.8f*Mathf.Sin(2*a)+cut+height*3;
+                            fold+=flare*(.046f*Mathf.Sin(phase)+.017f*Mathf.Cos(phase*2))
+                                +tension*.023f*Mathf.Sin(52*height+4*s);
+                            height+=flare*(.011f*Mathf.Sin(phase)-.045f*Mathf.Max(0,-c));
+                        }
                         if(drape)
                         {
                             // Folds deepen towards the free hem. The back hangs lower than the shoulders.
@@ -234,9 +246,12 @@ namespace Echoverse.World
                 }
             }
             float hem=cut==0?0.82f:cut==2?0.74f:0.9f;
-            Turn(1,waist,0,new(hem,.243f,.192f,.079f),new(.97f,.206f,.172f,.084f),
-                new(1.09f,.19f,.17f,.084f),new(1.26f,.213f,.163f,.068f),
+            Turn(1,waist,0,new(hem,.246f,.198f,.079f),new(hem+.009f,.247f,.199f,.079f),
+                new((hem+.97f)*.5f,.224f,.183f,.082f),new(.97f,.206f,.172f,.084f),
+                new(1.025f,.199f,.176f,.084f),new(1.09f,.19f,.17f,.084f),
+                new(1.11f,.2f,.175f,.082f),new(1.14f,.198f,.17f,.079f),new(1.18f,.206f,.174f,.076f),new(1.26f,.213f,.163f,.068f),
                 new(1.39f,.235f,.166f,.052f),new(1.46f,.203f,.142f,.038f),new(1.5f,.077f,.083f,.056f));
+            coat=false;
             Turn(2,waist,0,new(1.027f,.205f,.18f,.084f),new(1.092f,.2f,.179f,.084f));
             drape=true;
             Turn(cut%2==0?4:5,spine,0,new(1.36f,.307f,.201f,.048f),new(1.397f,.291f,.194f,.047f),
@@ -295,6 +310,14 @@ namespace Echoverse.World
             mesh.subMeshCount=faces.Length;
             for(int i=0;i<faces.Length;i++) mesh.SetTriangles(faces[i],i);
             mesh.RecalculateNormals();
+            // Preserve imported shading across the split UV islands of the original clothing.
+            var generated=mesh.normals;
+            var imported=original.normals;
+            if(imported.Length==original.vertexCount)
+            {
+                System.Array.Copy(imported,generated,imported.Length);
+                mesh.normals=generated;
+            }
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             if(blink!=null) mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
@@ -345,7 +368,7 @@ namespace Echoverse.World
             mesh.vertices=closed;
             mesh.RecalculateNormals();
             var normalDelta=mesh.normals;
-            for(int i=0;i<normals.Length;i++) normalDelta[i]-=normals[i];
+            for(int i=0;i<normals.Length;i++) normalDelta[i]=delta[i].sqrMagnitude>0 ? normalDelta[i]-normals[i] : Vector3.zero;
             mesh.vertices=open;
             mesh.normals=normals;
             mesh.AddBlendShapeFrame("OarGrip",100,delta,normalDelta,null);
