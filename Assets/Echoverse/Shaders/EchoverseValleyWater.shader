@@ -299,11 +299,11 @@ Shader "Echoverse/ValleyWaterDynamic"
                     float fleck = vnoise(churn) * .68 + vnoise(churn * 2.37 - drift) * .32;
                     float range = length(offset * float2(1, .74)) / radius;
                     float edge = range + (eddies-.5)*.27 + (fleck-.5)*.13;
-                    float boil = 1-smoothstep(.19,.48,edge);
-                    float fan = 1-smoothstep(.28,1.04,edge);
+                    float boil = 1-smoothstep(.09,.37,edge);
+                    float fan = 1-smoothstep(.18,.88,edge);
                     float surge = sin(range * 24 - _Time.y * 4.8 + eddies * 3);
-                    float lace = smoothstep(.36,.74,fleck+.11*surge+.18*(eddies-.5));
-                    impactFoam = _CascadeImpact.w * max(boil*(.88+.24*fleck),fan*lace);
+                    float lace = smoothstep(.41,.81,fleck+.11*surge+.18*(eddies-.5));
+                    impactFoam = _CascadeImpact.w * max(boil*(.64+.43*fleck),fan*lace*.84);
                 }
                 float totalFoam = saturate(max(max(shoreFoam * 0.88, currentFoam * 0.44), impactFoam))
                     * (1.0 - _ValleyIceCoverage * 0.85);
