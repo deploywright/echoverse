@@ -78,6 +78,7 @@ namespace Echoverse.World
             Plant();
             gameObject.AddComponent<Orchard>().Grow(pearBark);
             PlantUnderstory();
+            DressCanopies();
             var cameraRig = FindFirstObjectByType<Echoverse.Exploration.UnifiedCameraSystem>();
             if(cameraRig)
             {
@@ -222,6 +223,8 @@ namespace Echoverse.World
 
         void OnDestroy()
         {
+            foreach (var mesh in crowns.Values) Destroy(mesh);
+            foreach (var tint in leafTints.Values) Destroy(tint);
             HasPass = false;
             heights = null;
             if (pass) Destroy(pass);
@@ -254,6 +257,92 @@ namespace Echoverse.World
                 for (int i=0; i<6; i++)
                     Place(i%3==0 ? flowers : fern,point.x+Range(-2,2),point.y+Range(-1.6f,1.6f),Range(0.34f,0.72f));
             }
+        }
+
+        readonly System.Collections.Generic.Dictionary<Mesh, Mesh> crowns = new();
+        readonly System.Collections.Generic.Dictionary<Material, Material> leafTints = new();
+
+        void DressCanopies()
+        {
+            foreach (var group in FindObjectsByType<LODGroup>(FindObjectsSortMode.None))
+            {
+                Mesh middle = null;
+                var levels = group.GetLODs();
+                for (int i = 0; i < levels.Length; i++)
+                foreach (var renderer in levels[i].renderers)
+                {
+                    if (!renderer || !renderer.TryGetComponent<MeshFilter>(out var filter)) continue;
+                    bool firTree = renderer.name.StartsWith("LOD");
+                    if (!firTree && !renderer.name.StartsWith("Tree_Broadleaf_")) continue;
+                    int leaves = firTree ? 2 : 1;
+                    var materials = renderer.sharedMaterials;
+                    if (materials.Length <= leaves) continue;
+                    var leaf = materials[leaves];
+                    if (!leaf || (firTree ? leaf.name != "fir_tree_01_twig_URP" :
+                        !leaf.name.StartsWith("island_tree_") || !leaf.name.Contains("_leaves"))) continue;
+                    var source = filter.sharedMesh;
+                    if (!source || !source.isReadable || source.subMeshCount <= leaves) continue;
+                    // The final broadleaf reduction drops almost all crown triangles.
+                    if (!firTree && i == 2 && middle) source = middle;
+                    if (i == 1) middle = source;
+                    if (!crowns.TryGetValue(source, out var crown))
+                    {
+                        crown = ExpandSprays(source, leaves, firTree ? 1.48f : 1.38f);
+                        crowns.Add(source, crown);
+                    }
+                    filter.sharedMesh = crown;
+                    if (!leafTints.TryGetValue(leaf, out var tint))
+                    {
+                        tint = new Material(leaf);
+                        tint.SetColor("_BaseColor", firTree ? new Color(.82f,.92f,.78f) : new Color(1.24f,1.04f,.79f));
+                        leafTints.Add(leaf, tint);
+                    }
+                    materials[leaves] = tint;
+                    renderer.sharedMaterials = materials;
+                }
+            }
+        }
+
+        // Grow each connected spray around its own centre. Shared trunks, bark
+        // and large joined branches retain their original positions and UVs.
+        static Mesh ExpandSprays(Mesh source, int slot, float factor)
+        {
+            var positions = source.vertices;
+            var triangles = source.GetTriangles(slot);
+            var parent = new int[positions.Length];
+            System.Array.Fill(parent, -1);
+            int Root(int v)
+            {
+                if (parent[v] < 0) parent[v] = v;
+                while (parent[v] != v)
+                {
+                    parent[v] = parent[parent[v]];
+                    v = parent[v];
+                }
+                return v;
+            }
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = Root(triangles[i]);
+                parent[Root(triangles[i+1])] = a;
+                parent[Root(triangles[i+2])] = a;
+            }
+            var bounds = new Bounds[positions.Length];
+            for (int i = 0; i < positions.Length; i++)
+                if (parent[i] == i) bounds[i] = new Bounds(positions[i], Vector3.zero);
+            for (int i = 0; i < positions.Length; i++)
+                if (parent[i] >= 0) bounds[Root(i)].Encapsulate(positions[i]);
+            for (int i = 0; i < positions.Length; i++)
+            {
+                if (parent[i] < 0) continue;
+                var b = bounds[Root(i)];
+                if (b.size.sqrMagnitude < 6.25f)
+                    positions[i] = b.center + (positions[i] - b.center) * factor;
+            }
+            var mesh = Instantiate(source);
+            mesh.vertices = positions;
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         void PlantUnderstory()
