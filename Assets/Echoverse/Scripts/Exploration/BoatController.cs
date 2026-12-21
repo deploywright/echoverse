@@ -161,6 +161,8 @@ namespace Echoverse.Exploration
             _occupant = player;
             var bones=player.GetComponentsInChildren<Transform>(true);
             // Imported pivot labels are mirrored relative to the seated character.
+            rower=player.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            gripShape=rower && rower.sharedMesh ? rower.sharedMesh.GetBlendShapeIndex("OarGrip") : -1;
             torso=System.Array.Find(bones,b=>b.name=="Spine02");
             appliedLean=false;
             port=new RowingArm(bones,"Left",rightOarPivot,-1);
@@ -192,6 +194,8 @@ namespace Echoverse.Exploration
             }
             var p = _occupant;
             _occupant = null;
+            if(rower && gripShape>=0) rower.SetBlendShapeWeight(gripShape,0);
+            rower=null;
             port=starboard=null;
             _autoControl = false;
 
@@ -221,6 +225,8 @@ namespace Echoverse.Exploration
             _autoSteer = 0f;
         }
 
+        SkinnedMeshRenderer rower;
+        int gripShape=-1;
         RowingArm port, starboard;
         Transform torso;
         Quaternion basePose, leanedPose;
@@ -240,11 +246,26 @@ namespace Echoverse.Exploration
                 this.sign=sign;
             }
 
+            Quaternion PalmRotation(Transform boat)
+            {
+                var across=pivot.TransformDirection(new Vector3(sign,-.35f,-.1f)).normalized*sign;
+                var along=Vector3.ProjectOnPlane(boat.forward,across).normalized;
+                var dorsal=Vector3.Cross(along,across);
+                return Quaternion.LookRotation(dorsal,along)
+                    *Quaternion.Inverse(Quaternion.LookRotation(new Vector3(-sign*.6f,0,.8f),Vector3.up));
+            }
+
+            Vector3 WristTarget(Transform boat)
+            {
+                var grip=pivot.TransformPoint(new Vector3(-sign*.36f,.126f,.035f));
+                var offset=new Vector3(sign*.024f,.1f,-.032f);
+                return grip-PalmRotation(boat)*offset;
+            }
+
             public float ReachDeficit(Transform boat)
             {
                 if(!pivot || !shoulder || !elbow || !hand) return 0;
-                var target=pivot.TransformPoint(new Vector3(-sign*.36f,.126f,.035f))
-                    +boat.up*.066f-boat.forward*.083f;
+                var target=WristTarget(boat);
                 return Vector3.Distance(shoulder.position,target)
                     -Vector3.Distance(shoulder.position,elbow.position)-Vector3.Distance(elbow.position,hand.position);
             }
@@ -253,8 +274,7 @@ namespace Echoverse.Exploration
             {
                 if(!pivot || !shoulder || !elbow || !hand) return;
                 // Grip centre on the sloping oak shaft, offset back to the wrist joint.
-                var grip=pivot.TransformPoint(new Vector3(-sign*.36f,.126f,.035f));
-                var target=grip+boat.up*.066f-boat.forward*.083f;
+                var target=WristTarget(boat);
                 var offset=target-shoulder.position;
                 float a=Vector3.Distance(shoulder.position,elbow.position);
                 float b=Vector3.Distance(elbow.position,hand.position);
@@ -264,7 +284,7 @@ namespace Echoverse.Exploration
                 float along=(a*a+d*d-b*b)/(2*d);
                 var pole=Vector3.ProjectOnPlane(boat.right*sign*.68f-boat.up,axis).normalized;
                 var upper=axis*along+pole*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
-                var wristRotation=hand.rotation;
+                var wristRotation=PalmRotation(boat);
                 shoulder.rotation=Quaternion.FromToRotation(elbow.position-shoulder.position,upper)*shoulder.rotation;
                 elbow.rotation=Quaternion.FromToRotation(hand.position-elbow.position,target-elbow.position)*elbow.rotation;
                 hand.rotation=wristRotation;
@@ -286,6 +306,7 @@ namespace Echoverse.Exploration
                 leanedPose=torso.localRotation;
                 appliedLean=true;
             }
+            if(rower && gripShape>=0) rower.SetBlendShapeWeight(gripShape,100);
             port?.Pose(transform);
             starboard?.Pose(transform);
         }

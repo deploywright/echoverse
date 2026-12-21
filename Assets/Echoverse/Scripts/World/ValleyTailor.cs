@@ -298,7 +298,56 @@ namespace Echoverse.World
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             if(blink!=null) mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
+            if(style==0 && Bone("LeftHand")>=0 && Bone("RightHand")>=0)
+                AddOarGrip(mesh,original,Bone("LeftHand"),Bone("RightHand"));
             return mesh;
+        }
+
+        // The explorer rig ends at each wrist. Work in hand-local centimetres
+        // to close the existing finger geometry without changing skeleton paths.
+        static void AddOarGrip(Mesh mesh,Mesh source,int left,int right)
+        {
+            var weights=source.boneWeights;
+            var bind=source.bindposes;
+            var fromLeft=bind[left].inverse;
+            var fromRight=bind[right].inverse;
+            var open=mesh.vertices;
+            var closed=mesh.vertices;
+            var delta=new Vector3[open.Length];
+            for(int i=0;i<weights.Length;i++)
+            {
+                int joint=weights[i].boneIndex0;
+                if(joint!=left && joint!=right) continue;
+                var p=bind[joint].MultiplyPoint3x4(open[i]);
+                if(p.y<5 || p.y>26) continue;
+                float mirror=joint==left?1:-1;
+                float lateral=.8f*mirror*p.x-.6f*p.z;
+                float back=.6f*mirror*p.x+.8f*p.z;
+                float thumb=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-3.2f,-5.1f,lateral));
+                float length=Mathf.Max(0,p.y-10);
+                float angle=length*.274f;
+                float radius=Mathf.Clamp(3.05f+(back+1.15f)*.68f,2.24f,4.4f);
+                float y=10+Mathf.Sin(angle)*radius;
+                float z=-4+Mathf.Cos(angle)*radius;
+                float span=lateral*.76f;
+                // The opposing thumb folds underneath from the wrist side.
+                float arc=Mathf.InverseLerp(8,19,p.y)*2.15f;
+                y=Mathf.Lerp(y,10-Mathf.Cos(arc)*3.25f,thumb);
+                z=Mathf.Lerp(z,-4-Mathf.Sin(arc)*3f,thumb);
+                span=Mathf.Lerp(span,-4.1f+arc*.52f,thumb);
+                var bent=new Vector3(mirror*(.8f*span+.6f*z),y,-.6f*span+.8f*z);
+                float mix=Mathf.SmoothStep(0,1,Mathf.InverseLerp(5,11,p.y));
+                delta[i]=(joint==left?fromLeft:fromRight).MultiplyVector(bent-p)*mix;
+                closed[i]+=delta[i];
+            }
+            var normals=mesh.normals;
+            mesh.vertices=closed;
+            mesh.RecalculateNormals();
+            var normalDelta=mesh.normals;
+            for(int i=0;i<normals.Length;i++) normalDelta[i]-=normals[i];
+            mesh.vertices=open;
+            mesh.normals=normals;
+            mesh.AddBlendShapeFrame("OarGrip",100,delta,normalDelta,null);
         }
 
         void OnDestroy() { foreach(var item in owned) if(item) Destroy(item); }
