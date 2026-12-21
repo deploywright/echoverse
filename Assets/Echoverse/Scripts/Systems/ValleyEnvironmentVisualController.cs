@@ -184,6 +184,8 @@ namespace Echoverse.Systems
             var random = new System.Random(817);
             float Rand(float min,float max) => Mathf.Lerp(min,max,(float)random.NextDouble());
 
+            StartCoroutine(ExposeBerm(stones));
+
             // Profile matches BuildSculptedCascadeMesh. Bury the back of each shelf
             // in the slope and let the rough upper faces break the falling water.
             for (int row=0; row<9; row++)
@@ -209,6 +211,51 @@ namespace Echoverse.Systems
                 item.AddComponent<MeshFilter>().sharedMesh=mesh;
                 item.AddComponent<MeshCollider>().sharedMesh=mesh;
                 item.AddComponent<MeshRenderer>().sharedMaterial=lane==0?wetRock:source.GetComponent<MeshRenderer>().sharedMaterial;
+            }
+        }
+
+        System.Collections.IEnumerator ExposeBerm(MeshFilter[] stones)
+        {
+            // LivingValley builds the collider height grid in Start.
+            yield return null;
+            if(!LivingValley.HasPass || !ledges) yield break;
+            var random=new System.Random(1831);
+            float Range(float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
+            // Find the front face at each elevation, not the top of the dam.
+            // Keep the crest clear and seat the centre of each mass inside the bank.
+            for(int side=-1;side<=1;side+=2)
+            for(float station=12;station<(side<0?66:35);station+=Range(4.1f,6.7f))
+            {
+                float tilt=Range(-.25f,.25f);
+                float toe=Range(19.8f,23.4f);
+                float height=Range(5.5f,9);
+                for(int layer=0;layer<3;layer++)
+                {
+                    float y=toe+layer*5.25f+Range(-1,1);
+                    float x=side*(station+tilt*(y-toe)+Range(-1.3f,1.3f));
+                    if(Mathf.Abs(x)<10 || Mathf.Abs(x-WorldTopology.GetTributaryCenterX(90))<9) continue;
+                    float lo=80,hi=93;
+                    if(WorldTopology.SampleHeight(x,lo)>y || WorldTopology.SampleHeight(x,hi)<y+2) continue;
+                    for(int k=0;k<10;k++)
+                    {
+                        float mid=(lo+hi)*.5f;
+                        if(WorldTopology.SampleHeight(x,mid)<y) lo=mid;
+                        else hi=mid;
+                    }
+                    var source=stones[random.Next(stones.Length)];
+                    var mesh=source.sharedMesh;
+                    var size=mesh.bounds.size;
+                    var rock=new GameObject("Berm outcrop",typeof(MeshFilter),typeof(MeshRenderer));
+                    var t=rock.transform;
+                    t.SetParent(ledges.transform,false);
+                    t.localScale=new Vector3(Range(6,11)/size.x,
+                        Mathf.Min(height*Range(.85f,1.36f),2*(37-y))/size.y,Range(4.8f,8.4f)/size.z);
+                    t.rotation=Quaternion.Euler(Range(-15,8),Range(-21,21)+180*random.Next(2),tilt*46+Range(-7,7));
+                    t.position=new Vector3(x,y,hi+.25f)-t.TransformVector(mesh.bounds.center);
+                    rock.GetComponent<MeshFilter>().sharedMesh=mesh;
+                    rock.GetComponent<MeshRenderer>().sharedMaterial=source.GetComponent<MeshRenderer>().sharedMaterial;
+                    rock.AddComponent<MeshCollider>().sharedMesh=mesh;
+                }
             }
         }
 
