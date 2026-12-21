@@ -196,12 +196,12 @@ Shader "Echoverse/RealisticSurfacePBR"
                     float edge = (vnoise(face*89)-.5)*.009 + (vnoise(face*269)-.5)*.003;
                     float axis = p.x+.005*sin(face.y*48)+edge;
                     float star = length(float2(axis,(face.y-1.78)*.58))-.028;
-                    float stripe = abs(axis)-.007-.008*smoothstep(1.57,1.76,face.y);
-                    stripe = max(stripe,max(1.553-face.y,face.y-1.78));
+                    float stripe = abs(axis)-.008*smoothstep(1.535,1.61,face.y)-.007*smoothstep(1.61,1.76,face.y);
+                    stripe = max(stripe,max(1.55-face.y,face.y-1.78));
                     float mark = min(star,stripe)+edge*.46;
                     float aa = max(.001,fwidth(mark));
                     float white = (1-smoothstep(-aa,aa,mark))*smoothstep(1.27,1.32,p.z);
-                    albedo = lerp(albedo,half3(.63,.56,.45)*(1+.25*patches+.38*fibre),white);
+                    albedo = lerp(albedo,half3(.39,.345,.28)*(1+.25*patches+.38*fibre),white*smoothstep(1.55,1.595,face.y));
                 }
 
                 // Rain wetness darkening + damp specular highlights

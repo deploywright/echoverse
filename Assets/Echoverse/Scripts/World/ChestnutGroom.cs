@@ -68,8 +68,8 @@ namespace Echoverse.World
                 float r=Mathf.Sqrt(x*x+y*y);
                 float angle=Mathf.Atan2(y,x);
                 float fleck=.45f+.28f*Mathf.Sin(78*angle+r*5)+.14f*Mathf.Cos(131*angle);
-                Color pixel=Color.Lerp(new Color(.18f,.093f,.045f),new Color(.52f,.294f,.127f),fleck);
-                if(x*x*3.9f+y*y*34<1 || r>.73f) pixel=new Color(.043f,.032f,.03f);
+                Color pixel=Color.Lerp(new Color(.085f,.042f,.02f),new Color(.32f,.174f,.087f),fleck);
+                if(x*x*2.7f+y*y*18<1 || r>.68f) pixel=new Color(.043f,.032f,.03f);
                 pixel+=new Color(.085f,.115f,.14f)*Mathf.SmoothStep(0,1,y*5+.25f);
                 if((x-.12f)*(x-.12f)+(y-.25f)*(y-.25f)<.006f) pixel=new Color(.95f,.96f,1);
                 pixel.a=1;
@@ -79,7 +79,7 @@ namespace Echoverse.World
             cornea=new Material(Shader.Find("Universal Render Pipeline/Lit")){name="Amber cornea",mainTexture=iris};
             cornea.SetFloat("_Smoothness",.88f);
             cornea.SetTexture("_EmissionMap",iris);
-            cornea.SetColor("_EmissionColor",Color.white*.17f);
+            cornea.SetColor("_EmissionColor",Color.white*.05f);
             cornea.EnableKeyword("_EMISSION");
             body.sharedMesh=coat;
             body.sharedMaterials=new[]{body.sharedMaterial,cornea};
