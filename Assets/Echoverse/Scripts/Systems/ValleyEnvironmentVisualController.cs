@@ -99,6 +99,60 @@ namespace Echoverse.Systems
         private static readonly int PropNightHdriExp = Shader.PropertyToID("_NightHdriExposure");
 
         GameObject ledges;
+        readonly System.Collections.Generic.List<Mesh> runs=new();
+
+        static float ShelfHeight(float v) => 38.95f-25.5f*Mathf.Pow(v,1.25f)
+            +1.15f*Mathf.Sin(v*Mathf.PI*3)*Mathf.Sin(v*Mathf.PI);
+
+        // Express all four flows in the same gorge frame. The older side
+        // meshes used a separate straight chord between the gate and pool.
+        void FitRun(MeshFilter filter,int lane)
+        {
+            const int rows=121,cols=25;
+            var vertices=new Vector3[rows*cols];
+            var uv=new Vector2[vertices.Length];
+            var indices=new int[(rows-1)*(cols-1)*6];
+            int n=0;
+            bool side=lane==1 || lane==-1;
+            for(int r=0;r<rows;r++)
+            {
+                float v=r/(rows-1f);
+                float arc=Mathf.Sin(Mathf.PI*v);
+                float width=Mathf.Lerp(2.23f,5.15f,Mathf.Pow(v,.85f));
+                float split=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.04f,.32f,v));
+                float axis=.41f*arc*Mathf.Sin(v*12);
+                if(side) axis+=lane*width*(.49f+.39f*split+.09f*Mathf.Sin(19*v+lane));
+                float span=width*(side?.30f+.07f*Mathf.Sin(23*v+lane):lane==2?.82f:1);
+                for(int c=0;c<cols;c++)
+                {
+                    float u=c/(cols-1f),across=2*u-1;
+                    float x=axis+span*across;
+                    float ripple=.14f*Mathf.Sin(x*2.45f+v*9)+.08f*Mathf.Sin(x*4.7f-v*16);
+                    float lip=Mathf.Repeat(v*6+.038f*x+.05f*lane,1);
+                    float bounce=16*lip*lip*(1-lip)*(1-lip);
+                    float crown=Mathf.Sqrt(Mathf.Max(0,1-across*across));
+                    float y=ShelfHeight(v)+arc*(ripple+.38f*bounce+
+                        (side?.31f:.49f)*(crown-.62f));
+                    if(lane==2) y-=.31f+.17f*arc;
+                    if(side) y-=.16f+.23f*arc;
+                    y-=.48f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.95f,1,v));
+                    int k=r*cols+c;
+                    var p=new Vector3(x,y,91.5f-34*v);
+                    vertices[k]=filter.transform==waterfallSheet?p:
+                        filter.transform.InverseTransformPoint(waterfallSheet.TransformPoint(p));
+                    uv[k]=new Vector2(u,1-v);
+                    if(c==0 || r==0) continue;
+                    indices[n++]=k-cols-1;indices[n++]=k-cols;indices[n++]=k;
+                    indices[n++]=k-cols-1;indices[n++]=k;indices[n++]=k-1;
+                }
+            }
+            var run=new Mesh{name="Gorge run "+lane,vertices=vertices,uv=uv,triangles=indices};
+            run.RecalculateNormals();
+            run.RecalculateTangents();
+            run.RecalculateBounds();
+            runs.Add(run);
+            filter.sharedMesh=run;
+        }
         Material wetRock;
 
         // Use the professional gorge's scanned rock variants. The banks are stationary
@@ -107,6 +161,13 @@ namespace Echoverse.Systems
         {
             if (!waterfallSheet || !waterfallSheet.TryGetComponent<MeshFilter>(out var sheet)
                 || !sheet.sharedMesh || sheet.sharedMesh.name != "WaterfallCascade_Pro") return;
+            FitRun(sheet,0);
+            foreach(var child in waterfallSheet.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if(child.name=="WaterfallInnerCore") FitRun(child,2);
+                if(child.name=="WaterfallSideL") FitRun(child,-1);
+                if(child.name=="WaterfallSideR") FitRun(child,1);
+            }
             var gorge = GameObject.Find("RegionC_WaterfallAndStreams");
             if (!gorge) return;
             var stones = System.Array.FindAll(gorge.GetComponentsInChildren<MeshFilter>(),
@@ -130,8 +191,7 @@ namespace Echoverse.Systems
             {
                 float v=(row+Rand(.38f,.62f))/9;
                 float z=91.5f-34*v;
-                float y=38.95f-25.5f*Mathf.Pow(v,1.25f)
-                    +1.15f*Mathf.Sin(v*Mathf.PI*3)*Mathf.Sin(v*Mathf.PI);
+                float y=ShelfHeight(v);
                 float x=lane*(3.35f+v*2.4f)+Rand(-.65f,.65f);
                 var source=stones[random.Next(stones.Length)];
                 var mesh=source.sharedMesh;
@@ -164,6 +224,7 @@ namespace Echoverse.Systems
         private void OnDestroy()
         {
             var hub = WorldEngineHub.Instance;
+            foreach(var run in runs) if(run) Destroy(run);
             if (ledges) Destroy(ledges);
             if (wetRock) Destroy(wetRock);
             if(dropMaterial) Destroy(dropMaterial);
