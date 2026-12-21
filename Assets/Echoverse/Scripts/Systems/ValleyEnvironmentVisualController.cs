@@ -655,6 +655,32 @@ namespace Echoverse.Systems
             }
         }
 
+        bool localRain;
+        const float DropSpeed = 17f;
+        const float RainHeight = 11f;
+
+        public void ConfigureValleyRain()
+        {
+            if (!rainParticles) return;
+            localRain = true;
+            var main = rainParticles.main;
+            main.startSpeed = 0;
+            main.startLifetime = 1.1f;
+            main.startSize = new ParticleSystem.MinMaxCurve(.045f, .105f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(.72f,.82f,.91f,.32f), new Color(.95f,.97f,1f,.68f));
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var shape = rainParticles.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(27f, 1.5f, 27f);
+            var velocity = rainParticles.velocityOverLifetime;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            var streaks = rainParticles.GetComponent<ParticleSystemRenderer>();
+            streaks.velocityScale = .018f;
+            streaks.lengthScale = 1.2f;
+            streaks.maxParticleSize = .085f;
+        }
+
         private void UpdateWeatherParticlesAndAudio(WorldSimulationCore core)
         {
             var cam = Camera.main;
@@ -669,7 +695,14 @@ namespace Echoverse.Systems
             float windRad = core.WindDirectionDeg * Mathf.Deg2Rad;
             Vector3 windVec = new Vector3(Mathf.Sin(windRad), 0f, Mathf.Cos(windRad)) * (core.WindStrength * 14f);
 
-            UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f * qMult, windVec + Vector3.down * 24f);
+            if (localRain)
+            {
+                // Release upwind so drops reach the moving camera at eye level.
+                var drift = windVec * .68f;
+                var source = followPos + Vector3.up * RainHeight - drift * (RainHeight / DropSpeed);
+                UpdatePrecipSystem(rainParticles, source, core.RainIntensity, 2400f * qMult, drift + Vector3.down * DropSpeed);
+            }
+            else UpdatePrecipSystem(rainParticles, weatherOrigin, core.RainIntensity, 1600f * qMult, windVec + Vector3.down * 24f);
             UpdatePrecipSystem(rainSplashParticles, new Vector3(followPos.x, groundHeight + 0.4f, followPos.z), core.RainIntensity, 420f * qMult, Vector3.up * 1.4f);
             UpdatePrecipSystem(snowParticles, weatherOrigin, core.SnowIntensity, 950f * qMult, windVec * 0.7f + Vector3.down * 3.8f);
             UpdatePrecipSystem(hailParticles, weatherOrigin, core.HailIntensity, 700f * qMult, windVec * 0.85f + Vector3.down * 30f);
