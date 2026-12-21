@@ -1,0 +1,221 @@
+"""Local FastAPI + WebSocket server for Echoverse NPCAIService (127.0.0.1:8766)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel
+
+from engine.llm_client import LLMClient
+from engine.memory_store import MiniLMCPUEmbedder, NPCMemoryStore, OllamaEmbedder
+from engine.schemas import WorldEventPayload
+from engine.scheduler import ParallelConversationScheduler
+
+ROOT = Path(__file__).resolve().parent
+
+
+def load_config(path: Path | None = None) -> dict:
+    with open(path or (ROOT / "config.json"), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_profiles(path: Path | None = None) -> list[dict]:
+    with open(path or (ROOT / "data" / "npcs.json"), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def build_embedder(config: dict):
+    mem_cfg = config.get("memory", {})
+    mode = str(mem_cfg.get("embedder", "minilm_onnx")).lower()
+    if mode == "minilm_onnx":
+        try:
+            return MiniLMCPUEmbedder(ROOT / mem_cfg["minilm_onnx"], ROOT / mem_cfg["minilm_tokenizer"])
+        except Exception:
+            return None
+    if mode == "ollama":
+        llm_cfg = config.get("llm", {})
+        return OllamaEmbedder(llm_cfg.get("base_url", "http://127.0.0.1:11434"), mem_cfg.get("ollama_embedding_model", "qwen3-embedding:0.6b"))
+    return None
+
+
+class ConverseRequest(BaseModel):
+    npc_a: str
+    npc_b: str
+    event: str = "Quiet afternoon market chatter."
+    weather: str = "Clear"
+    hour: float = 12.0
+    season: str = "Spring"
+    mood_score: int = 0
+    turns: int = 2
+
+
+class TurnRequest(BaseModel):
+    npc_id: str
+    target_npc_id: str
+    event: str
+    last_partner_line: str = ""
+    weather: str = "Clear"
+    hour: float = 12.0
+    season: str = "Spring"
+    mood_score: int = 0
+
+
+def create_app(config: dict | None = None, memory_dir: Path | None = None) -> FastAPI:
+    cfg = config or load_config()
+    profiles = load_profiles()
+    embedder = build_embedder(cfg)
+    mem_dir = memory_dir or (ROOT / cfg.get("memory", {}).get("dir", "memory"))
+    memory = NPCMemoryStore(
+        profiles=profiles,
+        memory_dir=mem_dir,
+        max_memories=int(cfg.get("memory", {}).get("max_memories_per_npc", 40)),
+        embedder=embedder,
+    )
+    llm = LLMClient(cfg.get("llm", {}))
+    scheduler = ParallelConversationScheduler(profiles=profiles, memory=memory, llm=llm, config=cfg)
+    clients: set[WebSocket] = set()
+
+    async def broadcast(payload: dict) -> None:
+        if not clients:
+            return
+        msg = json.dumps(payload, ensure_ascii=False)
+        dead: list[WebSocket] = []
+        for ws in list(clients):
+            try:
+                await ws.send_text(msg)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            clients.discard(ws)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            await llm.aclose()
+
+    app = FastAPI(title="Echoverse NPCAIService", lifespan=lifespan)
+    app.state.memory = memory
+    app.state.llm = llm
+    app.state.scheduler = scheduler
+    app.state.profiles = profiles
+
+    @app.get("/health")
+    async def health() -> dict[str, Any]:
+        llm_health = await llm.health()
+        return {
+            "type": "service_status",
+            "ready": True,
+            "npc_count": len(profiles),
+            "embedder": type(embedder).__name__ if embedder else "lexical_fallback",
+            "llm": llm_health,
+            "scheduler": scheduler.stats(),
+        }
+
+    @app.get("/npcs")
+    def list_npcs() -> list[dict]:
+        out = []
+        for p in profiles:
+            st = memory.load(p["npc_id"])
+            out.append({
+                "npc_id": p["npc_id"],
+                "name": p["name"],
+                "settlement": p["settlement"],
+                "trade": p["trade"],
+                "mood_score": st["mood_score"],
+                "current_action": st["current_action"],
+                "current_location": st["current_location"],
+                "memory_count": len(st.get("memories", [])),
+            })
+        return out
+
+    @app.get("/npcs/{npc_id}/memory")
+    def get_memory(npc_id: str) -> dict:
+        if npc_id not in memory.profiles:
+            raise HTTPException(status_code=404, detail=f"Unknown NPC '{npc_id}'")
+        return memory.load(npc_id)
+
+    @app.post("/npcs/{npc_id}/reset_memory")
+    def reset_npc_memory(npc_id: str) -> dict:
+        if npc_id not in memory.profiles:
+            raise HTTPException(status_code=404, detail=f"Unknown NPC '{npc_id}'")
+        return memory.reset_npc(npc_id)
+
+    @app.post("/reset_memories")
+    def reset_all_memories() -> dict:
+        return {"reset_count": memory.reset_all()}
+
+    @app.post("/event")
+    async def post_event(payload: WorldEventPayload) -> dict:
+        return await scheduler.dispatch_world_event(payload, emit=broadcast)
+
+    @app.post("/converse")
+    async def post_converse(req: ConverseRequest) -> dict:
+        if req.npc_a not in scheduler.profiles or req.npc_b not in scheduler.profiles:
+            raise HTTPException(status_code=404, detail="Unknown npc_a or npc_b")
+        world_ctx = {"weather": req.weather, "hour": req.hour, "season": req.season, "mood_score": req.mood_score}
+        return await scheduler.run_conversation(req.npc_a, req.npc_b, req.event, world_ctx, turns=req.turns, emit=broadcast)
+
+    @app.post("/turn")
+    async def post_turn(req: TurnRequest) -> dict:
+        if req.npc_id not in scheduler.profiles or req.target_npc_id not in scheduler.profiles:
+            raise HTTPException(status_code=404, detail="Unknown npc_id or target_npc_id")
+        world_ctx = {"weather": req.weather, "hour": req.hour, "season": req.season, "mood_score": req.mood_score}
+        evt = await scheduler.run_turn(
+            speaker_id=req.npc_id,
+            partner_id=req.target_npc_id,
+            event_desc=req.event,
+            world_context=world_ctx,
+            conversation_id="single_turn",
+            turn_index=0,
+            last_partner_line=req.last_partner_line,
+            emit=broadcast,
+        )
+        return evt.model_dump()
+
+    @app.websocket("/ws")
+    async def ws_endpoint(ws: WebSocket) -> None:
+        await ws.accept()
+        clients.add(ws)
+        await ws.send_text(json.dumps(await health(), ensure_ascii=False))
+        try:
+            while True:
+                raw = await ws.receive_text()
+                data = json.loads(raw)
+                msg_type = data.get("type", "")
+                if msg_type == "world_event":
+                    payload = WorldEventPayload.model_validate(data.get("payload", data))
+                    asyncio.create_task(scheduler.dispatch_world_event(payload, emit=broadcast))
+                elif msg_type == "converse":
+                    req = ConverseRequest.model_validate(data)
+                    world_ctx = {"weather": req.weather, "hour": req.hour, "season": req.season, "mood_score": req.mood_score}
+                    asyncio.create_task(
+                        scheduler.run_conversation(req.npc_a, req.npc_b, req.event, world_ctx, turns=req.turns, emit=broadcast)
+                    )
+                elif msg_type == "ping":
+                    await ws.send_text(json.dumps({"type": "pong", "stats": scheduler.stats()}))
+                elif msg_type == "reset_memories":
+                    count = memory.reset_all()
+                    await ws.send_text(json.dumps({"type": "memories_reset", "count": count}))
+        except WebSocketDisconnect:
+            clients.discard(ws)
+
+    return app
+
+
+def main() -> None:
+    cfg = load_config()
+    srv = cfg.get("server", {})
+    app = create_app(cfg)
+    uvicorn.run(app, host=srv.get("host", "127.0.0.1"), port=int(srv.get("port", 8766)))
+
+
+if __name__ == "__main__":
+    main()

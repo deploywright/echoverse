@@ -1,0 +1,35 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8766
+  },
+  "llm": {
+    "provider": "ollama",
+    "base_url": "http://127.0.0.1:11434",
+    "model": "qwen3:4b-instruct",
+    "max_parallel_slots": 3,
+    "timeout_sec": 25.0,
+    "temperature": 0.65,
+    "max_tokens": 130,
+    "num_ctx": 2048,
+    "keep_alive": "15m",
+    "circuit_breaker_failures": 3,
+    "circuit_breaker_reset_sec": 20.0
+  },
+  "memory": {
+    "dir": "memory",
+    "max_memories_per_npc": 40,
+    "retrieve_top_k": 4,
+    "embedder": "minilm_onnx",
+    "minilm_onnx": "models/minilm/onnx/model_quantized.onnx",
+    "minilm_tokenizer": "models/minilm/tokenizer.json",
+    "ollama_embedding_model": "qwen3-embedding:0.6b"
+  },
+  "conversation": {
+    "default_turns": 2,
+    "max_turns": 4,
+    "max_active_conversations": 3,
+    "npc_cooldown_sec": 4.0,
+    "max_say_words": 18
+  }
+}

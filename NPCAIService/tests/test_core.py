@@ -1,0 +1,130 @@
+"""Fast unit tests for 12 resident profiles, memory store, prefix caching, scheduler slots, and circuit breaker."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from engine.llm_client import CircuitBreaker, LLMClient
+from engine.memory_store import NPCMemoryStore
+from engine.prompt_builder import INVARIANT_SYSTEM_PREFIX, build_npc_messages, clamp_bubble_line
+from engine.schemas import NPCTurnDecision, WorldEventPayload
+from engine.scheduler import ParallelConversationScheduler
+from server import build_embedder, load_config, load_profiles
+
+
+def test_12_resident_profiles_match_valley_hamlets() -> None:
+    profiles = load_profiles()
+    assert len(profiles) == 12
+    ids = [p["npc_id"] for p in profiles]
+    assert len(set(ids)) == 12
+    counts = {}
+    for p in profiles:
+        counts[p["settlement"]] = counts.get(p["settlement"], 0) + 1
+    assert counts == {"Bell Square": 6, "Orchard End": 3, "Mill Hill": 3}
+
+
+def test_memory_persistence_and_retrieval(tmp_path: Path) -> None:
+    cfg = load_config()
+    profiles = load_profiles()
+    embedder = build_embedder(cfg)
+    store = NPCMemoryStore(profiles, tmp_path / "mem", max_memories=10, embedder=embedder)
+
+    store.append_memory("bell_vendor_1", "Jakob dropped a crate of red apples in the heavy rain.", emotion="annoyed", action="shelter", location="awning", mood_delta=-10, partner_id="bell_porter_1")
+    store.append_memory("bell_vendor_1", "Green aurora shimmered brightly over the bell tower last night.", emotion="happy", action="gather", location="square", mood_delta=12)
+
+    hits = store.retrieve("bell_vendor_1", "northern lights aurora sky", top_k=2)
+    assert any("aurora" in h.lower() for h in hits)
+
+    # Confirm separate file persistence & isolation between NPCs
+    other = store.load("mill_vendor_1")
+    assert all("aurora" not in m["text"].lower() for m in other["memories"])
+
+    # Confirm mood & trust persisted on disk
+    loaded = store.load("bell_vendor_1")
+    assert loaded["mood_score"] == 2
+    assert loaded["trust"]["bell_porter_1"] == -1
+
+
+def test_prompt_prefix_invariant_for_kv_cache() -> None:
+    profiles = load_profiles()
+    m1 = build_npc_messages(profiles[0], profiles[1], {"mood_score": 0}, ["mem A"], "Rain starts", {"weather": "HeavyRain"})
+    m2 = build_npc_messages(profiles[9], profiles[10], {"mood_score": -15}, ["mem B"], "High wind", {"weather": "Windy"})
+    assert m1[0]["content"] == INVARIANT_SYSTEM_PREFIX
+    assert m2[0]["content"] == INVARIANT_SYSTEM_PREFIX
+    assert len(clamp_bubble_line("word " * 30, max_words=12).split()) == 12
+
+
+def test_circuit_breaker_transitions() -> None:
+    cb = CircuitBreaker(failure_threshold=2, reset_sec=5.0)
+    assert cb.allow(now=0.0)
+    cb.record_failure(now=1.0)
+    assert cb.allow(now=2.0)
+    cb.record_failure(now=3.0)
+    assert not cb.allow(now=4.0)
+    assert cb.allow(now=9.0)  # half-open probe
+    cb.record_success()
+    assert cb.allow(now=9.5)
+
+
+class FakeParallelLLM(LLMClient):
+    def __init__(self, delay_sec: float = 0.08) -> None:
+        super().__init__({"max_parallel_slots": 3})
+        self.delay_sec = delay_sec
+        self.in_flight = 0
+        self.peak_in_flight = 0
+
+    async def generate_turn(self, messages: list[dict]) -> tuple[NPCTurnDecision, float]:
+        self.in_flight += 1
+        self.peak_in_flight = max(self.peak_in_flight, self.in_flight)
+        try:
+            await asyncio.sleep(self.delay_sec)
+            return NPCTurnDecision(
+                say="Quick, get the apples under cover before the rain hits!",
+                emotion="urgent",
+                action="shelter",
+                target_location="awning",
+                mood_delta=-6,
+                memory_note="Moved apples beneath awning as rain started.",
+            ), self.delay_sec * 1000.0
+        finally:
+            self.in_flight -= 1
+
+
+def test_scheduler_runs_3_settlements_in_parallel(tmp_path: Path) -> None:
+    async def _run() -> None:
+        cfg = load_config()
+        profiles = load_profiles()
+        store = NPCMemoryStore(profiles, tmp_path / "mem")
+        fake = FakeParallelLLM(delay_sec=0.08)
+        sched = ParallelConversationScheduler(profiles, store, fake, cfg)
+        try:
+            res = await sched.dispatch_world_event(WorldEventPayload(event="Sudden storm hits valley", weather="Thunderstorm", turns=2))
+            assert len(res["conversations"]) == 3
+            assert fake.peak_in_flight == 3  # All 3 settlements executed concurrently!
+            used_slots = {ln["slot_id"] for conv in res["conversations"] for ln in conv["lines"]}
+            assert used_slots == {0, 1, 2}
+        finally:
+            await fake.aclose()
+    asyncio.run(_run())
+
+
+def test_scheduler_fallback_when_llm_offline(tmp_path: Path) -> None:
+    async def _run() -> None:
+        cfg = load_config()
+        cfg["llm"]["base_url"] = "http://127.0.0.1:19999"  # guaranteed closed port
+        cfg["llm"]["timeout_sec"] = 0.5
+        profiles = load_profiles()
+        store = NPCMemoryStore(profiles, tmp_path / "mem")
+        llm = LLMClient(cfg["llm"])
+        sched = ParallelConversationScheduler(profiles, store, llm, cfg)
+        try:
+            evt = await sched.run_turn(
+                "bell_vendor_1", "bell_porter_1", "Thunderstorm struck!", {"weather": "Thunderstorm"}, "c1", 0
+            )
+            assert evt.used_fallback is True
+            assert evt.action == "shelter"
+            assert evt.target_location == "awning"
+        finally:
+            await llm.aclose()
+    asyncio.run(_run())

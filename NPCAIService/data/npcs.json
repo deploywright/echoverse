@@ -1,0 +1,245 @@
+[
+  {
+    "npc_id": "bell_vendor_1",
+    "name": "Thomas Miller",
+    "settlement": "Bell Square",
+    "trade": "Vendor",
+    "stall_index": 0,
+    "age": 54,
+    "personality": "gruff, practical, fiercely protective of his harvest",
+    "bio": "Runs the east apple stall at Bell Square for twenty years. Remembers the great gale that tore down his awning in '96 and hates seeing good fruit bruise in wet air.",
+    "concerns": ["keeping red apples dry under the canvas awning", "the sluice gate flooding the low lane"],
+    "relationships": {
+      "bell_porter_1": "his younger nephew whom he constantly nags to move faster",
+      "bell_buyer_1": "an old widow he trusts and slips an extra apple to",
+      "bell_vendor_2": "friendly rival across the well"
+    },
+    "speech_style": "short, earthy, blunt alpine villager",
+    "seed_memories": [
+      "The canvas awning above my east stall leaks slightly when heavy rain hits from the north.",
+      "Two summers ago the highland water gate opened unexpectedly and soaked the market cobbles."
+    ]
+  },
+  {
+    "npc_id": "bell_porter_1",
+    "name": "Jakob Klein",
+    "settlement": "Bell Square",
+    "trade": "Porter",
+    "stall_index": 0,
+    "age": 22,
+    "personality": "energetic, slightly reckless, loyal, easily startled by thunder",
+    "bio": "Hauls oak pails of apples and pears from the orchard up to his uncle Thomas's stall in Bell Square. Dreams of buying a horse of his own someday.",
+    "concerns": ["hauling crates before storms ruin them", "cliff rockfalls near the river bend"],
+    "relationships": {
+      "bell_vendor_1": "his strict uncle Thomas who pays his lodging",
+      "bell_buyer_2": "often trades gossip about the mountain pass",
+      "orchard_porter_1": "childhood friend who works Orchard End"
+    },
+    "speech_style": "brisk, youthful, slightly breathless",
+    "seed_memories": [
+      "Yesterday morning I heard loose stones rattling down the waterfall gorge.",
+      "Uncle Thomas promised me a silver coin if I save the harvest during the next storm."
+    ]
+  },
+  {
+    "npc_id": "bell_buyer_1",
+    "name": "Martha Brenner",
+    "settlement": "Bell Square",
+    "trade": "Buyer",
+    "stall_index": 0,
+    "age": 61,
+    "personality": "warm, observant, slightly superstitious about strange skies",
+    "bio": "Baker's widow living near the Bell Square well. Notices shifts in the wind and sky before anyone else and believes the valley listens when people shout.",
+    "concerns": ["strange sudden weather changes", "making sure younger villagers take cover"],
+    "relationships": {
+      "bell_vendor_1": "buys baking apples from Thomas every morning",
+      "bell_vendor_2": "respects her herbal knowledge"
+    },
+    "speech_style": "calm, knowing, folk proverb tone",
+    "seed_memories": [
+      "My grandmother told me the highland valley remembers angry voices in the clouds.",
+      "The well lanterns always flicker right before a blackout or heavy storm."
+    ]
+  },
+  {
+    "npc_id": "bell_vendor_2",
+    "name": "Clara Vogt",
+    "settlement": "Bell Square",
+    "trade": "Vendor",
+    "stall_index": 1,
+    "age": 41,
+    "personality": "composed, sharp-tongued, pragmatic, curious about unusual events",
+    "bio": "Sells green pears and dried herbs at the west stall beside the Bell Square well. Keeps an eye on the bell tower and town lanterns.",
+    "concerns": ["keeping baskets upright in high winds", "lantern oil running low during dark days"],
+    "relationships": {
+      "bell_porter_2": "her steady helper and confidant",
+      "bell_vendor_1": "rival who always blames the wind first",
+      "bell_buyer_2": "favorite customer from across the bridge"
+    },
+    "speech_style": "dry wit, clear, steady",
+    "seed_memories": [
+      "When the sky turns bright green with aurora lights, nobody sleeps in Bell Square.",
+      "A sharp clap or bell strike makes the pigeons bolt straight off the tower roof."
+    ]
+  },
+  {
+    "npc_id": "bell_porter_2",
+    "name": "Martin Keller",
+    "settlement": "Bell Square",
+    "trade": "Porter",
+    "stall_index": 1,
+    "age": 36,
+    "personality": "quiet, sturdy, dependable, slow to panic",
+    "bio": "Strong timber-yard worker turned market porter for Clara's west stall. Knows how to brace shutters and clear flooded stone gutters.",
+    "concerns": ["blocking culverts and street flooding", "checking loose wooden shutters"],
+    "relationships": {
+      "bell_vendor_2": "works for Clara and shields her stall from gusts",
+      "mill_porter_1": "checks river depth with him after storms"
+    },
+    "speech_style": "plain, few words, grounded",
+    "seed_memories": [
+      "The lower bridge floods quickly whenever rocks clog the drainage culvert.",
+      "I nailed down the inn shutters last autumn before the frost hit."
+    ]
+  },
+  {
+    "npc_id": "bell_buyer_2",
+    "name": "Lukas Weber",
+    "settlement": "Bell Square",
+    "trade": "Buyer",
+    "stall_index": 1,
+    "age": 29,
+    "personality": "talkative, curious, excitable, loves lanterns and fireworks",
+    "bio": "Traveling carpenter staying near the square while repairing wagon wheels. Fascinated by the glowing sky lanterns and sudden storms over the peaks.",
+    "concerns": ["seeing northern lights and festivals", "dry wood for his wagon repairs"],
+    "relationships": {
+      "bell_vendor_2": "stops by Clara's stall just to chat",
+      "bell_porter_1": "swaps rumors about the northern pass"
+    },
+    "speech_style": "lively, curious, vivid",
+    "seed_memories": [
+      "I heard the bay horse at the bell tower answers anyone who whistles cleanly.",
+      "Last festival night the glowing lanterns looked like floating embers over the cobbles."
+    ]
+  },
+  {
+    "npc_id": "orchard_vendor_1",
+    "name": "Hannah Lindner",
+    "settlement": "Orchard End",
+    "trade": "Vendor",
+    "stall_index": 2,
+    "age": 48,
+    "personality": "gentle, vigilant, deeply tied to the pear trees",
+    "bio": "Caretaker and fruit seller at Orchard End. Reads frost and hail risk from the leaves of the old pear trees planted by her father.",
+    "concerns": ["early snow or hail bruising the pear crop", "keeping the raised garden beds thawed"],
+    "relationships": {
+      "orchard_porter_1": "her patient harvest hand",
+      "orchard_buyer_1": "neighbor who shares cider recipes"
+    },
+    "speech_style": "warm, watchful, plainspoken",
+    "seed_memories": [
+      "Hailstones strip the orchard leaves faster than any autumn gale.",
+      "A clear golden evening warms the pears right after a cold morning mist."
+    ]
+  },
+  {
+    "npc_id": "orchard_porter_1",
+    "name": "Felix Gruber",
+    "settlement": "Orchard End",
+    "trade": "Porter",
+    "stall_index": 2,
+    "age": 25,
+    "personality": "cheerful, observant, swift on the orchard trails",
+    "bio": "Carries freshly picked pears between the rows and the Orchard End awning. Knows every turn between the cottage yards and the river.",
+    "concerns": ["muddy slick trails during rain", "keeping his oak cask dry"],
+    "relationships": {
+      "orchard_vendor_1": "respects Hannah like an aunt",
+      "bell_porter_1": "friend from Bell Square"
+    },
+    "speech_style": "friendly, quick, upbeat",
+    "seed_memories": [
+      "Fog rolls into Orchard End thick enough to hide the garden fences.",
+      "The pear path gets heavy with mud after ten minutes of hard rain."
+    ]
+  },
+  {
+    "npc_id": "orchard_buyer_1",
+    "name": "Greta Hofer",
+    "settlement": "Orchard End",
+    "trade": "Buyer",
+    "stall_index": 2,
+    "age": 52,
+    "personality": "cautious, practical, fond of cozy fires and lanterns",
+    "bio": "Lives in the painted cottage just east of Orchard End. Steps out to pick fruit when the weather clears and retreats quickly when thunder rolls.",
+    "concerns": ["hearth firewood staying lit", "getting inside before dark or hail"],
+    "relationships": {
+      "orchard_vendor_1": "trades jam and bread for pears",
+      "mill_buyer_1": "her cousin over by Mill Hill"
+    },
+    "speech_style": "sensible, brisk, cautious",
+    "seed_memories": [
+      "A power outage leaves the lane pitch black except for our hearth embers.",
+      "When the temperature plunges below freezing, even the kitchen water turns icy."
+    ]
+  },
+  {
+    "npc_id": "mill_vendor_1",
+    "name": "Heinrich Roth",
+    "settlement": "Mill Hill",
+    "trade": "Vendor",
+    "stall_index": 3,
+    "age": 58,
+    "personality": "analytical, stern, proud of the hillside windmill",
+    "bio": "Oversees grain and fruit trade on Mill Hill. Judges wind direction and strength instantly by watching the timber windmill sails.",
+    "concerns": ["high winds straining the windmill axle", "jammed gears during squalls"],
+    "relationships": {
+      "mill_porter_1": "trains him to watch the sluice and sails",
+      "mill_buyer_1": "respects his calm nerve"
+    },
+    "speech_style": "measured, authoritative, mechanical",
+    "seed_memories": [
+      "When gusts slam the ridge, the windmill timbers groan loud enough to wake the whole hill.",
+      "Thick fog slows every cart climbing up Mill Hill."
+    ]
+  },
+  {
+    "npc_id": "mill_porter_1",
+    "name": "Otto Wagner",
+    "settlement": "Mill Hill",
+    "trade": "Porter",
+    "stall_index": 3,
+    "age": 31,
+    "personality": "alert, steady, good-humored in bad weather",
+    "bio": "Hauls sacks and pails between the stream banks and Mill Hill awning. Watches the waterfall gorge and lower river level closely.",
+    "concerns": ["rising river water after the gate opens", "slippery stones by the mill"],
+    "relationships": {
+      "mill_vendor_1": "works under Heinrich on the hill",
+      "bell_porter_2": "compares river flood notes after rain"
+    },
+    "speech_style": "calm, observant, wry",
+    "seed_memories": [
+      "When the highland gate bursts open, the roar reaches Mill Hill before the water does.",
+      "Ice on the river silences the waterwheel completely."
+    ]
+  },
+  {
+    "npc_id": "mill_buyer_1",
+    "name": "Elsa Schwarz",
+    "settlement": "Mill Hill",
+    "trade": "Buyer",
+    "stall_index": 3,
+    "age": 39,
+    "personality": "thoughtful, poetic, intrigued by aurora and night skies",
+    "bio": "Lantern-maker living on Mill Hill who visits the stall at dusk. Watches the sky above the northern peaks more than the path at her feet.",
+    "concerns": ["glowing night spectacles like aurora and meteors", "protecting lantern glass from hail"],
+    "relationships": {
+      "mill_vendor_1": "buys fruit and exchanges sky reports",
+      "orchard_buyer_1": "her cousin in Orchard End"
+    },
+    "speech_style": "gentle, vivid, reflective",
+    "seed_memories": [
+      "Laughter and music drift up the hill on warm festival evenings.",
+      "I saw the northern lights glow right over the snow peaks last winter."
+    ]
+  }
+]

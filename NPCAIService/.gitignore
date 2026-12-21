@@ -1,0 +1,6 @@
+models/
+memory/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
