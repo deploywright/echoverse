@@ -119,7 +119,8 @@ namespace Echoverse.World
             var mesh = filter.mesh;
             var points = mesh.vertices;
             for (int i=0; i<points.Length; i++)
-                points[i].y = WorldTopology.SculptAlpine(points[i].x, points[i].z, points[i].y);
+                points[i].y = WorldTopology.SculptAlpine(points[i].x, points[i].z,
+                    WorldTopology.GorgeShoulder(points[i].x,points[i].z,points[i].y));
             foreach (Vector3 point in points)
             {
                 int col = Mathf.RoundToInt((point.x + 450) * 1024 / 900);

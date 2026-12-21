@@ -222,7 +222,12 @@ Shader "Echoverse/ValleyTerrainDynamic"
 
                 // Subtle moss clinging to damp/lower cliffs and shaded slopes
                 float mossMask = saturate(1.0 - (IN.posWS.y - 10.0) * 0.025) * saturate(vnoise(IN.posWS.xz * 0.16 + IN.posWS.y * 0.12) - 0.32) * 1.8 * saturate(baseN.z * -0.4 + 0.75);
-                cRock = lerp(cRock, cMoss, saturate(mossMask) * 0.58h);
+                // Exposed cliff faces show stone; moss survives mainly on tilted shelves.
+                half exposure=1-smoothstep(.43,.84,baseN.y);
+                half luma=dot(cRock,half3(.299,.587,.114));
+                cRock=lerp(cRock,luma*half3(.79,.74,.69),exposure*.86);
+                cRock*=1-.23*joint*exposure*broken;
+                cRock = lerp(cRock, cMoss, saturate(mossMask) * (.58h-.48h*exposure));
 
                 half3 albedo = cGrass * splat.r + cSoil * splat.g + cRoad * splat.b + cRock * splat.a;
                 half3 flatTS = nGrass * splat.r + nSoil * splat.g + nRoad * splat.b + half3(0, 0, 1) * splat.a;

@@ -235,6 +235,23 @@ namespace Echoverse.World
         // A winding cirque replaces the old 144 m hard cap. Preserve all authored switchbacks.
         internal const float AlpineStart = 133f;
 
+        // Carve shallow gullies and leave projecting ribs below the retaining berm.
+        // The water gate, the gorge itself and both stream beds retain authored levels.
+        internal static float GorgeShoulder(float x,float z,float height)
+        {
+            if(z<=65 || z>=92 || Mathf.Abs(x)<=13 || Mathf.Abs(x)>=75) return height;
+            float mask=SmoothStep(65,73,z)*(1-SmoothStep(86,92,z))
+                *SmoothStep(13,21,Mathf.Abs(x))*(1-SmoothStep(56,75,Mathf.Abs(x)))
+                *SmoothStep(9,17,Mathf.Abs(x-GetTributaryCenterX(z)))
+                *SmoothStep(17,25,height);
+            if(mask<=0) return height;
+            float bend=x+.23f*z+1.6f*Mathf.Sin(z*.34f+x*.09f);
+            float rib=Mathf.PerlinNoise(37+bend*.147f,20+z*.045f);
+            float seam=Mathf.Abs(Mathf.Sin(height*1.13f+.18f*x+rib*3));
+            float bench=SmoothStep(.22f,.81f,seam)-.5f;
+            return height+mask*((rib-.5f)*7.6f+bench*1.15f);
+        }
+
         internal static float SculptAlpine(float x, float z, float original)
         {
             if (z <= AlpineStart || original <= 42f) return original;
