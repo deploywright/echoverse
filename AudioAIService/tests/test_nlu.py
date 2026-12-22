@@ -27,6 +27,14 @@ def test_bilingual_language_and_indirect_commands() -> None:
     neg = nlu.parse("بارون نیاد لطفا")
     assert "weather_rain" not in neg.intents
 
+    neg_en = nlu.parse("Don't make it rain")
+    assert "weather_rain" not in neg_en.intents
+
+    compound_en = nlu.parse("Let it drizzle until sunset, then clear up.")
+    assert "weather_rain" in compound_en.intents
+    assert "time_sunset" in compound_en.intents
+    assert "weather_clear" in compound_en.intents
+
 
 def test_multi_command_and_context_followup() -> None:
     nlu = SemanticNLU()

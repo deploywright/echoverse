@@ -83,26 +83,34 @@ namespace Echoverse.World
         {
             var l = p.life;
             if (l == null) return;
-            l.thirst = Mathf.Clamp(l.thirst + hours * 6.5f, 0f, 100f);
-            l.social = Mathf.Clamp(l.social - hours * (p.talkingTo != null ? -14f : 2.8f), 0f, 100f);
+            // Balanced preindustrial daily rates (prevents rapid 100% starvation during 12-min sim days)
+            l.thirst = Mathf.Clamp(l.thirst + hours * 2.8f, 0f, 100f);
+            l.social = Mathf.Clamp(l.social - hours * (p.talkingTo != null ? -14f : 2.0f), 0f, 100f);
             float tempC = core != null ? core.AmbientTempC : 14f;
-            float targetWarmth = l.inside ? 78f : Mathf.Clamp(50f + (tempC - 10f) * 2.5f - (core != null ? core.WindStrength * 18f : 0f), 5f, 95f);
-            l.warmth = Mathf.MoveTowards(l.warmth, targetWarmth, dt * 1.4f);
+            float targetWarmth = l.inside ? 78f : Mathf.Clamp(52f + (tempC - 10f) * 2.4f - (core != null ? core.WindStrength * 14f : 0f), 12f, 95f);
+            l.warmth = Mathf.MoveTowards(l.warmth, targetWarmth, dt * 1.1f);
 
             float threat = (l.opponent != null ? 45f : 0f) + (core != null && core.LightningFlash > 0.1f ? 30f : 0f);
-            l.safety = Mathf.MoveTowards(l.safety, l.inside ? 96f : Mathf.Clamp(85f - threat, 10f, 95f), dt * 2.5f);
+            l.safety = Mathf.MoveTowards(l.safety, l.inside ? 96f : Mathf.Clamp(88f - threat, 15f, 96f), dt * 2.5f);
 
-            float pressure = (l.hunger > 70f ? 20f : 0f) + (l.thirst > 70f ? 20f : 0f) + (l.fatigue > 75f ? 15f : 0f) +
-                             (l.warmth < 30f ? 20f : 0f) + (l.safety < 50f ? 25f : 0f);
-            l.stress = Mathf.MoveTowards(l.stress, Mathf.Clamp(pressure, 0f, 100f), dt * 1.2f);
+            float pressure = (l.hunger > 72f ? 18f : 0f) + (l.thirst > 72f ? 18f : 0f) + (l.fatigue > 78f ? 14f : 0f) +
+                             (l.warmth < 30f ? 18f : 0f) + (l.safety < 50f ? 22f : 0f);
+            l.stress = Mathf.MoveTowards(l.stress, Mathf.Clamp(pressure, 0f, 100f), dt * 1.0f);
             l.financialNeed = Mathf.Clamp(100f - l.coins * 14f, 0f, 100f);
-            float targetHappy = Mathf.Clamp(80f - l.stress * 0.65f - (100f - l.social) * 0.25f, 5f, 100f);
+            float targetHappy = Mathf.Clamp(82f - l.stress * 0.58f - (100f - l.social) * 0.20f, 12f, 100f);
             l.happiness = Mathf.MoveTowards(l.happiness, targetHappy, dt * 0.8f);
-            if (l.hunger >= 95f || l.thirst >= 95f || l.warmth <= 10f)
-                l.health = Mathf.Max(15f, l.health - dt * 0.25f);
-            else if (l.hunger < 50f && l.thirst < 50f && l.fatigue < 60f)
-                l.health = Mathf.Min(100f, l.health + dt * 0.4f);
-            l.sleepNeed = Mathf.Clamp(l.fatigue * 0.9f + (core != null && (core.TimeOfDayHours < 5.5f || core.TimeOfDayHours > 21.5f) ? 20f : 0f), 0f, 100f);
+            if (l.hunger >= 95f || l.thirst >= 95f || l.warmth <= 12f)
+                l.health = Mathf.Max(35f, l.health - dt * 0.12f);
+            else if (l.hunger < 65f && l.thirst < 65f && l.fatigue < 70f)
+                l.health = Mathf.Min(100f, l.health + dt * 0.45f);
+            l.sleepNeed = Mathf.Clamp(l.fatigue * 0.85f + (core != null && (core.TimeOfDayHours < 5.5f || core.TimeOfDayHours > 21.5f) ? 18f : 0f), 0f, 100f);
+
+            // Offline basic survival self-care so villagers never silently starve when NPCAIService is offline
+            if (!(brain && brain.ResidentsOnline))
+            {
+                if (l.hunger >= 85f && l.meals > 0) { l.meals--; l.hunger = Mathf.Max(15f, l.hunger - 50f); }
+                if (l.thirst >= 85f) { l.thirst = Mathf.Max(10f, l.thirst - 60f); }
+            }
 
             // Mild spoilage of excess cooked meals over long time
             l.spoilageTimer += hours;

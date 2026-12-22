@@ -231,8 +231,8 @@ class SemanticNLU:
 
         for intent_key, pats, actions, delta in RULE_PATTERNS:
             if any(re.search(pat, low) for pat in pats):
-                # Guard negation ("don't make it rain", "بارون نیاد")
-                if intent_key == "weather_rain" and re.search(r"\b(don'?t|no|stop)\s+rain\b|(بارون\s?نیاد|باران\s?نیاد)", low):
+                # Guard negation ("don't make it rain", "do not rain", "بارون نیاد")
+                if intent_key == "weather_rain" and re.search(r"\b(don'?t|do\s+not|never|no|stop)\b.{0,14}\b(rain|drizzle|pour|storm)\b|(بارون\s?نیاد|باران\s?نیاد)", low):
                     continue
                 matched_intents.append(intent_key)
                 mood_sum += delta

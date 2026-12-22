@@ -221,9 +221,20 @@ namespace Echoverse.World
                     if(i>0) faces[0].AddRange(new[]{j-2,j,j+1,j+1,j-1,j-2});
                 }
             }
+            // Continuous multi-ring tapered trunk with root flare (eliminates horizontal fork seam)
             var fork=new Vector3(.12f,1.6f,0);
-            Branch(Vector3.zero,fork,.23f,.135f);
-            Branch(fork,new Vector3(0,4.55f,0),.15f,.04f);
+            Vector3[] trunkPts={
+                new(0,0,0),
+                new(.04f,.55f,.01f),
+                new(.09f,1.15f,.01f),
+                fork,
+                new(.10f,2.35f,-.01f),
+                new(.05f,3.35f,-.01f),
+                new(0,4.55f,0)
+            };
+            float[] trunkRadii={.27f,.205f,.168f,.145f,.118f,.082f,.040f};
+            for(int seg=0;seg<trunkPts.Length-1;seg++)
+                Branch(trunkPts[seg],trunkPts[seg+1],trunkRadii[seg],trunkRadii[seg+1]);
             for(int i=0;i<17;i++)
             {
                 float a=i*2.4f+Next(-.35f,.35f);

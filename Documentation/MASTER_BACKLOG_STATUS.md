@@ -25,6 +25,18 @@
 
 ---
 
+## Verified in Live Play Mode (`Unity 6000.3.29f1`, `Echoverse_ProfessionalWorld`)
+
+- **Pear tree horizontal trunk seam (`Orchard.cs`):** Replaced mismatched 2-cylinder join with a 7-point continuous tapered trunk + root flare. Visually verified in `Screenshots/MasterBacklog_QA/after_03_PearTree_NoSeam.png` — seam completely eliminated.
+- **DF-975 / DF-976 Tool Grip & Hand Contact (`VillageLife.cs`):** Re-centered tool local origins at the palm grip center (`forearmDir * 0.068f + right * 0.018f`), angled farming hoe toward the soil bed, and added tools for `woodcut`, `carpentry`, `blacksmith`, `repair`, `fetch_water`, and `hunt`.
+- **Rapid Starvation / Needs Bug (`VillageEconomy.cs`, `VillageLife.cs`):** Caught visually in `03_Panel_Inspector.png` (`Hunger 100%, Thirst 100%, Health 15%`). Balanced daily drift rates, added safe offline self-care when `NPCAIService` is disconnected, and re-verified in `after_04_Inspector_NeedsFixed.png` (`Hunger 51%, Thirst 30%, Fatigue 20%, Health 100%, Warmth 73%, Happiness 68%`).
+- **English-First Audio AI & Studio UI (`ValleyStudioUI.cs`, `AudioAIService/ears/nlu.py`):** Default test prompt updated to `"Make it rain until sunset"`. Added/verified English negation (`"Don't make it rain"` → ignored) and compound multi-command (`"Let it drizzle until sunset, then clear up."`). Compacted AudioAI/Settings panels (`after_05_AudioAI_Compact.png`) and moved Studio hotkey pill to empty bottom-right corner to prevent overlapping `Controls [Tab]` / `Mode [F4]` or the bottom controls bar.
+- **Household Interior Check (`after_02_HouseholdInterior_Day.png`):** Verified hinged door opening cleanly into furnished interior (table, pantry, hearth). Honest visual defect recorded: prototype hut gable wall has a small open triangle under the roof & blocky primitive garden crops (`after_01_BellSquare_Echo_Day.png`) — queued for Section 12.4 art replacement.
+- **Echo Companion (`LittleListener.cs`):** Visually verified in `after_01` / `after_03` / `after_04` / `after_05` — scarf, brass collar bell, brow tufts, ear tips, and layered plume tail render cleanly with truthful `Echo offline` badge.
+- **Persistence Roundtrip:** Live Play Mode `VillagePersistence.SaveSyncLocalOnly` + `LoadSyncLocalOnly` returned `saved=True,loaded=True` + automatic `autosave` confirmed in Dashboard (`after_04`/`04_Panel_Dashboard.png`).
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.

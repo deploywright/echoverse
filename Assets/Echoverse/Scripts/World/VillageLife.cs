@@ -119,8 +119,8 @@ namespace Echoverse.World
                 for(int j=0;j<3;j++)
                 {
                     var p=people[group*3+j];
-                    p.life=new Life {hunger=p.Range(18,83),fatigue=p.Range(12,59),lastHour=core.TimeOfDayHours,
-                        thirst=p.Range(12,48), social=p.Range(42,84), warmth=p.Range(62,82),
+                    p.life=new Life {hunger=p.Range(18,56),fatigue=p.Range(12,45),lastHour=core.TimeOfDayHours,
+                        thirst=p.Range(12,38), social=p.Range(48,84), warmth=p.Range(64,82),
                         home=home,garden=garden+Vector3.right*(j+ .4f),fire=fire,
                         homeLamp=homeLamp, homeDoor=doorPivot,
                         woods=Ground(anchor.x+Mathf.Sign(anchor.x)*21,anchor.z+14+j*3)};
@@ -153,8 +153,8 @@ namespace Echoverse.World
             float hours=Mathf.Repeat(hour-l.lastHour,24);
             l.lastHour=hour;
             if(hours>3) hours=0;
-            l.hunger=Mathf.Clamp(l.hunger+hours*5,0,100);
-            l.fatigue=Mathf.Clamp(l.fatigue+hours*(journeys.ContainsKey(p)?6:3),0,100);
+            l.hunger=Mathf.Clamp(l.hunger+hours*2.2f,0,100);
+            l.fatigue=Mathf.Clamp(l.fatigue+hours*(journeys.ContainsKey(p)?4.2f:2.0f),0,100);
             TickHumanNeeds(p, hours, dt);
             if(l.activity=="sleep" || p.order?.action=="rest")
                 l.fatigue=Mathf.Max(0,l.fatigue-dt*(l.activity=="sleep"?4:1));
@@ -268,19 +268,46 @@ namespace Echoverse.World
             if(p.facing==Vector3.zero) p.facing=Vector3.forward;
             l.prop=new GameObject(trip.job+" tool").transform;
             l.prop.SetParent(transform,false);
-            float length=trip.job=="cook"?.7f:1.55f;
-            Part(l.prop,bark,new(0,-.24f,0),new(.034f,length,.034f));
-            if(trip.job=="farm") Part(l.prop,iron,new(0,-.97f,.09f),new(.2f,.04f,.23f));
-            if(trip.job=="cook") Part(l.prop,bark,new(0,-.59f,0),new(.12f,.17f,.056f),false,PrimitiveType.Sphere);
-            if(trip.job=="hunt")
+            // Local origin (0,0,0) IS the hand grip center so the tool never floats off the palm (DF-975/DF-976 fix).
+            switch(trip.job)
             {
-                Part(l.prop,iron,new(0,.61f,0),new(.069f,.23f,.04f),false,PrimitiveType.Sphere);
-                l.quarry=new GameObject("Hare").transform;
-                l.quarry.SetParent(transform,false);
-                l.quarry.position=Ground(target.x,target.z);
-                Part(l.quarry,bark,new(0,.21f,0),new(.34f,.34f,.55f),false,PrimitiveType.Sphere);
-                Part(l.quarry,bark,new(0,.39f,.23f),Vector3.one*.24f,false,PrimitiveType.Sphere);
-                foreach(int s in new[]{-1,1}) Part(l.quarry,bark,new(s*.06f,.56f,.2f),new(.068f,.27f,.055f),false,PrimitiveType.Sphere);
+                case "farm":
+                    // Hoe shaft runs +0.16m behind upper hand to -1.16m down to the iron blade
+                    Part(l.prop,bark,new(0,-.50f,0),new(.032f,1.32f,.032f));
+                    Part(l.prop,iron,new(0,-1.13f,.085f),new(.20f,.045f,.18f));
+                    Part(l.prop,iron,new(0,-1.10f,.015f),new(.05f,.06f,.06f));
+                    break;
+                case "cook":
+                    Part(l.prop,bark,new(0,-.26f,0),new(.026f,.68f,.026f));
+                    Part(l.prop,bark,new(0,-.60f,.015f),new(.11f,.15f,.048f),false,PrimitiveType.Sphere);
+                    break;
+                case "woodcut":
+                    Part(l.prop,bark,new(0,-.34f,0),new(.036f,.86f,.036f));
+                    Part(l.prop,iron,new(0,-.72f,.08f),new(.045f,.17f,.22f));
+                    break;
+                case "carpentry":
+                case "blacksmith":
+                case "repair":
+                    Part(l.prop,bark,new(0,-.18f,0),new(.032f,.48f,.032f));
+                    Part(l.prop,iron,new(0,-.40f,.02f),new(.085f,.085f,.18f));
+                    break;
+                case "fetch_water":
+                    Part(l.prop,bark,new(0,-.22f,0),new(.24f,.28f,.24f),false,PrimitiveType.Cylinder);
+                    Part(l.prop,iron,new(0,-.08f,0),new(.26f,.02f,.02f));
+                    break;
+                case "hunt":
+                    Part(l.prop,bark,new(0,.05f,0),new(.030f,1.62f,.030f));
+                    Part(l.prop,iron,new(0,.90f,0),new(.060f,.24f,.030f),false,PrimitiveType.Sphere);
+                    l.quarry=new GameObject("Hare").transform;
+                    l.quarry.SetParent(transform,false);
+                    l.quarry.position=Ground(target.x,target.z);
+                    Part(l.quarry,bark,new(0,.21f,0),new(.34f,.34f,.55f),false,PrimitiveType.Sphere);
+                    Part(l.quarry,bark,new(0,.39f,.23f),Vector3.one*.24f,false,PrimitiveType.Sphere);
+                    foreach(int s in new[]{-1,1}) Part(l.quarry,bark,new(s*.06f,.56f,.2f),new(.068f,.27f,.055f),false,PrimitiveType.Sphere);
+                    break;
+                default:
+                    Part(l.prop,bark,new(0,-.22f,0),new(.030f,.55f,.030f));
+                    break;
             }
         }
         static void EndFight(Resident p)
@@ -314,11 +341,13 @@ namespace Echoverse.World
             }
             Vector3 aim=act switch {
                 "fight"=>new(-.2f,.25f,.65f+.48f*swing),
-                "farm"=>new(-.24f,-.7f+.67f*swing,.8f),
-                "cook"=>new(.3f*Mathf.Cos(phase),-.54f,.82f+.18f*swing),
-                "eat"=>new(.11f,.68f+.28f*swing,.24f),
-                "hunt"=>new(-.15f,.13f,.96f),
-                "trade" or "help" or "befriend"=>new(-.12f,-.18f,.78f+.14f*swing),
+                "farm"=>new(-.12f,-.52f+.42f*swing,.82f),
+                "woodcut" or "carpentry" or "blacksmith" or "repair"=>new(-.08f,-.15f+.55f*swing,.84f),
+                "cook"=>new(.26f*Mathf.Cos(phase),-.50f,.82f+.14f*swing),
+                "eat" or "drink"=>new(.10f,.66f+.24f*swing,.22f),
+                "hunt"=>new(-.12f,.10f,.96f),
+                "fetch_water"=>new(-.18f,-.72f,.42f),
+                "trade" or "help" or "befriend" or "share_food"=>new(-.12f,-.18f,.78f+.14f*swing),
                 "sleep"=>new(.05f,.67f,.15f),
                 _=>Vector3.zero };
             if(aim==Vector3.zero) return;
@@ -333,8 +362,24 @@ namespace Echoverse.World
             }
             if(l.prop)
             {
-                l.prop.position=p.wrist.position;
-                l.prop.up=act=="hunt"?world.normalized:Vector3.Lerp(Vector3.up,-world.normalized,.48f).normalized;
+                // Anchor tool origin precisely inside the left palm center (offset along forearm past wrist)
+                var forearmDir = (p.wrist.position - p.elbow.position).normalized;
+                var palm = p.wrist.position + forearmDir * 0.068f + body.right * 0.018f - Vector3.up * 0.012f;
+                l.prop.position = palm;
+                if (act == "hunt")
+                {
+                    l.prop.up = world.normalized;
+                }
+                else if (act == "farm")
+                {
+                    // Tilt hoe shaft downward toward the soil bed ahead of the resident
+                    var downTowardBed = (Vector3.up * (0.68f - 0.16f * swing) - body.forward * 0.72f).normalized;
+                    l.prop.rotation = Quaternion.LookRotation(body.forward, downTowardBed);
+                }
+                else
+                {
+                    l.prop.up = Vector3.Lerp(Vector3.up, -world.normalized, 0.38f).normalized;
+                }
             }
         }
     }

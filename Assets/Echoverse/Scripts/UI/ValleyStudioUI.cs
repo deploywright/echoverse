@@ -35,7 +35,7 @@ namespace Echoverse.UI
         JObject _npcMetrics;
         JObject _audioMetrics;
         float _pollTimer;
-        string _textCommand = "بارون ببار";
+        string _textCommand = "Make it rain until sunset";
         string _lastTextReply = "";
         float _sensitivity = 0.65f;
         float _masterVol = 1f;
@@ -197,20 +197,24 @@ namespace Echoverse.UI
             if (_hideAllUI && ActivePanel == OpenPanel.None) return;
             EnsureStyles();
 
-            // Minimal always-visible hotkey hint pill when no panel open
+            // Minimal always-visible hotkey hint pill in empty bottom-right corner (zero overlap at any resolution)
             if (ActivePanel == OpenPanel.None)
             {
-                float pw = 370f, ph = 24f;
-                GUI.color = new Color(.05f, .08f, .10f, .62f);
-                GUI.DrawTexture(new Rect(12, Screen.height - ph - 10, pw, ph), Texture2D.whiteTexture);
-                GUI.color = new Color(.96f, .90f, .72f, .92f);
-                GUI.Label(new Rect(20, Screen.height - ph - 8, pw - 16, ph), "[I] Inspector  [U] Audio AI  [F11] Dashboard  [F12] Director  [O] Settings");
+                float pw = 408f, ph = 24f;
+                float px = Screen.width - pw - 14f;
+                float py = Screen.height - ph - 12f;
+                GUI.color = new Color(.045f, .07f, .09f, .76f);
+                GUI.DrawTexture(new Rect(px, py, pw, ph), Texture2D.whiteTexture);
+                GUI.color = new Color(.95f, .81f, .46f, .85f);
+                GUI.DrawTexture(new Rect(px, py, 3f, ph), Texture2D.whiteTexture);
+                GUI.color = new Color(.98f, .92f, .76f, .95f);
+                GUI.Label(new Rect(px + 10, py + 2, pw - 14, ph - 2), "[I] Inspector  [U] Audio AI  [F11] Dashboard  [F12] Director  [O] Settings");
                 GUI.color = Color.white;
                 return;
             }
 
-            float w = Mathf.Min(920f, Screen.width - 40f);
-            float h = Mathf.Min(640f, Screen.height - 60f);
+            float w = Mathf.Min(940f, Screen.width - 40f);
+            float h = ActivePanel == OpenPanel.AudioAI ? 360f : (ActivePanel == OpenPanel.Settings ? 340f : Mathf.Min(640f, Screen.height - 80f));
             var box = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
             GUI.color = new Color(.045f, .07f, .09f, .95f);
             GUI.DrawTexture(box, Texture2D.whiteTexture);
@@ -345,7 +349,7 @@ namespace Echoverse.UI
             GUILayout.EndHorizontal();
 
             GUILayout.Space(8);
-            GUILayout.Label("BILINGUAL NLU TEST (ENGLISH / PERSIAN)", _subStyle);
+            GUILayout.Label("ENGLISH NLU TEST (INDIRECT / MULTI-COMMAND)", _subStyle);
             GUILayout.BeginHorizontal();
             _textCommand = GUILayout.TextField(_textCommand, GUILayout.ExpandWidth(true));
             if (GUILayout.Button("Send Command", _btnStyle, GUILayout.Width(130)))
