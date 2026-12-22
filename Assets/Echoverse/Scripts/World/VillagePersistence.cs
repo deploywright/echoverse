@@ -10,6 +10,70 @@ using UnityEngine.Networking;
 
 namespace Echoverse.World
 {
+    public static class WorldSlotFiles
+    {
+        static string Location(string directory, string slot)
+        {
+            if (string.IsNullOrWhiteSpace(slot) || slot != slot.Trim() ||
+                slot.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                slot.Contains("/") || slot.Contains("\\") || slot.EndsWith("."))
+                throw new ArgumentException("Invalid world slot name");
+            return Path.Combine(directory, slot + ".json");
+        }
+
+        static WorldSaveData Decode(string path, string slot)
+        {
+            var raw = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path, Encoding.UTF8));
+            if (raw["version"] == null || raw["residents"] == null)
+                throw new InvalidDataException("Incomplete world snapshot");
+            var data = raw.ToObject<WorldSaveData>();
+            if (data.version > 2) throw new NotSupportedException("Newer world format");
+            if (data.version < 1 || data.slotName != slot || data.residents == null)
+                throw new InvalidDataException("Invalid world or mismatched slot");
+            return data;
+        }
+
+        public static string Write(string directory, WorldSaveData data)
+        {
+            string path = Location(directory, data.slotName);
+            Directory.CreateDirectory(directory);
+            string tmp = path + ".tmp";
+            if (File.Exists(tmp)) File.Move(tmp, tmp + "." + Guid.NewGuid().ToString("N"));
+            byte[] bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(data, Formatting.Indented));
+            using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+            Decode(tmp, data.slotName);
+            if (!File.Exists(path)) File.Move(tmp, path);
+            else
+            {
+                string backup = path + ".bak";
+                try { Decode(path, data.slotName); }
+                catch (Exception e) when (e is JsonException || e is InvalidDataException)
+                {
+                    backup = path + ".damaged." + Guid.NewGuid().ToString("N");
+                }
+                File.Replace(tmp, path, backup);
+            }
+            return path;
+        }
+
+        public static WorldSaveData Read(string directory, string slot, out string source)
+        {
+            string path = Location(directory, slot);
+            foreach (string suffix in new[] { "", ".tmp", ".bak" })
+            {
+                source = path + suffix;
+                if (!File.Exists(source)) continue;
+                try { return Decode(source, slot); }
+                catch (Exception e) when (e is JsonException || e is InvalidDataException) { }
+            }
+            throw new InvalidDataException("No readable snapshot for " + slot);
+        }
+    }
+
     [Serializable]
     public sealed class ResidentSaveRecord
     {
@@ -117,12 +181,7 @@ namespace Echoverse.World
             {
                 Directory.CreateDirectory(SaveDirectory);
                 var data = CaptureWorldData(slotName, brainJson);
-                string path = Path.Combine(SaveDirectory, slotName + ".json");
-                string tmp = path + ".tmp";
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(data, Formatting.Indented), Encoding.UTF8);
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
-                LastSavePath = path;
+                LastSavePath = WorldSlotFiles.Write(SaveDirectory, data);
                 LastSaveStatus = $"Saved '{slotName}' at {DateTime.Now:HH:mm:ss}";
                 return true;
             }
@@ -139,17 +198,11 @@ namespace Echoverse.World
             brainJson = null;
             try
             {
-                string path = Path.Combine(SaveDirectory, slotName + ".json");
-                if (!File.Exists(path))
-                {
-                    LastSaveStatus = $"Slot '{slotName}' not found";
-                    return false;
-                }
-                var data = JsonConvert.DeserializeObject<WorldSaveData>(File.ReadAllText(path, Encoding.UTF8));
-                if (data == null) return false;
+                var data = WorldSlotFiles.Read(SaveDirectory, slotName, out string path);
+                LastSavePath = path;
                 ApplyWorldData(data);
                 brainJson = data.npcBrainSnapshotJson;
-                LastSaveStatus = $"Loaded '{slotName}' ({data.savedAtIso})";
+                LastSaveStatus = (path.EndsWith(".json") ? "" : "Recovered: ") + $"Loaded '{slotName}' ({data.savedAtIso})";
                 return true;
             }
             catch (Exception ex)

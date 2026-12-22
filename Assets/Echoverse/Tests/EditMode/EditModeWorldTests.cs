@@ -13,6 +13,31 @@ namespace Echoverse.Tests.EditMode
     public sealed class EditModeWorldTests
     {
         [Test]
+        public void WorldSlots_RecoverInterruptedWritesAndPreserveGoodBackup()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            try
+            {
+                var data = new WorldSaveData { slotName = "sample", timeOfDayHours = 8 };
+                var path = WorldSlotFiles.Write(dir, data);
+                data.timeOfDayHours = 15;
+                WorldSlotFiles.Write(dir, data);
+                File.Move(path, path + ".tmp");
+                Assert.AreEqual(15, WorldSlotFiles.Read(dir, "sample", out var source).timeOfDayHours);
+                Assert.AreEqual(path + ".tmp", source);
+                File.Move(source, path);
+                File.WriteAllText(path, "{");
+                Assert.AreEqual(8, WorldSlotFiles.Read(dir, "sample", out source).timeOfDayHours);
+                WorldSlotFiles.Write(dir, data);
+                Assert.AreEqual(15, WorldSlotFiles.Read(dir, "sample", out source).timeOfDayHours);
+                File.WriteAllText(path, "{}");
+                Assert.AreEqual(8, WorldSlotFiles.Read(dir, "sample", out source).timeOfDayHours);
+                Assert.Throws<ArgumentException>(() => WorldSlotFiles.Read(dir, "../escape", out _));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        [Test]
         public void Hydrology_WaterMassConservation_HoldsAcrossRainGateAndMelt()
         {
             var core = new WorldSimulationCore();
