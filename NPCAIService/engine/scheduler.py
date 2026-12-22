@@ -282,6 +282,32 @@ class ParallelConversationScheduler:
                 options.remove(recent[-1])
         return list(dict.fromkeys(options))
 
+    async def travel_decision(self, data: dict, emit: EventCallback) -> None:
+        """Use the same bounded model pool as residents without assigning homes to visitors."""
+        roles = {"road_0":"a courier who values punctuality",
+                 "road_1":"a herbalist who enjoys quiet rest stops",
+                 "road_2":"a wool merchant returning from the mill",
+                 "road_3":"a scout checking crossings during bad weather"}
+        who = data.get("npc_id")
+        if who not in roles or who in self._active_npcs or self._slot_pool.empty():
+            return
+        self._active_npcs.add(who)
+        slot = self._slot_pool.get_nowait()
+        try:
+            options = ["stroll","return","rest"]
+            context = {k:data.get(k) for k in ("hour","weather","waypoint","previous","legs","fatigue")}
+            choice, latency = await self.llm.generate_turn([
+                {"role":"system","content":f"You are {roles[who]}. At a trail junction decide to stroll forward, return along the previous leg, or rest. Avoid repeated reversals. Respond with a short travel intention."},
+                {"role":"user","content":str(context)}], choices=options)
+            if choice.action in options:
+                await emit({"type":"travel_choice","npc_id":who,"request":data.get("request"),
+                            "action":choice.action,"reason":choice.memory_note,"latency_ms":latency})
+        except Exception:
+            logging.getLogger(__name__).exception("Travel decision unavailable for %s", who)
+        finally:
+            self._slot_pool.put_nowait(slot)
+            self._active_npcs.discard(who)
+
     async def consider(self, data: dict, emit: EventCallback) -> None:
         """Autonomous decision-making with anti-repetition, multi-step goals, perception isolation, and zero phantom memory."""
         needs = data.get("needs") or {}

@@ -132,7 +132,11 @@ namespace Echoverse.World
         {
             market = GetComponent<VillageMarket>();
             audio = new ValleySocket(8765);
-            villagers = new ValleySocket(8766);
+            int port=8766;
+#if UNITY_EDITOR
+            port=UnityEditor.SessionState.GetInt("Echoverse.QA.ResidentPort",port);
+#endif
+            villagers = new ValleySocket(port);
         }
 
         void OnDisable()

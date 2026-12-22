@@ -192,3 +192,23 @@ def test_ties_rumour_and_plan_persist(tmp_path):
     assert copy.load(a)["day_plan"]["goal"] == "Plant wheat"
     assert copy.load(a)["trust"][b] == -8
     assert "hat" in copy.load(b)["memories"][-1]["text"]
+
+def test_travel_decision_is_scoped_and_releases_slot(tmp_path):
+    class Pilot:
+        async def generate_turn(self, messages, choices):
+            assert choices == ["stroll", "return", "rest"]
+            return NPCTurnDecision(action="return"), 10
+
+    async def run():
+        profiles = load_profiles()
+        scheduler = ParallelConversationScheduler(profiles, NPCMemoryStore(profiles, tmp_path), Pilot(), load_config())
+        results = []
+        async def emit(data):
+            results.append(data)
+        for actor in ["road_0", "road_1", "road_2", "road_3", "unknown"]:
+            await scheduler.travel_decision({"npc_id":actor,"request":actor},emit)
+        assert len(results) == 4
+        assert all(r["request"] == r["npc_id"] and r["action"] == "return" for r in results)
+        assert not scheduler.stats()["active_npcs"]
+        assert scheduler.stats()["free_slots"] == scheduler.max_slots
+    asyncio.run(run())

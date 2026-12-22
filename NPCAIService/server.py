@@ -321,13 +321,14 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
                         scheduler.report_action_outcome(report)
                     except Exception:
                         pass
-                elif msg_type == "consider":
+                elif msg_type in ("consider","travel_decision"):
                     async def reply(message):
                         try:
                             await ws.send_json(message)
                         except Exception:
                             pass
-                    asyncio.create_task(scheduler.consider(data, reply))
+                    handler = scheduler.consider if msg_type == "consider" else scheduler.travel_decision
+                    asyncio.create_task(handler(data, reply))
                 elif msg_type in ("converse", "converse_group"):
                     req = ConverseRequest.model_validate(data)
                     world_ctx = {"weather": req.weather, "hour": req.hour, "season": req.season, "mood_score": req.mood_score}

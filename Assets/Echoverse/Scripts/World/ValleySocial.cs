@@ -71,8 +71,15 @@ namespace Echoverse.World
             "Compare plans for the evening."
         };
 
+        internal bool RequestTravel(object request) => ResidentsOnline && villagers.Post(request);
+
         void ReceiveTalk(JObject msg)
         {
+            if((string)msg["type"]=="travel_choice")
+            {
+                GetComponent<ValleyTravelers>()?.Accept(msg);
+                return;
+            }
             if((string)msg["type"]=="considered")
             {
                 string who=(string)msg["npc_id"];

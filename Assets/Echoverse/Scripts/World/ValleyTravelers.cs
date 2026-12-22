@@ -7,7 +7,7 @@ namespace Echoverse.World
     /// Section 7.2 Population Scaling (> 12 residents):
     ///   Spawns 4 ambient alpine travelers / peddlers patrolling trails between Bell Square,
     ///   Orchard End, Mill Hill, and the South Bridge with off-camera LOD ticking (> 75m cheap step).
-    ///   Zero LLM overhead; keeps core Ids[0..11] untouched while bringing total living population to 16.
+    ///   Independent trail decisions share the resident inference budget. This keeps core Ids[0..11] untouched while bringing total living population to 16.
     /// </summary>
     public sealed class ValleyTravelers : MonoBehaviour
     {
@@ -20,7 +20,10 @@ namespace Echoverse.World
             public Vector3[] route;
             public int waypoint;
             public float speed;
-            public float waitUntil;
+            public float waitUntil, expires, fatigue;
+            public int direction=1, legs;
+            public string request, previous;
+            public bool arrived=true;
         }
 
         readonly List<Traveler> _agents = new();
@@ -74,15 +77,55 @@ namespace Echoverse.World
                     body = body,
                     anim = anim,
                     route = pts,
-                    waypoint = 1,
+                    waypoint = 0,
                     speed = 1.25f + i * 0.14f,
                 });
             }
         }
 
+        public int ModelChoices { get; private set; }
+        public int OfflineLegs { get; private set; }
+        public string LatestChoice { get; private set; }
+        float nextRequest;
+        ValleyAI link;
+
+        internal void Accept(Newtonsoft.Json.Linq.JObject message)
+        {
+            for(int i=0;i<_agents.Count;i++)
+            {
+                var a=_agents[i];
+                if((string)message["npc_id"]!="road_"+i || a.request==null ||
+                    (string)message["request"]!=a.request || Time.time>=a.expires) continue;
+                string choice=(string)message["action"];
+                if(choice!="stroll" && choice!="return" && choice!="rest") return;
+                a.request=null;
+                a.previous=choice;
+                LatestChoice="road_"+i+" "+choice;
+                ModelChoices++;
+                if(choice=="rest")
+                {
+                    a.waitUntil=Time.time+12;
+                    a.fatigue=Mathf.Max(0,a.fatigue-35);
+                    return;
+                }
+                if(choice=="return") a.direction*=-1;
+                Advance(a);
+                return;
+            }
+        }
+
+        static void Advance(Traveler a)
+        {
+            a.waypoint=(a.waypoint+a.direction+a.route.Length)%a.route.Length;
+            a.arrived=false;
+        }
+
         void Update()
         {
             if (_agents.Count == 0) return;
+            var core=WorldEngineHub.Instance?.Core;
+            if(core==null || core.LegacyEngine.Clock.IsPaused) return;
+            if(!link) link=GetComponent<ValleyAI>();
             var cam = Camera.main;
             Vector3 camPos = cam ? cam.transform.position : Vector3.zero;
             bool cheapTick = (_lodTimer += Time.deltaTime) >= 0.35f;
@@ -103,11 +146,37 @@ namespace Echoverse.World
                     continue;
                 }
 
+                if(a.arrived)
+                {
+                    if(a.anim) a.anim.SetFloat("Speed",0);
+                    if(a.request!=null && Time.time<a.expires) continue;
+                    if(!link || !link.ResidentsOnline || a.request!=null)
+                    {
+                        a.request=null;
+                        OfflineLegs++;
+                        Advance(a);
+                    }
+                    else if(Time.time>=nextRequest)
+                    {
+                        var request=System.Guid.NewGuid().ToString("N");
+                        if(link.RequestTravel(new {type="travel_decision",npc_id="road_"+i,request,
+                            waypoint=a.waypoint,legs=a.legs,previous=a.previous,fatigue=a.fatigue,
+                            hour=core.TimeOfDayHours,weather=core.ActiveWeatherPreset.ToString()}))
+                        {
+                            nextRequest=Time.time+3;
+                            a.request=request;
+                            a.expires=Time.time+95;
+                        }
+                    }
+                    continue;
+                }
                 Vector3 target = a.route[a.waypoint];
                 Vector3 delta = Vector3.ProjectOnPlane(target - a.body.position, Vector3.up);
                 if (delta.magnitude < 1.1f)
                 {
-                    a.waypoint = (a.waypoint + 1) % a.route.Length;
+                    a.arrived=true;
+                    a.legs++;
+                    a.fatigue=Mathf.Min(100,a.fatigue+15);
                     a.waitUntil = Time.time + 2.0f + (i % 3) * 1.4f;
                     if (a.anim) a.anim.SetFloat("Speed", 0f);
                     continue;
