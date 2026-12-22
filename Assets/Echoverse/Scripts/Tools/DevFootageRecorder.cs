@@ -295,7 +295,7 @@ namespace Echoverse.Tools
 
             float tailSec = overridePostTailSeconds >= 0f ? overridePostTailSeconds : postEventTailSeconds;
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-            string commit = GetGitCommitShort();
+            string commit = CaptureRevision();
             string subfolder = CategoryToSubfolder(category);
             string outPath = BuildUniqueFilePath(subfolder, $"{stamp}_{SanitizeToken(category)}_ORIGINAL_{SanitizeToken(shortDesc)}_{commit}.mp4");
 
@@ -443,7 +443,7 @@ namespace Echoverse.Tools
 
                 string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
                 string subfolder = CategoryToSubfolder(category);
-                string commit = GetGitCommitShort();
+                string commit = CaptureRevision();
                 string outPath = BuildUniqueFilePath(subfolder, $"{stamp}_{SanitizeToken(category)}_ORIGINAL_{SanitizeToken(shortDesc)}_{commit}.mp4");
                 string sessionCopy = _continuousSessionDir;
                 int outFps = Mathf.Max(10, targetFps);
@@ -480,7 +480,7 @@ namespace Echoverse.Tools
         public string CaptureInstantScreenshot(string subfolder, string category, string shortDesc, string description, string relatedAfter = "")
         {
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-            string commit = GetGitCommitShort();
+            string commit = CaptureRevision();
             string fileName = $"{stamp}_{SanitizeToken(category)}_ORIGINAL_{SanitizeToken(shortDesc)}_{commit}.png";
             string fullPath = BuildUniqueFilePath(subfolder, fileName);
 
@@ -528,7 +528,7 @@ namespace Echoverse.Tools
             if (string.IsNullOrEmpty(sourcePath) || !File.Exists(sourcePath)) return string.Empty;
 
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-            string commit = GetGitCommitShort();
+            string commit = CaptureRevision();
             string ext = Path.GetExtension(sourcePath);
             string fileName = $"{stamp}_{SanitizeToken(category)}_{SanitizeToken(status)}_{SanitizeToken(shortDesc)}_{commit}{ext}";
             string destPath = BuildUniqueFilePath(subfolder, fileName);
@@ -897,6 +897,10 @@ namespace Echoverse.Tools
                 string fileName = Path.GetFileName(absoluteFilePath);
                 string branch = GetGitBranch();
                 string commit = GetGitCommitShort();
+                // Encoding can finish after another capture or a new commit.
+                var suffix = System.Text.RegularExpressions.Regex.Match(fileName,
+                    @"_([a-f0-9]{7,40})(?:_\d+)?\.[^.]+$");
+                if (suffix.Success) commit = suffix.Groups[1].Value;
                 string nowStr = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
                 int maxId = 0;
@@ -1008,6 +1012,13 @@ namespace Echoverse.Tools
         }
 
         private string GetRepoRoot() => string.IsNullOrEmpty(_repoRootCache) ? (_repoRootCache = ResolveRepoRoot()) : _repoRootCache;
+        private string CaptureRevision()
+        {
+            _gitBranchCache = RunGitShort("rev-parse --abbrev-ref HEAD", "unknown");
+            _gitCommitCache = RunGitShort("rev-parse --short HEAD", "nogit");
+            return _gitCommitCache;
+        }
+
         private string GetGitBranch() => string.IsNullOrEmpty(_gitBranchCache) ? (_gitBranchCache = RunGitShort("rev-parse --abbrev-ref HEAD", "unknown")) : _gitBranchCache;
         private string GetGitCommitShort() => string.IsNullOrEmpty(_gitCommitCache) ? (_gitCommitCache = RunGitShort("rev-parse --short HEAD", "nogit")) : _gitCommitCache;
 
