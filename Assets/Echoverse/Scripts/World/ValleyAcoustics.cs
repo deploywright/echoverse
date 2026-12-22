@@ -7,6 +7,16 @@ using UnityEngine.Networking;
 
 namespace Echoverse.World
 {
+    public sealed partial class VillageMarket
+    {
+        public Transform VoiceAnchor(string id)
+        {
+            var resident = Lookup(id);
+            if (resident == null) return null;
+            return resident.head ? resident.head : resident.body;
+        }
+    }
+
     /// <summary>
     /// Section 13 Acoustic Layer:
     ///   - Smooth indoor/outdoor AudioLowPassFilter occlusion (22 kHz outdoors <-> 1.65 kHz sheltered/indoors)
@@ -30,8 +40,18 @@ namespace Echoverse.World
         AudioLowPassFilter _lowPass;
         VillageMarket _market;
         readonly Queue<(string npcId, string text, string emotion)> _queue = new();
-        float _speakBusyUntil;
-        bool _fetchingTts;
+        bool _paused;
+        string _pendingSpeaker;
+        bool _fetchingTts => _pendingSpeaker != null;
+
+        public bool HasSpeech(string id)
+        {
+            if (!TtsEnabled || string.IsNullOrEmpty(id)) return false;
+            if (ActiveSpeakerId == id || _pendingSpeaker == id) return true;
+            foreach (var line in _queue)
+                if (line.npcId == id) return true;
+            return false;
+        }
         AudioSource _activeSource;
 
         void Awake()
@@ -52,35 +72,48 @@ namespace Echoverse.World
 
         public void EnqueueNpcLine(string npcId, string text, string emotion = "calm")
         {
-            if (string.IsNullOrWhiteSpace(text)) return;
+            if (!TtsEnabled || string.IsNullOrWhiteSpace(text) || !Audible(npcId)) return;
             if (_queue.Count >= 6) _queue.Dequeue();
             _queue.Enqueue((npcId, text.Trim(), emotion));
         }
 
-        Transform FindSpeakerTransform(string npcId)
+        void ReleaseVoice()
         {
-            if (!_market) _market = FindFirstObjectByType<VillageMarket>();
-            if (_market)
+            if (_activeSource)
             {
-                var summaries = _market.GetResidentSummaries();
-                for (int i = 0; i < summaries.Count; i++)
-                {
-                    if (summaries[i].npcId == npcId)
-                    {
-                        var go = GameObject.Find($"Resident_{i}_BellSquare") ?? GameObject.Find(npcId);
-                        if (go) return go.transform;
-                    }
-                }
+                _activeSource.Stop();
+                Destroy(_activeSource.gameObject);
             }
-            var fallback = GameObject.Find("Resident_0_BellSquare");
-            return fallback ? fallback.transform : transform;
+            if (_clip) Destroy(_clip);
+            _clip = null;
+            _activeSource = null;
+            ActiveSpeakerId = "";
+        }
+
+        AudioClip _clip;
+
+        public void InterruptSpeech()
+        {
+            StopAllCoroutines();
+            _pendingSpeaker = null;
+            _queue.Clear();
+            ReleaseVoice();
+        }
+
+        void OnDisable() => InterruptSpeech();
+
+        bool Audible(string id)
+        {
+            if (!_market || !Camera.main) return false;
+            var anchor = _market.VoiceAnchor(id);
+            return anchor && anchor.gameObject.activeInHierarchy &&
+                (anchor.position - Camera.main.transform.position).sqrMagnitude < 32f * 32f;
         }
 
         IEnumerator FetchAndPlayTts(string npcId, string text, string emotion)
         {
-            _fetchingTts = true;
-            string safeText = text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ").Replace("\r", " ");
-            string json = $"{{\"npc_id\":\"{npcId}\",\"text\":\"{safeText}\",\"emotion\":\"{emotion}\"}}";
+            _pendingSpeaker = npcId;
+            string json = Newtonsoft.Json.JsonConvert.SerializeObject(new { npc_id = npcId, text, emotion });
             using var req = new UnityWebRequest(TtsEndpoint, "POST")
             {
                 uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json)),
@@ -89,31 +122,23 @@ namespace Echoverse.World
             };
             req.SetRequestHeader("Content-Type", "application/json");
             yield return req.SendWebRequest();
-            _fetchingTts = false;
+            _pendingSpeaker = null;
 
-            if (req.result != UnityWebRequest.Result.Success)
-            {
-                float fallbackDur = Mathf.Clamp(1.2f + text.Length * 0.048f, 1.5f, 6.5f);
-                _speakBusyUntil = Time.unscaledTime + fallbackDur;
-                yield break;
-            }
-
-            byte[] wav = req.downloadHandler.data;
-            AudioClip clip = DecodePcm16Wav(wav, $"TTS_{npcId}");
-            if (!clip)
-            {
-                _speakBusyUntil = Time.unscaledTime + 1.5f;
-                yield break;
-            }
-
-            Transform speaker = FindSpeakerTransform(npcId);
-            var src = speaker.GetComponent<AudioSource>();
-            if (!src) src = speaker.gameObject.AddComponent<AudioSource>();
+            if (req.result != UnityWebRequest.Result.Success || !TtsEnabled || !Audible(npcId)) yield break;
+            var clip = DecodePcm16Wav(req.downloadHandler.data, $"TTS_{npcId}");
+            if (!clip) yield break;
+            _clip = clip;
+            var speaker = _market.VoiceAnchor(npcId);
+            var emitter = new GameObject("Speech_" + npcId);
+            emitter.transform.SetParent(speaker, false);
+            var src = emitter.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.dopplerLevel = 0;
             src.clip = clip;
             src.spatialBlend = 1.0f; // True 3D spatial attenuation from the resident's position
             src.minDistance = 2.5f;
             src.maxDistance = 32f;
-            src.rolloffMode = AudioRolloffMode.Logarithmic;
+            src.rolloffMode = AudioRolloffMode.Linear;
             src.pitch = 1.0f; // Permanent AGENTS.md invariant
             src.volume = 0.85f;
             src.Play();
@@ -122,27 +147,35 @@ namespace Echoverse.World
             LastVoicePlayed = req.GetResponseHeader("X-TTS-Voice") ?? "local-en";
             LastPlaybackSpatial = src.spatialBlend >= 0.99f;
             SpokenClipCount++;
-            _speakBusyUntil = Time.unscaledTime + clip.length + 0.15f;
+            ActiveSpeakerId = npcId;
+            if (_paused) src.Pause();
         }
 
         static AudioClip DecodePcm16Wav(byte[] wav, string clipName)
         {
             if (wav == null || wav.Length < 44) return null;
-            int channels = BitConverter.ToInt16(wav, 22);
-            int sampleRate = BitConverter.ToInt32(wav, 24);
-            int bits = BitConverter.ToInt16(wav, 34);
-            if (channels < 1 || sampleRate <= 0 || bits != 16) return null;
-
-            int pos = 12;
-            int dataOffset = -1, dataSize = 0;
-            while (pos + 8 <= wav.Length)
+            if (Encoding.ASCII.GetString(wav, 0, 4) != "RIFF" ||
+                Encoding.ASCII.GetString(wav, 8, 4) != "WAVE") return null;
+            int channels = 0, sampleRate = 0, dataOffset = -1, dataSize = 0;
+            for (int pos = 12; pos <= wav.Length - 8;)
             {
                 string chunkId = Encoding.ASCII.GetString(wav, pos, 4);
-                int chunkSize = BitConverter.ToInt32(wav, pos + 4);
-                if (chunkId == "data") { dataOffset = pos + 8; dataSize = Mathf.Min(chunkSize, wav.Length - dataOffset); break; }
-                pos += 8 + chunkSize;
+                int size = BitConverter.ToInt32(wav, pos + 4);
+                pos += 8;
+                if (size < 0 || size > wav.Length - pos) return null;
+                if (chunkId == "fmt ")
+                {
+                    if (size < 16 || BitConverter.ToInt16(wav, pos) != 1 ||
+                        BitConverter.ToInt16(wav, pos + 14) != 16) return null;
+                    channels = BitConverter.ToInt16(wav, pos + 2);
+                    sampleRate = BitConverter.ToInt32(wav, pos + 4);
+                }
+                if (chunkId == "data") { dataOffset = pos; dataSize = size; break; }
+                pos += size + (size & 1);
             }
-            if (dataOffset < 0 || dataSize <= 2) return null;
+            if (channels < 1 || channels > 2 || sampleRate < 8000 || sampleRate > 96000 ||
+                dataOffset < 0 || dataSize == 0 || dataSize % (2 * channels) != 0 ||
+                dataSize > sampleRate * channels * 2 * 60) return null;
 
             int sampleCount = dataSize / 2;
             float[] samples = new float[sampleCount];
@@ -173,24 +206,29 @@ namespace Echoverse.World
                 _lowPass.cutoffFrequency = CurrentCutoffHz;
             }
 
-            // Enforce overlap limit (max 1 active NPC spoken line at a time)
-            if (!_fetchingTts && Time.unscaledTime >= _speakBusyUntil)
+            if (!TtsEnabled)
             {
-                ActiveSpeakerId = "";
-                if (_queue.Count > 0)
-                {
-                    var next = _queue.Dequeue();
-                    ActiveSpeakerId = next.npcId;
-                    if (TtsEnabled)
-                    {
-                        StartCoroutine(FetchAndPlayTts(next.npcId, next.text, next.emotion));
-                    }
-                    else
-                    {
-                        float dur = Mathf.Clamp(1.2f + next.text.Length * 0.048f, 1.5f, 6.5f);
-                        _speakBusyUntil = Time.unscaledTime + dur;
-                    }
-                }
+                if (_fetchingTts || _clip || _queue.Count > 0) InterruptSpeech();
+                return;
+            }
+            var hub = WorldEngineHub.Instance;
+            bool pause = AudioListener.pause || Time.timeScale == 0 ||
+                (hub && hub.Core != null && hub.Core.LegacyEngine.Clock.IsPaused);
+            if (_activeSource && pause != _paused)
+            {
+                if (pause) _activeSource.Pause();
+                else _activeSource.UnPause();
+            }
+            _paused = pause;
+            if (pause || _fetchingTts) return;
+            if (_activeSource && _activeSource.isPlaying && Audible(ActiveSpeakerId)) return;
+            if (_clip) ReleaseVoice();
+            while (_queue.Count > 0)
+            {
+                var next = _queue.Dequeue();
+                if (!Audible(next.npcId)) continue;
+                StartCoroutine(FetchAndPlayTts(next.npcId, next.text, next.emotion));
+                break;
             }
         }
     }

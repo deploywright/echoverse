@@ -111,6 +111,7 @@ namespace Echoverse.World
 
         void ResetTalk()
         {
+            if (chats.Count > 0) ValleyAcoustics.Instance?.InterruptSpeech();
             foreach(var c in chats.Values) Release(c);
             chats.Clear(); pendingIdeas.Clear(); expires.Clear();
             nextChat=Time.time+4;
@@ -125,6 +126,8 @@ namespace Echoverse.World
             {
                 var c=entry.Value;
                 if(Time.time<c.until) continue;
+                if(c.words != null && Time.time < c.deadline &&
+                   ValleyAcoustics.Instance && ValleyAcoustics.Instance.HasSpeech(c.speaker)) continue;
                 c.words=null;
                 while(c.pending.Count>0)
                 {

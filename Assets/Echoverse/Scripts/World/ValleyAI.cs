@@ -129,7 +129,12 @@ namespace Echoverse.World
         public event Action<WorldActionRequest,WorldActionResult> OnAction;
 
 #if UNITY_EDITOR
-        public static bool IsTestRun { get; set; }
+        static bool runningFixture;
+        public static bool IsTestRun
+        {
+            get => runningFixture || UnityEditor.SessionState.GetBool("Echoverse.QA.Offline", false);
+            set => runningFixture = value;
+        }
 #endif
         void OnEnable()
         {

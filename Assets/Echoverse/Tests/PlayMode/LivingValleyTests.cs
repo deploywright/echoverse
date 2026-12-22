@@ -129,6 +129,16 @@ namespace Echoverse.Tests.PlayMode
             var core = WorldEngineHub.Instance.Core;
             core.SetTimeOfDay(14);
             core.ApplyWeatherPreset(WeatherPreset.Clear, false);
+            var anchors = market.GetResidentSummaries().Select(r => market.VoiceAnchor(r.npcId)).ToArray();
+            Assert.AreEqual(12, anchors.Length);
+            Assert.IsTrue(anchors.All(t => t != null));
+            Assert.AreEqual(12, anchors.Distinct().Count());
+            Assert.IsNull(market.VoiceAnchor("unknown"));
+            var audio = market.GetComponent<ValleyAcoustics>();
+            audio.EnqueueNpcLine("unknown", "Out of range");
+            audio.InterruptSpeech();
+            Assert.AreEqual(0, audio.QueuedLines);
+            Assert.AreEqual("", audio.ActiveSpeakerId);
             Assert.IsTrue(market.HasWorkMotion);
             var samples=market.GetComponentsInChildren<Transform>().Where(t=>t.name=="Inspection apple").ToArray();
             Assert.AreEqual(4,samples.Length);
