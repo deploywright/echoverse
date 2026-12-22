@@ -88,11 +88,26 @@ namespace Echoverse.World
                     // Decorative ridge timber post
                     Beam(new(0, 2.98f, gz + (gz > 0 ? .09f : -.09f)), new(.14f, .96f, .06f), bark, false);
                 }
-                // Real household interior: hinged door, bed, table, chairs, pantry shelf, hearth & toggleable lamp
+                // Real household interior: hinged door with iron handle, shuttered side windows, bed, table, chairs, pantry shelf, hearth & toggleable lamp
                 var doorPivot = new GameObject("DoorPivot").transform;
                 doorPivot.SetParent(hut, false);
                 doorPivot.localPosition = new(-.82f, 1.05f, 1.84f);
                 Part(doorPivot, bark, new(.82f, 0, 0), new(1.62f, 2.28f, .1f), false);
+                Part(doorPivot, iron, new(1.38f, -.04f, .07f), new(.11f, .07f, .07f), false);
+                // Timber cross-bracing and side shutters to break up flat prototype wall planes
+                for (int ws = -1; ws <= 1; ws += 2)
+                {
+                    Part(hut, iron, new(ws * 2.29f, 1.55f, 0f), new(.06f, .86f, .86f), false);
+                    Part(hut, copper, new(ws * 2.31f, 1.55f, 0f), new(.03f, .72f, .72f), false);
+                    Part(hut, bark, new(ws * 2.33f, 1.55f, -.52f), new(.05f, .88f, .22f), false);
+                    Part(hut, bark, new(ws * 2.33f, 1.55f,  .52f), new(.05f, .88f, .22f), false);
+                    Part(hut, bark, new(ws * 2.33f, 1.08f, 0f), new(.10f, .09f, 1.12f), false);
+                    // Vertical corner quoins
+                    Part(hut, bark, new(ws * 2.24f, 1.05f, 1.84f), new(.18f, 3.15f, .18f), false);
+                    Part(hut, bark, new(ws * 2.24f, 1.05f, -1.84f), new(.18f, 3.15f, .18f), false);
+                }
+                // Warm timber stone plinth foundation
+                Part(hut, iron, new(0f, .14f, 0f), new(4.74f, .34f, 3.82f), false);
                 // Bed
                 Part(hut, bark, new(-1.35f, .32f, -.85f), new(1.1f, .36f, 1.85f), false);
                 Part(hut, lime, new(-1.35f, .54f, -.85f), new(1.0f, .14f, 1.72f), false);
@@ -231,7 +246,7 @@ namespace Echoverse.World
             {
                 if(journeys.ContainsKey(p)) return true;
                 var dest=act switch {
-                    "farm"=>l.garden-Vector3.forward,
+                    "farm"=>l.garden+new Vector3(1.50f,0f,-0.62f),
                     "cook" or "bake" or "campfire"=>l.fire-Vector3.forward,
                     "hunt" or "woodcut" or "forage_herbs"=>l.woods,
                     "fetch_water" or "sit_river" or "boat"=>Ground(WorldTopology.GetRiverCenterX(p.body.position.z)+Mathf.Sign(p.stall.x)*(WorldTopology.GetRiverHalfWidth(p.body.position.z)+2.0f),p.body.position.z),
@@ -300,7 +315,7 @@ namespace Echoverse.World
                 p.socialRest=Time.time+12;
                 return;
             }
-            var target=trip.job=="farm"?l.garden:trip.job=="cook"?l.fire:l.woods+Vector3.forward*3;
+            var target=trip.job=="farm"?l.garden+new Vector3(1.50f,0f,0.73f):trip.job=="cook"?l.fire:l.woods+Vector3.forward*3;
             p.facing=Vector3.ProjectOnPlane(target-p.body.position,Vector3.up).normalized;
             if(p.facing==Vector3.zero) p.facing=Vector3.forward;
             l.prop=new GameObject(trip.job+" tool").transform;
@@ -409,9 +424,24 @@ namespace Echoverse.World
                 }
                 else if (act == "farm")
                 {
-                    // Tilt hoe shaft visibly forward/down toward the soil bed ahead of the resident
-                    var shaftUp = (Vector3.up * (0.76f - 0.14f * swing) - body.forward * (0.58f + 0.12f * swing)).normalized;
-                    l.prop.rotation = Quaternion.LookRotation(body.forward, shaftUp);
+                    // Fix Quaternion.LookRotation bug: previously passing body.forward as first arg forced the shaft upright.
+                    // Compute shaftFwd perpendicular to both body.right and shaftUp so the hoe blade pitches ~32°-62° into the soil bed.
+                    var shaftUp = (Vector3.up * (0.68f - 0.22f * swing) - body.forward * (0.72f + 0.16f * swing)).normalized;
+                    var shaftFwd = Vector3.Cross(shaftUp, body.right).normalized;
+                    l.prop.rotation = Quaternion.LookRotation(shaftFwd, shaftUp);
+                    // World-space two-hand IK: guide RightArm -> RightForeArm -> RightHand onto the lower/mid shaft grip
+                    if (p.arm && p.rightElbow && p.hand)
+                    {
+                        var secondGrip = palm - shaftUp * 0.26f;
+                        var toGrip = (secondGrip - p.arm.position).normalized;
+                        var upperDir = (toGrip + Vector3.down * 0.34f + body.right * 0.18f).normalized;
+                        p.arm.rotation = Quaternion.FromToRotation(p.rightElbow.position - p.arm.position, upperDir) * p.arm.rotation;
+                        var foreDir = (secondGrip - p.rightElbow.position).normalized;
+                        p.rightElbow.rotation = Quaternion.FromToRotation(p.hand.position - p.rightElbow.position, foreDir) * p.rightElbow.rotation;
+                    }
+                    // Track head softly down toward the working soil bed
+                    if (p.head)
+                        p.head.localRotation *= Quaternion.Euler(14f + 4f * swing, 0f, 0f);
                 }
                 else
                 {
@@ -441,6 +471,12 @@ namespace Echoverse.World
             p.currentReason = reason ?? "";
             p.activePlanSteps.Clear();
             if (steps != null) foreach (var s in steps) p.activePlanSteps.Add((string)s);
+        }
+
+        public bool HasActiveTool(string npcId)
+        {
+            var p = Lookup(npcId);
+            return p != null && p.life != null && p.life.prop != null;
         }
 
         public List<ResidentUiSummary> GetResidentSummaries()

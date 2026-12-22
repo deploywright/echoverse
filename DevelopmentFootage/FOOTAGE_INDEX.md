@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **980** (`969` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **983** (`972` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -984,3 +984,6 @@ Total Indexed Items: **980** (`969` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-978` | `20261222_125012_BTS_ORIGINAL_SpontaneousMarketEcho_3e01377.mp4` | BTS | **ORIGINAL** | `1920x1080` | `10.4s` / `30 fps` | `3e01377` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (SpontaneousMarketEcho; audio: Captured (48000Hz/2ch peak=0.2214)). |
 | `DF-979` | `20261222_125442_BTS_ORIGINAL_ToolContactV2After_6a65c30.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.7s` / `30 fps` | `6a65c30` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolContactV2After; audio: Captured (48000Hz/2ch peak=0.2227)). |
 | `DF-980` | `20261222_125455_BTS_ORIGINAL_EchoFramedMarketV2_6a65c30.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.4s` / `30 fps` | `6a65c30` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (EchoFramedMarketV2; audio: Captured (48000Hz/2ch peak=0.2277)). |
+| `DF-981` | `20261222_130048_BTS_ORIGINAL_ToolSwingFullVerified_bf70c96.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.3s` / `30 fps` | `bf70c96` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolSwingFullVerified; audio: Captured (48000Hz/2ch peak=0.2066)). |
+| `DF-982` | `20261222_130443_BTS_ORIGINAL_ToolSwingV3Verified_bf70c96.mp4` | BTS | **ORIGINAL** | `1920x1080` | `12.3s` / `30 fps` | `bf70c96` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolSwingV3Verified; audio: Captured (48000Hz/2ch peak=0.2295)). |
+| `DF-983` | `20261222_130649_BTS_ORIGINAL_ToolSwingBladeDownVerified_bf70c96.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.2s` / `30 fps` | `bf70c96` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolSwingBladeDownVerified; audio: Captured (48000Hz/2ch peak=0.2103)). |

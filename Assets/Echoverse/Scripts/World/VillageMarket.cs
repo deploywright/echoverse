@@ -61,7 +61,7 @@ namespace Echoverse.World
             public Animator animator;
             public string activeRequestId, currentReason, lastEmotion = "calm";
             public List<string> activePlanSteps = new();
-            public Transform head, arm, hand, basket, shoulder, elbow, wrist;
+            public Transform head, arm, rightElbow, hand, basket, shoulder, elbow, wrist;
             public float restBlend,workClock,cycle,lookDown;
             public Vector3 counterDirection, fruitHome;
             public Transform fruit;
@@ -209,6 +209,7 @@ namespace Echoverse.World
                         basket=basket, hand=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightHand"),
                         head=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="Head"),
                         arm=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightArm"),
+                        rightElbow=System.Array.Find(body.GetComponentsInChildren<Transform>(),t=>t.name=="RightForeArm"),
                         reactions=new System.Random(743+id*173), rainThreshold=.34f+.065f*(id%6),
                         social=new System.Random(5039+id*97), choices=new System.Random(1811+id*7919), trade=(Trade)lane, settlement=names[side],focus=new Vector3(site.x,0,site.y+2),
                         phase=(id%6)*1.57f, pace=1.05f+(id%6)*0.087f,wait=0.54f*(id%6), facing=Vector3.right*sign});
