@@ -10,6 +10,7 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from engine.llm_client import LLMClient
@@ -209,6 +210,64 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
         if not isinstance(npcs, dict):
             raise HTTPException(status_code=400, detail="Snapshot must contain an 'npcs' dictionary")
         return {"restored": memory.import_snapshot(npcs)}
+
+    @app.post("/tts")
+    async def post_tts(request: dict) -> Response:
+        import base64
+        import hashlib
+        import subprocess
+        from fastapi.responses import Response as _Resp
+
+        text = str(request.get("text", "")).strip()
+        npc_id = str(request.get("npc_id", "")).strip()
+        emotion = str(request.get("emotion", "calm")).strip().lower()
+        if not text:
+            raise HTTPException(status_code=400, detail="Missing text")
+        if len(text) > 260:
+            text = text[:260]
+
+        prof = scheduler.profiles.get(npc_id)
+        gender = ((prof.get("gender") if isinstance(prof, dict) else getattr(prof, "gender", "")) or "").lower()
+        voice = "Microsoft Zira Desktop" if gender == "female" else "Microsoft David Desktop"
+        rate = {"excited": 2, "happy": 1, "angry": 1, "scared": 2, "fear": 2, "sad": -2, "tired": -2}.get(emotion, 0)
+
+        cache_key = hashlib.sha256(f"{voice}|{rate}|{text}".encode("utf-8")).hexdigest()[:20]
+        tts_cache: dict = getattr(app.state, "tts_cache", None)
+        if tts_cache is None:
+            tts_cache = {}
+            app.state.tts_cache = tts_cache
+        if cache_key in tts_cache:
+            return _Resp(content=tts_cache[cache_key], media_type="audio/wav", headers={"X-TTS-Voice": voice, "X-TTS-Cache": "hit"})
+
+        safe_b64 = base64.b64encode(text.encode("utf-8")).decode("ascii")
+        ps_script = (
+            "Add-Type -AssemblyName System.Speech; "
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+            f"try {{ $s.SelectVoice('{voice}') }} catch {{}}; "
+            f"$s.Rate = {rate}; "
+            "$ms = New-Object System.IO.MemoryStream; "
+            "$s.SetOutputToWaveStream($ms); "
+            f"$t = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{safe_b64}')); "
+            "$s.Speak($t); "
+            "$s.Dispose(); "
+            "[System.Convert]::ToBase64String($ms.ToArray())"
+        )
+        try:
+            proc = await asyncio.to_thread(
+                subprocess.run,
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                capture_output=True, text=True, timeout=15,
+            )
+            if proc.returncode != 0 or not proc.stdout.strip():
+                raise RuntimeError(proc.stderr.strip() or "empty TTS output")
+            wav_bytes = base64.b64decode(proc.stdout.strip().splitlines()[-1])
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Local English TTS unavailable: {exc}")
+
+        if len(tts_cache) >= 64:
+            tts_cache.pop(next(iter(tts_cache)))
+        tts_cache[cache_key] = wav_bytes
+        return _Resp(content=wav_bytes, media_type="audio/wav", headers={"X-TTS-Voice": voice, "X-TTS-Cache": "miss"})
 
     @app.post("/event")
     async def post_event(payload: WorldEventPayload) -> dict:

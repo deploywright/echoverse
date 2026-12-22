@@ -114,8 +114,11 @@ namespace Echoverse.World
             core = WorldEngineHub.Instance.Core;
             var tailor = gameObject.AddComponent<ValleyTailor>();
             tailor.Fit(player.visualRoot,0,new Color32(48,85,87,255));
-            Color32[] dyes = { new(62,90,80,255), new(153,110,56,255), new(121,56,41,255),
-                new(69,88,107,255), new(117,83,71,255), new(102,103,67,255) };
+            Color32[] dyes = {
+                new(62,90,80,255), new(153,110,56,255), new(121,56,41,255), new(69,88,107,255),
+                new(117,83,71,255), new(102,103,67,255), new(88,68,94,255), new(138,118,52,255),
+                new(58,72,96,255), new(126,74,62,255), new(78,94,68,255), new(104,92,84,255)
+            };
             var timber = Paint(0x583522);
             var cream = Paint(0xF1DCAD);
             var apple = Paint(0xB33B21);
@@ -175,13 +178,15 @@ namespace Echoverse.World
                     var body=Instantiate(player.visualRoot,transform);
                     body.name="Resident_"+id+"_"+names[side].Replace(" ","");
                     body.gameObject.SetActive(true);
-                    body.localScale *= 0.91f+0.022f*(id%6);
+                    float hScale = 0.90f + 0.032f * (id % 6);
+                    float wScale = hScale * (id % 3 == 0 ? 1.045f : id % 3 == 1 ? 0.965f : 1.0f);
+                    body.localScale = new Vector3(body.localScale.x * wScale, body.localScale.y * hScale, body.localScale.z * wScale);
                     var spawn=Vector3.Lerp(stall,stop,0.16f*(id%6));
                     body.SetPositionAndRotation(Ground(spawn.x,spawn.z),Quaternion.LookRotation(stop-stall));
                     var animator=body.GetComponentInChildren<Animator>();
                     animator.applyRootMotion=false;
                     animator.SetBool("Grounded",true);
-                    tailor.Fit(body,id+1,dyes[(id*5+side)%6]);
+                    tailor.Fit(body,id+1,dyes[id % dyes.Length]);
                     foreach(var r in body.GetComponentsInChildren<Renderer>(true))
                     {
                         r.enabled=true;
@@ -216,6 +221,8 @@ namespace Echoverse.World
                 }
             }
             BuildLife();
+            var travelers = gameObject.GetComponent<ValleyTravelers>() ?? gameObject.AddComponent<ValleyTravelers>();
+            travelers.Populate(player.visualRoot.gameObject, tailor);
         }
 
         // A dimpled apple and a tapered pear, including a short tilted stalk.

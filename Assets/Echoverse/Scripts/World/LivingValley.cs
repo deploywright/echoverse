@@ -135,10 +135,17 @@ namespace Echoverse.World
                 {
                     if (!(mr.name.Contains("Rock") || mr.name.Contains("Boulder") || mr.name.Contains("rock"))) continue;
                     var b = mr.bounds;
+                    // Sample lowest ground across center + 4 downhill corners so steep-slope boulders sit solidly embedded
                     float g = WorldTopology.SampleHeight(b.center.x, b.center.z);
+                    float ex = b.extents.x * 0.42f, ez = b.extents.z * 0.42f;
+                    g = Mathf.Min(g,
+                        Mathf.Min(WorldTopology.SampleHeight(b.center.x - ex, b.center.z - ez),
+                                  WorldTopology.SampleHeight(b.center.x + ex, b.center.z - ez)),
+                        Mathf.Min(WorldTopology.SampleHeight(b.center.x - ex, b.center.z + ez),
+                                  WorldTopology.SampleHeight(b.center.x + ex, b.center.z + ez)));
                     float gap = b.min.y - g;
-                    if (gap > -0.10f)
-                        mr.transform.position -= Vector3.up * (gap + Mathf.Clamp(b.size.y * 0.28f, 0.14f, 0.55f));
+                    if (gap > -0.14f)
+                        mr.transform.position -= Vector3.up * (gap + Mathf.Clamp(b.size.y * 0.30f, 0.18f, 0.62f));
                 }
             }
         }
@@ -164,16 +171,17 @@ namespace Echoverse.World
         // the tributary mouth. Apply before caching heights and seating stones.
         static float MillBank(float x, float z, float y)
         {
-            if (z <= 33f || z >= 54f) return y;
+            if (z <= 18f || z >= 62f) return y;
             float edge = WorldTopology.GetRiverCenterX(z) + WorldTopology.GetRiverHalfWidth(z) * 1.15f;
             float d = x - edge;
-            if (d < -5f || d > 3f) return y;
-            float reach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(33, 39, z))
-                        * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(54, 49, z));
-            float bar = 2.75f + .85f * Mathf.Sin(.81f * z) + .35f * Mathf.Cos(1.64f * z);
-            float ramp = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-bar - 1, .25f, d));
-            float back = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3, .25f, d));
-            return y + .89f * reach * ramp * back;
+            if (d < -6f || d > 4.5f) return y;
+            float reach = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(18, 30, z))
+                        * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(62, 50, z));
+            float meander = 2.65f + 1.05f * Mathf.Sin(.42f * z) + .65f * Mathf.Sin(.81f * z) + .35f * Mathf.Cos(1.64f * z);
+            float ramp = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-meander - 1.2f, .35f, d));
+            float back = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4.2f, .35f, d));
+            float pebbleRipple = 0.14f * Mathf.Sin(x * 0.9f + z * 0.65f);
+            return y + (0.86f + pebbleRipple) * reach * ramp * back;
         }
 
         static Mesh Sculpt(GameObject tile)

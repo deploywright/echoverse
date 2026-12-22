@@ -229,7 +229,9 @@ namespace Echoverse.World
             float saddle = Mathf.Abs(x - 62f * Mathf.Sin(d * 0.014f));
             float mass = SmoothStep(18f, 134f, saddle);
             float ridge = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(8f + x * 0.015f, z * 0.018f) - 1f);
-            return Mathf.Lerp(rim, 94f + mass * (36 + ridge * 54), SmoothStep(0, 96, d));
+            float finePeak = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(41f + x * 0.032f, 17f + z * 0.026f) - 1f);
+            float undulation = 14f * Mathf.Sin(x * 0.019f + 0.8f) + finePeak * 22f;
+            return Mathf.Lerp(rim, 96f + undulation * SmoothStep(0, 48, d) + mass * (38f + ridge * 58f), SmoothStep(0, 96, d));
         }
 
         // A winding cirque replaces the old 144 m hard cap. Preserve all authored switchbacks.
