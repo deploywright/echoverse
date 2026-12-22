@@ -128,6 +128,7 @@ namespace Echoverse.World
                     if(kind!="npc_line") continue;
                     c.words=(string)msg["say"] ?? "";
                     c.speaker=(string)msg["npc_id"];
+                    ValleyAcoustics.Instance?.EnqueueNpcLine(c.speaker, c.words, (string)msg["emotion"] ?? "calm");
                     c.until=Time.time+Mathf.Clamp(1.5f+c.words.Length*.048f,3,8);
                     c.deadline=c.until+110;
                     break;

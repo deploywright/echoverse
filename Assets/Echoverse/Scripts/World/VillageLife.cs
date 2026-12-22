@@ -309,10 +309,10 @@ namespace Echoverse.World
             switch(trip.job)
             {
                 case "farm":
-                    // Hoe shaft runs +0.16m behind upper hand to -1.16m down to the iron blade
-                    Part(l.prop,bark,new(0,-.50f,0),new(.032f,1.32f,.032f));
-                    Part(l.prop,iron,new(0,-1.13f,.085f),new(.20f,.045f,.18f));
-                    Part(l.prop,iron,new(0,-1.10f,.015f),new(.05f,.06f,.06f));
+                    // Hoe shaft runs +0.18m behind palm to -0.84m down so the iron blade stays cleanly visible above soil
+                    Part(l.prop,bark,new(0,-.33f,0),new(.032f,1.02f,.032f));
+                    Part(l.prop,iron,new(0,-.84f,.095f),new(.21f,.055f,.20f));
+                    Part(l.prop,iron,new(0,-.80f,.025f),new(.055f,.075f,.075f));
                     break;
                 case "cook":
                     Part(l.prop,bark,new(0,-.26f,0),new(.026f,.68f,.026f));
@@ -399,9 +399,9 @@ namespace Echoverse.World
             }
             if(l.prop)
             {
-                // Anchor tool origin precisely inside the left palm center (offset along forearm past wrist)
+                // Anchor tool origin precisely inside the left palm grip (tighter offset eliminates forward gap in DF-977)
                 var forearmDir = (p.wrist.position - p.elbow.position).normalized;
-                var palm = p.wrist.position + forearmDir * 0.068f + body.right * 0.018f - Vector3.up * 0.012f;
+                var palm = p.wrist.position + forearmDir * 0.032f + body.right * 0.008f;
                 l.prop.position = palm;
                 if (act == "hunt")
                 {
@@ -409,13 +409,13 @@ namespace Echoverse.World
                 }
                 else if (act == "farm")
                 {
-                    // Tilt hoe shaft downward toward the soil bed ahead of the resident
-                    var downTowardBed = (Vector3.up * (0.68f - 0.16f * swing) - body.forward * 0.72f).normalized;
-                    l.prop.rotation = Quaternion.LookRotation(body.forward, downTowardBed);
+                    // Tilt hoe shaft visibly forward/down toward the soil bed ahead of the resident
+                    var shaftUp = (Vector3.up * (0.76f - 0.14f * swing) - body.forward * (0.58f + 0.12f * swing)).normalized;
+                    l.prop.rotation = Quaternion.LookRotation(body.forward, shaftUp);
                 }
                 else
                 {
-                    l.prop.up = Vector3.Lerp(Vector3.up, -world.normalized, 0.38f).normalized;
+                    l.prop.up = Vector3.Lerp(Vector3.up, -world.normalized, 0.34f).normalized;
                 }
             }
         }

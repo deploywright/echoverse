@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **976** (`965` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **978** (`967` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -980,3 +980,5 @@ Total Indexed Items: **976** (`965` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-974` | `20261222_024950_BTS_ORIGINAL_Cookfire_70bb901.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.2s` / `24 fps` | `70bb901` | Stage 4+ - Active Development | Pending | Fruit stall cutaway after cook order - not cooking closeup - b4c566e - Logs/link_20261222_020713.log - Continuous PlayMode recording (Cookfire; audio: Captured (48000Hz/2ch peak=0.2079)). |
 | `DF-975` | `20261222_025008_BTS_ORIGINAL_WheatHarvest_70bb901.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.7s` / `24 fps` | `70bb901` | Stage 4+ - Active Development | Pending | LLM initiated farming - side profile - imperfect hand contact - b4c566e - Logs/link_20261222_020713.log - Continuous PlayMode recording (WheatHarvest; audio: Captured (48000Hz/2ch peak=0.2067)). |
 | `DF-976` | `20261222_025026_BTS_ORIGINAL_OrchardSide_70bb901.mp4` | BTS | **ORIGINAL** | `1920x1080` | `10.4s` / `24 fps` | `70bb901` | Stage 4+ - Active Development | Pending | LLM farming opposite stall - front angle - imperfect hand contact - b4c566e - Logs/link_20261222_020713.log - Continuous PlayMode recording (OrchardSide; audio: Captured (48000Hz/2ch peak=0.2097)). |
+| `DF-977` | `20261222_124957_BTS_ORIGINAL_ToolContactDF975After_3e01377.mp4` | BTS | **ORIGINAL** | `1920x1080` | `12.0s` / `30 fps` | `3e01377` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolContactDF975After; audio: Captured (48000Hz/2ch peak=0.2313)). |
+| `DF-978` | `20261222_125012_BTS_ORIGINAL_SpontaneousMarketEcho_3e01377.mp4` | BTS | **ORIGINAL** | `1920x1080` | `10.4s` / `30 fps` | `3e01377` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (SpontaneousMarketEcho; audio: Captured (48000Hz/2ch peak=0.2214)). |

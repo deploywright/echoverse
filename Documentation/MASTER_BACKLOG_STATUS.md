@@ -54,6 +54,16 @@
 
 ---
 
+## Footage Verification & External Backup Milestone (`DF-977`, `DF-978`)
+
+- **Archive Integrity:** `ARCHIVE_VERIFIED: indexed=978, mdRows=978, mdSynced=True, uniqueFiles=978, originals=967, reproduced=11, missing=0`
+- **External Timestamped Backup:** `D:\app\deploywright\echoverse_DevelopmentFootage_Backups\DevelopmentFootage_20261222_125110` (`987/987` files, `3,450,692,189` bytes exact match).
+- **`DF-977`** (`20261222_124957_BTS_ORIGINAL_ToolContactDF975After_3e01377.mp4`): `1920x1080`, `30/1 fps`, `H.264 + AAC 48000Hz 2ch`, `12.03s`, `6.65 MB`, peak audio `0.2313` (controlled side-profile verification of farming hoe). **Honest visual review of `start`/`mid`/`end` frames:** palm passes cleanly over shaft in `A_end`, but shaft stood slightly upright/forward and iron blade was clipped beneath the cobble edge. Fixed immediately in `VillageLife.cs` (tighter `0.032f` palm offset, shorter `1.02f` shaft with visible iron blade at `-0.84m` tilted forward/down).
+- **`DF-978`** (`20261222_125012_BTS_ORIGINAL_SpontaneousMarketEcho_3e01377.mp4`): `1920x1080`, `30/1 fps`, `H.264 + AAC 48000Hz 2ch`, `10.43s`, `8.33 MB`, peak audio `0.2214` (clean cinematic Bell Square shot with closed gable wall & organic wheat beds). **Honest visual review:** gable and wheat beds look clean and grounded, but Echo sat near the right edge (`Viewport x=0.79`) with only ear tip visible — fixed in `LittleListener.cs` (`Viewport x=0.73`).
+- **New Acoustic Layer (`ValleyAcoustics.cs`, Section 13):** Smooth indoor/outdoor `AudioLowPassFilter` (`22 kHz` ↔ `1.65 kHz` under roofs/awnings, `pitch=1.0f` preserved) + overlap-guarded English NPC speech queue (`max 1` concurrent speaker).
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.
