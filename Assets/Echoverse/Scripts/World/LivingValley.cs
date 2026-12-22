@@ -106,8 +106,9 @@ namespace Echoverse.World
 
                 foreach (var part in parts)
                 {
-                    var stone = part.gameObject.AddComponent<MeshCollider>();
-                    stone.sharedMesh = part.sharedMesh;
+                    if (!part.TryGetComponent<MeshCollider>(out var stone))
+                        stone = part.gameObject.AddComponent<MeshCollider>();
+                    if (stone.sharedMesh != part.sharedMesh) stone.sharedMesh = part.sharedMesh;
                     var b = stone.bounds;
                     // Probe the underside, ignoring empty corners of the world bounds.
                     float lift = float.NegativeInfinity;
