@@ -257,7 +257,10 @@ namespace Echoverse.EditorTools
             int beforeFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Length;
             long beforeBytes = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
 
-            string outDir = Path.Combine(RepoRoot, "Builds", "VerificationBuild");
+            if (!beforeIntegrity.Contains("missing=0") || !beforeIntegrity.Contains("mdSynced=True"))
+                throw new InvalidOperationException(beforeIntegrity);
+            string outDir = Path.Combine(RepoRoot, "Builds", "VerificationBuild",
+                DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N").Substring(0,8));
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "Echoverse.exe");
 
@@ -275,20 +278,14 @@ namespace Echoverse.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(opts);
             BuildResult buildResult = report.summary.result;
 
-            // Also verify Temp/DevFootageBuffer cleanup does not harm DevelopmentFootage/
-            string tempBuf = Path.Combine(RepoRoot, "Temp", "DevFootageBuffer");
-            if (Directory.Exists(tempBuf))
-            {
-                try { Directory.Delete(tempBuf, true); } catch { }
-            }
+            // The recorder owns pending buffers, including incomplete captures.
 
             string afterIntegrity = VerifyArchiveIntegrity();
             int afterFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Length;
             long afterBytes = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
             bool intact = afterFiles >= beforeFiles && afterBytes >= beforeBytes && afterIntegrity.Contains("missing=0") && afterIntegrity.Contains("mdSynced=True");
 
-            // Clean temporary verification executable folder so Builds/ only keeps preserved deliverables
-            try { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); } catch { }
+            Debug.Log("Verification output: " + exePath);
 
             return $"BUILD_ARCHIVE_CHECK: buildResult={buildResult}, buildErrors={report.summary.totalErrors}, beforeFiles={beforeFiles}, afterFiles={afterFiles}, intact={intact} | before=({beforeIntegrity}) | after=({afterIntegrity})";
         }
