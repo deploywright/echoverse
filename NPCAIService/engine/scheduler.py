@@ -263,7 +263,10 @@ class ParallelConversationScheduler:
         if witness:
             options.extend(["avoid", "intervene"])
         if data.get("food", 1) <= 0:
-            options = [a for a in options if a not in ("eat", "trade", "help", "share_food")]
+            unavailable = {"eat", "help", "share_food"}
+            if data.get("bread_stock", 0) <= 0:
+                unavailable.add("trade")
+            options = [a for a in options if a not in unavailable]
         if data.get("raw", 1) <= 0:
             options = [a for a in options if a != "cook"]
         if data.get("inside"):
@@ -316,7 +319,7 @@ class ParallelConversationScheduler:
         needs = data.get("needs") or {}
         merged = {**data, **{k: v for k, v in needs.items() if k in (
             "hunger", "thirst", "fatigue", "stress", "safety", "social", "warmth",
-            "raw", "food", "coins", "inside", "witness",
+            "raw", "food", "coins", "inside", "witness", "bread", "bread_stock", "bread_price", "grain_stock", "flour_stock", "debt",
         )}}
         who = merged.get("npc_id")
         if who not in self.profiles:
@@ -352,6 +355,13 @@ class ParallelConversationScheduler:
             period = "morning" if 5 <= hour < 11 else "midday" if 11 <= hour < 16 else "evening" if 16 <= hour < 21 else "night"
 
             opportunities = []
+            if merged.get("bread_stock", 10) < 4:
+                if merged.get("flour_stock", 0) > 0 and "bake" in options:
+                    opportunities.append("bread is scarce and there is flour to bake")
+                elif merged.get("grain_stock", 0) > 0 and "mill_grain" in options:
+                    opportunities.append("mill stored grain to supply the bakery")
+                elif "farm" in options:
+                    opportunities.append("grain is needed to replenish the bakery")
             if merged.get("hunger", 0) >= 55:
                 opportunities.append("hungry: eat, cook, fish, farm, or buy food")
             if merged.get("thirst", 0) >= 55:

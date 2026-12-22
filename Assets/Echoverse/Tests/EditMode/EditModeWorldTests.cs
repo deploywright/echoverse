@@ -13,6 +13,63 @@ namespace Echoverse.Tests.EditMode
     public sealed class EditModeWorldTests
     {
         [Test]
+        public void Market_OneBatchIsNeverAddedToBothStockAndInventory()
+        {
+            var e = new VillageEconomyState { wheatStock=0, flourStock=0, breadStock=0 };
+            var baker = new ResidentInventory { wheat=0, meals=0, coins=0 };
+            var buyer = new ResidentInventory { meals=0, coins=100 };
+            Assert.IsFalse(e.Mill(baker));
+            Assert.IsFalse(e.Bake(baker));
+            Assert.AreEqual(2,e.Harvest());
+            Assert.IsTrue(e.Mill(baker));
+            Assert.IsTrue(e.Bake(baker));
+            Assert.AreEqual(1,e.wheatStock+baker.wheat);
+            Assert.AreEqual(1,e.flourStock+baker.flour);
+            Assert.AreEqual(2,e.breadStock+baker.bread+baker.meals);
+            int price=e.breadPrice;
+            Assert.IsTrue(e.Sell("A","farmer",baker,"visitor",buyer,out _));
+            Assert.AreEqual(price,baker.coins);
+            Assert.IsTrue(e.Sell("B","farmer",baker,"visitor",buyer,out _));
+            Assert.AreEqual(100,e.storeCoins+buyer.coins+baker.coins);
+            Assert.AreEqual(0,e.breadStock);
+            Assert.IsTrue(buyer.Eat());
+            Assert.IsTrue(buyer.Eat());
+            Assert.IsFalse(buyer.Eat());
+            var poor = new VillageEconomyState { cropHealth=.15f, wheatStock=0, flourStock=0, breadStock=0 };
+            Assert.AreEqual(1,poor.Harvest());
+            Assert.Greater(poor.breadPrice,price);
+        }
+
+        [Test]
+        public void Market_RejectsSelfTradeAndUnpaidOrdersAndPersistsCredit()
+        {
+            var e = new VillageEconomyState { breadPrice=6 };
+            var a = new ResidentInventory { coins=2, bread=1 };
+            var b = new ResidentInventory { coins=1 };
+            Assert.IsFalse(e.Sell("R","a",a,"a",a,out _));
+            Assert.IsFalse(e.Sell("R","a",a,"b",b,out _));
+            Assert.AreEqual(1,a.bread);
+            Assert.AreEqual(0,b.debt);
+            a.coins=10;
+            Assert.IsTrue(e.Sell("R","a",a,"b",b,out _));
+            Assert.AreEqual(5,b.debt);
+            string dir = Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            try
+            {
+                WorldSlotFiles.Write(dir,new WorldSaveData {slotName="trade",economy=e});
+                e=WorldSlotFiles.Read(dir,"trade",out _).economy;
+                Assert.IsFalse(e.Sell("R","a",a,"b",b,out _));
+                Assert.AreEqual(1,b.bread);
+                e.PayWage("b",b,7,key=>key=="a"?a:null);
+                Assert.AreEqual(0,b.debt);
+                Assert.AreEqual(0,e.receivables.Count);
+                Assert.AreEqual(2,b.coins);
+                Assert.AreEqual(11+e.wageSource,a.coins+b.coins);
+            }
+            finally { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
+        }
+
+        [Test]
         public void WorldSlots_RecoverInterruptedWritesAndPreserveGoodBackup()
         {
             string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

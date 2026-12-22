@@ -4,6 +4,19 @@ using UnityEngine;
 
 namespace Echoverse.World
 {
+    public class ResidentInventory
+    {
+        public int raw=1, meals=1, coins=3, debt;
+        public int wheat=1, flour, bread, fish, meat, herbs, wood=1, water=1;
+        public bool Eat()
+        {
+            if (meals > 0) meals--;
+            else if (bread > 0) bread--;
+            else return false;
+            return true;
+        }
+    }
+
     [Serializable]
     public sealed class VillageEconomyState
     {
@@ -21,6 +34,107 @@ namespace Echoverse.World
         public int fishPrice = 5;
         public string lastEconomyNote = "Stable valley market.";
         public List<string> recentEvents = new();
+
+        public int wageSource, grainLost, storeCoins;
+        public Dictionary<string,int> receivables = new();
+        public HashSet<string> settledTrades = new();
+
+        public int Harvest()
+        {
+            int amount = cropHealth > .55f ? 2 : 1;
+            wheatStock += amount;
+            wheatGrowth = Mathf.Max(0.15f, wheatGrowth - 0.35f);
+            RecomputePrices();
+            return amount;
+        }
+
+        public bool Mill(ResidentInventory worker)
+        {
+            if (wheatStock > 0) wheatStock--;
+            else if (worker.wheat > 0) worker.wheat--;
+            else return false;
+            flourStock += 2;
+            RecomputePrices();
+            return true;
+        }
+
+        public bool Bake(ResidentInventory baker)
+        {
+            if (flourStock > 0) flourStock--;
+            else if (baker.flour > 0) baker.flour--;
+            else return false;
+            // The baker keeps one loaf. The other belongs to the public store.
+            baker.bread++;
+            breadStock++;
+            RecomputePrices();
+            return true;
+        }
+
+        // Validate and settle on Unity's main thread, without yielding between
+        // selecting stock and payment. A rejected order never reserves goods.
+        public bool Sell(string request, string from, ResidentInventory seller,
+            string to, ResidentInventory buyer, out string detail)
+        {
+            detail = "Invalid or duplicate order.";
+            if (string.IsNullOrWhiteSpace(request) || settledTrades.Contains(request) ||
+                string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to) || from == to ||
+                seller == null || buyer == null || seller == buyer) return false;
+            bool own = seller.bread > 0;
+            bool store = !own && seller.meals <= 0 && breadStock > 0;
+            if (!own && !store && seller.meals <= 0) { detail = "No food for sale."; return false; }
+            int price = breadPrice;
+            if (price <= 0 || buyer.coins < 0 || seller.coins < 0 ||
+                seller.coins > int.MaxValue - price || buyer.debt < 0 ||
+                (own || store ? buyer.bread : buyer.meals) == int.MaxValue) return false;
+            if (store && (buyer.coins < price || storeCoins > int.MaxValue-price))
+            { detail = "The grain store requires payment in full."; return false; }
+            int paid = Math.Min(price,buyer.coins);
+            int credit = price-paid;
+            if (credit > 0 && (seller.coins < 8 || buyer.debt > 12-credit))
+            { detail = "Unable to pay or obtain credit."; return false; }
+            string key = to + ">" + from;
+            receivables.TryGetValue(key,out int owed);
+            if (owed < 0 || owed > int.MaxValue-credit) return false;
+
+            settledTrades.Add(request);
+            if (own) seller.bread--;
+            else if (store) breadStock--;
+            else seller.meals--;
+            if (own || store) buyer.bread++;
+            else buyer.meals++;
+            buyer.coins -= paid;
+            if (store) storeCoins += paid;
+            else seller.coins += paid;
+            buyer.debt += credit;
+            if (credit > 0) receivables[key] = owed+credit;
+            detail = $"{from} sold {(own || store ? "bread" : "a meal")} to {to} for {price} coins ({credit} credit).";
+            RecomputePrices();
+            LogEvent(detail);
+            return true;
+        }
+
+        public void PayWage(string id, ResidentInventory worker, int wage, Func<string,ResidentInventory> resolve)
+        {
+            worker.coins += wage;
+            wageSource += wage;
+            if (worker.debt <= 0) return;
+            foreach (var pair in new List<KeyValuePair<string,int>>(receivables))
+            {
+                if (!pair.Key.StartsWith(id + ">",StringComparison.Ordinal)) continue;
+                var lender = resolve(pair.Key.Substring(id.Length+1));
+                if (lender == null || lender == worker) continue;
+                int amount = Math.Min(wage,Math.Min(pair.Value,worker.debt));
+                if (amount <= 0 || lender.coins > int.MaxValue-amount) continue;
+                worker.coins -= amount;
+                worker.debt -= amount;
+                lender.coins += amount;
+                wage -= amount;
+                if (amount == pair.Value) receivables.Remove(pair.Key);
+                else receivables[pair.Key] -= amount;
+                LogEvent($"{id} repaid {amount} coins.");
+                if (wage == 0) break;
+            }
+        }
 
         public void RecomputePrices()
         {
@@ -66,7 +180,7 @@ namespace Echoverse.World
                 _lastWeatherDamageCheck = Time.time;
                 float dmg = hail > 0.35f ? 0.18f : 0.09f;
                 Economy.cropHealth = Mathf.Clamp01(Economy.cropHealth - dmg);
-                if (Economy.wheatStock > 1) Economy.wheatStock = Mathf.Max(0, Economy.wheatStock - 1);
+                if (Economy.wheatStock > 1) { Economy.wheatStock--; Economy.grainLost++; }
                 Economy.RecomputePrices();
                 Economy.LogEvent($"Storm damaged crops ({Mathf.RoundToInt(Economy.cropHealth * 100)}% health); bread now {Economy.breadPrice} coins.");
                 brain?.Notify($"Severe weather damaged the valley crops! Bread price rose to {Economy.breadPrice} coins.", "economy");
@@ -108,7 +222,7 @@ namespace Echoverse.World
             // Offline basic survival self-care so villagers never silently starve when NPCAIService is offline
             if (!(brain && brain.ResidentsOnline))
             {
-                if (l.hunger >= 85f && l.meals > 0) { l.meals--; l.hunger = Mathf.Max(15f, l.hunger - 50f); }
+                if (l.hunger >= 85f && l.Eat()) { l.hunger = Mathf.Max(15f, l.hunger - 50f); }
                 if (l.thirst >= 85f) { l.thirst = Mathf.Max(10f, l.thirst - 60f); }
             }
 
@@ -127,48 +241,33 @@ namespace Echoverse.World
             var l = p.life;
             if (l == null) return;
             string detail;
+            bool completed = true;
             switch (job)
             {
                 case "farm":
-                    int yield = Economy.cropHealth > 0.55f ? 2 : 1;
-                    l.wheat += yield;
-                    l.raw += 1;
-                    Economy.wheatStock += yield;
-                    Economy.wheatGrowth = Mathf.Max(0.15f, Economy.wheatGrowth - 0.35f);
-                    Economy.RecomputePrices();
-                    detail = $"Harvested {yield} wheat from garden (wheat price {Economy.wheatPrice}).";
+                    int amount = Economy.Harvest();
+                    detail = $"Delivered {amount} wheat to the grain store.";
                     break;
                 case "mill_grain":
-                    if (Economy.wheatStock >= 1 || l.wheat >= 1)
+                    if (Economy.Mill(l))
                     {
-                        if (l.wheat >= 1) l.wheat--;
-                        else Economy.wheatStock--;
-                        l.flour += 2;
-                        Economy.flourStock += 2;
-                        Economy.RecomputePrices();
                         detail = $"Milled wheat into 2 flour (flour stock {Economy.flourStock}).";
                     }
-                    else detail = "No wheat available to mill.";
+                    else { completed = false; detail = "No wheat available to mill."; }
                     break;
                 case "bake":
-                    if (l.flour >= 1 || Economy.flourStock >= 1)
+                    if (Economy.Bake(l))
                     {
-                        if (l.flour >= 1) l.flour--;
-                        else Economy.flourStock--;
-                        l.bread += 2;
-                        l.meals += 1;
-                        Economy.breadStock += 2;
-                        Economy.RecomputePrices();
                         Economy.LogEvent($"Fresh bread baked (stock {Economy.breadStock}, price {Economy.breadPrice}).");
                         detail = $"Baked 2 loaves of bread (price {Economy.breadPrice} coins).";
                     }
-                    else detail = "Needed flour before baking.";
+                    else { completed = false; detail = "Needed flour before baking."; }
                     break;
                 case "fish":
                     bool caught = p.Range(0f, 1f) < 0.72f;
                     if (caught)
                     {
-                        l.fish++; l.raw++; Economy.fishStock++;
+                        l.fish++;
                         Economy.RecomputePrices();
                         detail = "Caught a fresh river trout.";
                     }
@@ -176,7 +275,7 @@ namespace Echoverse.World
                     break;
                 case "hunt":
                     bool hit = p.Range(0f, 1f) < 0.62f;
-                    if (hit) { l.meat++; l.raw++; detail = "Tracked and caught woodland game."; }
+                    if (hit) { l.meat++; detail = "Tracked and caught woodland game."; }
                     else detail = "Tracked footprints in the woods, but the hare escaped.";
                     break;
                 case "cook":
@@ -184,19 +283,19 @@ namespace Echoverse.World
                     {
                         if (l.fish > 0) l.fish--;
                         else if (l.meat > 0) l.meat--;
-                        if (l.raw > 0) l.raw--;
+                        else l.raw--;
                         l.meals += 2;
                         l.warmth = Mathf.Min(100f, l.warmth + 20f);
                         detail = "Cooked 2 warm meals over the fire.";
                     }
-                    else detail = "Lit cooking fire but lacked ingredients.";
+                    else { completed = false; detail = "Lit cooking fire but lacked ingredients."; }
                     break;
                 case "woodcut":
-                    l.wood += 2; Economy.woodStock += 2;
+                    l.wood++; Economy.woodStock++;
                     detail = "Chopped firewood for hearth and repairs.";
                     break;
                 case "fetch_water":
-                    l.water += 2; Economy.waterStock += 2; l.thirst = Mathf.Max(0f, l.thirst - 35f);
+                    l.water++; Economy.waterStock++; l.thirst = Mathf.Max(0f, l.thirst - 35f);
                     detail = "Fetched cool well water.";
                     break;
                 case "forage_herbs":
@@ -206,14 +305,14 @@ namespace Echoverse.World
                 case "carpentry":
                 case "blacksmith":
                 case "repair":
-                    l.coins += 2;
+                    Economy.PayWage(id,l,2,key => Lookup(key)?.life);
                     detail = $"Completed {job} work and earned 2 coins.";
                     break;
                 case "tend_horse":
                 case "guard":
                 case "boat":
                     l.safety = Mathf.Min(100f, l.safety + 12f);
-                    l.coins += 1;
+                    Economy.PayWage(id,l,1,key => Lookup(key)?.life);
                     detail = $"Finished {job} shift.";
                     break;
                 case "sit_river":
@@ -230,31 +329,8 @@ namespace Echoverse.World
                     break;
             }
             var witnesses = GetWitnessesOf(id, p.body.position, 18f);
-            brain?.ReportOutcome(id, job, "completed", detail, p.activeRequestId, null, job == "fish" ? "river" : "stay", 0.35f, 0.55f, witnesses);
+            brain?.ReportOutcome(id, job, completed ? "completed" : "blocked", detail, p.activeRequestId, null, job == "fish" ? "river" : "stay", 0.35f, 0.55f, witnesses);
         }
 
-        // Trade bread/meals at real dynamic supply/demand price
-        bool TryBuyBread(Resident buyer, Resident seller)
-        {
-            if (buyer?.life == null || seller?.life == null) return false;
-            int price = Economy.breadPrice;
-            if (seller.life.bread <= 0 && seller.life.meals <= 0) return false;
-            if (buyer.life.coins < price)
-            {
-                // Allow neighborly debt if seller trusts them (recorded explicitly)
-                if (seller.life.coins < 8 && buyer.life.debt > 12) return false;
-                buyer.life.debt += price;
-            }
-            else
-            {
-                buyer.life.coins -= price;
-                seller.life.coins += price;
-            }
-            if (seller.life.bread > 0) { seller.life.bread--; buyer.life.bread++; buyer.life.meals++; Economy.breadStock = Mathf.Max(0, Economy.breadStock - 1); }
-            else { seller.life.meals--; buyer.life.meals++; }
-            Economy.RecomputePrices();
-            Economy.LogEvent($"Bread sold for {price} coins.");
-            return true;
-        }
     }
 }

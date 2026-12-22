@@ -5,13 +5,11 @@ namespace Echoverse.World
 {
     public sealed partial class VillageMarket
     {
-        sealed class Life
+        sealed class Life : ResidentInventory
         {
             public float hunger, fatigue, lastHour;
             public float thirst = 22f, health = 100f, stress = 12f, safety = 85f, social = 58f;
             public float happiness = 72f, financialNeed = 40f, warmth = 72f, sleepNeed = 15f, spoilageTimer;
-            public int raw=1, meals=1, coins=3, debt;
-            public int wheat=1, flour, bread, fish, meat, herbs, wood=1, water=1;
             public Vector3 home, garden, fire, woods;
             public string activity;
             public float beat;
@@ -186,7 +184,7 @@ namespace Echoverse.World
                 hunger=(int)l.hunger, thirst=(int)l.thirst, fatigue=(int)l.fatigue,
                 stress=(int)l.stress, safety=(int)l.safety, social=(int)l.social,
                 warmth=(int)l.warmth, health=(int)l.health, happiness=(int)l.happiness,
-                raw=l.raw, food=l.meals, coins=l.coins, debt=l.debt,
+                raw=l.raw+l.fish+l.meat, food=l.meals+l.bread, bread_stock=Economy.breadStock, bread_price=Economy.breadPrice, grain_stock=Economy.wheatStock, flour_stock=Economy.flourStock, coins=l.coins, debt=l.debt,
                 wheat=l.wheat, flour=l.flour, bread=l.bread, fish=l.fish,
                 inside=l.inside, witness=Witness(Lookup(id))!=null
             };
@@ -222,16 +220,17 @@ namespace Echoverse.World
         {
             var p=Lookup(id);
             var q=Lookup(other);
+            if (p?.life == null) return false;
             var l=p.life;
             if(act=="return")
             {
                 if(journeys.TryGetValue(p,out var route)) route.returning=true;
                 return true;
             }
-            if(act=="eat" && l.meals==0) return true;
-            if(act=="eat" && l.meals>0) { l.meals--; l.hunger=Mathf.Max(0,l.hunger-53); brain?.ReportOutcome(id,"eat","completed","Ate a warm meal.",p.activeRequestId,null,"stay",0.5f,0.35f); }
+            if(act=="eat" && !l.Eat()) return true;
+            if(act=="eat") { l.hunger=Mathf.Max(0,l.hunger-53); brain?.ReportOutcome(id,"eat","completed","Ate a meal.",p.activeRequestId,null,"stay",0.5f,0.35f); return true; }
             if(act=="drink") { l.thirst=Mathf.Max(0,l.thirst-65); if(l.water>0) l.water--; brain?.ReportOutcome(id,"drink","completed","Drank fresh water.",p.activeRequestId,null,"stay",0.3f,0.25f); return true; }
-            if(act=="share_food" && q!=null && l.meals>0) { l.meals--; q.life.meals++; l.social=Mathf.Min(100,l.social+20); brain?.Record(id,other,"share_food"); brain?.ReportOutcome(id,"share_food","completed",$"Shared food with {other}.",p.activeRequestId,other,"stay",0.7f,0.65f,GetWitnessesOf(id,p.body.position)); return true; }
+            if(act=="share_food" && q?.life!=null && p!=q && Near(id,other) && l.Eat()) { q.life.meals++; l.social=Mathf.Min(100,l.social+20); brain?.Record(id,other,"share_food"); brain?.ReportOutcome(id,"share_food","completed",$"Shared food with {other}.",p.activeRequestId,other,"stay",0.7f,0.65f,GetWitnessesOf(id,p.body.position)); return true; }
             if(l.inside)
             {
                 l.activity=act;
@@ -270,11 +269,16 @@ namespace Echoverse.World
             }
             if(act!="trade" && act!="help" && act!="fight" && act!="befriend" && act!="gossip") return false;
             if(q==null || !Near(id,other) || journeys.ContainsKey(q) || q.life.inside) return true;
-            if(act=="trade" || act=="help")
+            if(act=="trade")
             {
-                if(l.meals<1 || (act=="trade" && q.life.coins<1)) return true;
-                l.meals--;q.life.meals++;
-                if(act=="trade") {l.coins++;q.life.coins--;}
+                bool ok=Economy.Sell(p.activeRequestId,id,l,other,q.life,out string detail);
+                brain?.ReportOutcome(id,act,ok?"completed":"failed",detail,p.activeRequestId,other,"stay",0.5f,0.35f);
+                if(!ok) return true;
+            }
+            if(act=="help")
+            {
+                if(p==q || !l.Eat()) return true;
+                q.life.meals++;
             }
             if(act=="fight") { l.opponent=q;q.life.opponent=p; }
             brain.Record(id,other,act);
