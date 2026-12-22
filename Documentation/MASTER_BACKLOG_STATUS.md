@@ -90,6 +90,27 @@
 
 ---
 
+## Active Verified Milestone — Offline 3D Spatial English TTS, 16-NPC Diversity & Steep-Slope Fixes (`aa2f278`)
+
+- **Remote HEAD:** `aa2f278daba244d7f4c64bfb5035d30a7a369924` on `origin/master-backlog-overhaul`.
+- **Offline English NPC Voices (`NPCAIService/server.py` `POST /tts`, `ValleyAcoustics.cs`):**
+  - Integrated zero-VRAM offline Windows `System.Speech.Synthesis` voices (`Microsoft David Desktop` for male, `Microsoft Zira Desktop` for female from `npcs.json` `gender`), emotion-based speaking rate, and 64-entry SHA-256 WAV cache.
+  - Fixed real Unity fake-null bug in `ValleyAcoustics.cs` (`GetComponent<AudioLowPassFilter>() ?? AddComponent` skipped adding the filter and threw `MissingComponentException` every frame).
+  - Verified live in Play Mode: **`TTS: enabled=True spoken=1 voice=Microsoft Zira Desktop spatial=True cutoff=22000Hz q=0`**, **`pitch = 1.0f`** preserved, **`consoleErrors: 0`**.
+  - Verified live Python HTTP endpoint bypassing proxy: `bell_vendor_1` → `Microsoft David Desktop` (`94,382 bytes`), `orchard_vendor_1` → `Microsoft Zira Desktop` (`118,854 bytes`).
+- **Resident Diversity & Population Scaling > 12 (`VillageMarket.cs`, `ValleyTravelers.cs`):**
+  - Expanded resident wool dye palette to 12 distinct alpine tones + varied height/shoulder proportions.
+  - Added `ValleyTravelers` spawning 4 patrolling peddlers/travelers with off-camera LOD ticking (`> 75m` cheap tick). Verified live in Play Mode: **`POPULATION: core=12 travelers=4 total=16`**.
+- **Environment Fixes (`LivingValley.cs`, `WorldTopology.cs`):**
+  - Steep-slope boulder grounding now samples the **minimum** of center + 4 corner terrain heights (verified visually in `v5_RiverBoulder_SteepSlope.png` and probe **`FLOATERS_GT_008M: 0`**).
+  - Added meandering gravel-bar variation to `MillBank` and secondary alpine ridge undulation to `NorthernPass` skyline.
+- **Test Suites Passed:**
+  - `AudioAIService pytest`: **`13/13 passed`** (`11.88s`)
+  - `NPCAIService pytest`: **`15/15 passed`** (`9.67s`)
+  - Unity `EditMode`: **`24/24 passed`** (including `DevFootage_ArchiveIntegrity_NoHotkeyConflicts_AndUniqueNaming`, `Topology_12RegionsAndRiverContinuity`, `Hydrology_WaterMassConservation`, and `Art_RealPolyHavenPrefabsHaveLodGroupsAndNoUntexturedRanger`)
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.
