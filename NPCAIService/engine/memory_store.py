@@ -118,6 +118,9 @@ class NPCMemoryStore:
         self._lock = threading.RLock()
         self._vec_cache: dict[str, tuple[list[str], np.ndarray]] = {}
         os.makedirs(self.memory_dir, exist_ok=True)
+        self._journal = self.memory_dir / ".restore.pending"
+        if self._journal.exists():
+            self._rollback_restore()
         for npc_id in self.profiles:
             if not self._path(npc_id).exists():
                 self.reset_npc(npc_id)
@@ -633,14 +636,40 @@ class NPCMemoryStore:
         with self._lock:
             return {nid: copy.deepcopy(self.load(nid)) for nid in self.profiles}
 
+    def _rollback_restore(self) -> None:
+        previous = json.loads(self._journal.read_text(encoding="utf-8"))
+        if set(previous) != set(self.profiles):
+            raise RuntimeError("Pending restore belongs to a different roster")
+        for nid, data in previous.items():
+            self._save(nid, data)
+        self._vec_cache.clear()
+        self._journal.unlink()
+
     def import_snapshot(self, snapshot: dict[str, dict]) -> int:
-        """Restores all NPC states safely (only known profiles, schema-upgraded)."""
-        count = 0
+        """Validate the full roster before changing any resident."""
         with self._lock:
+            if self._journal.exists():
+                self._rollback_restore()
+            if set(snapshot) != set(self.profiles):
+                raise ValueError("Snapshot must contain exactly the current roster")
+            prepared = {}
             for nid, data in snapshot.items():
-                if nid not in self.profiles or not isinstance(data, dict):
-                    continue
-                self._save(nid, self._ensure_schema(nid, copy.deepcopy(data)))
-                self._vec_cache.pop(nid, None)
-                count += 1
-        return count
+                if not isinstance(data, dict) or data.get("npc_id") != nid:
+                    raise ValueError("Snapshot resident identity mismatch")
+                prepared[nid] = self._ensure_schema(nid, copy.deepcopy(data))
+
+            tmp = self._journal.with_suffix(".tmp")
+            with tmp.open("w", encoding="utf-8") as stream:
+                json.dump(self.export_snapshot(), stream, ensure_ascii=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            tmp.replace(self._journal)
+            try:
+                for nid, data in prepared.items():
+                    self._save(nid, data)
+                self._vec_cache.clear()
+                self._journal.unlink()
+            except Exception:
+                self._rollback_restore()
+                raise
+            return len(prepared)

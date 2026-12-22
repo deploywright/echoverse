@@ -210,7 +210,12 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
         npcs = payload.get("npcs", payload)
         if not isinstance(npcs, dict):
             raise HTTPException(status_code=400, detail="Snapshot must contain an 'npcs' dictionary")
-        return {"restored": memory.import_snapshot(npcs)}
+        if payload.get("version", 2) not in (1, 2):
+            raise HTTPException(status_code=400, detail="Unsupported snapshot version")
+        try:
+            return {"restored": memory.import_snapshot(npcs)}
+        except (ValueError, TypeError, AttributeError, KeyError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid resident snapshot") from exc
 
     @app.post("/tts")
     async def post_tts(request: dict) -> Response:

@@ -168,3 +168,30 @@ def test_group_conversation_and_snapshot_api(tmp_path: Path) -> None:
         client.post("/reset_memories")
         rest = client.post("/snapshot/restore", json=snap).json()
         assert rest["restored"] == 12
+
+
+def test_restore_rejects_mixed_rosters_and_recovers_after_crash(tmp_path, monkeypatch):
+    import pytest
+    profiles = load_profiles()
+    store = NPCMemoryStore(profiles, tmp_path)
+    before = store.export_snapshot()
+    incoming = store.export_snapshot()
+    first, second = list(incoming)[:2]
+    incoming[first]["mood_score"] = 42
+    with pytest.raises(ValueError):
+        store.import_snapshot({first: incoming[first]})
+    with pytest.raises(ValueError):
+        store.import_snapshot({**incoming, second: incoming[first]})
+    assert store.export_snapshot() == before
+
+    save = store._save
+
+    def crash(nid, data):
+        if nid == second:
+            raise SystemExit()
+        save(nid, data)
+
+    monkeypatch.setattr(store, "_save", crash)
+    with pytest.raises(SystemExit):
+        store.import_snapshot(incoming)
+    assert NPCMemoryStore(profiles, tmp_path).export_snapshot() == before
