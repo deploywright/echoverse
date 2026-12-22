@@ -37,6 +37,23 @@
 
 ---
 
+## Live Connected Verification Milestone (`Ollama` + `AudioAI` + `NPCAI` Daemons Online)
+
+- **All 3 persistent local services verified UP:** `127.0.0.1:11434` (`qwen3:4b-instruct`), `127.0.0.1:8765` (`AudioAIService`), `127.0.0.1:8766` (`NPCAIService`), leaving `5,975 MiB` VRAM free for Unity.
+- **Unity WebSocket live status:** `audioOnline=True, npcOnline=True, echoState=Muted` -> live English command `"Make it rain until sunset"` -> `applied=4, lastSound=weather_rain, weather=HeavyRain, rain=0.78` with **Echo glowing cyan-green & badge updated** (`Screenshots/MasterBacklog_QA/live_01_BellSquare_Wheat_Echo.png`).
+- **Real bug caught & fixed live — Negation Bypass (`AudioAIService/ears/nlu.py`, `router.py`):** `"Don't make it rain"` previously fell through to MiniLM zero-shot matching (`applied=True, actions=1`). Added `negated: bool` flag + hard stop in `router.py` + regression test. Verified live against restarted daemon: **`applied=False, label=negated_command, actions=0`**. (`AudioAIService` **`13/13 passed`**).
+- **Timed English weather sequence (`ValleyAI.cs`):** Added `_scheduledClearAtHour` auto-clear execution when an utterance contains `"until sunset"` and `"clear"`. Live test `"Let it drizzle until sunset, then clear up."` parsed as `Multi-command (3): weather_rain, weather_clear, time_sunset`.
+- **Household Gable Closure (`VillageLife.cs`):** Sealed open triangular sky gaps above front/back doorways with solid timber-framed pitched gable meshes. Visually verified in `Screenshots/MasterBacklog_QA/live_02_Household_GableClosed.png`.
+- **Organic Raised Wheat Beds (`VillageLife.cs`):** Replaced blocky cube/sphere crops with timber-edged furrowed beds and clustered tilted golden wheat sheaves. Visually verified in `Screenshots/MasterBacklog_QA/live_01_BellSquare_Wheat_Echo.png`.
+- **Live AI Inspector & Traits (`live_05_ToolContact_DF975_After.png`):** Verified live `Thomas Miller — Vendor (Bell Square), Age: 54 | male | home_bell_0`, all 6 human needs bars, all 8 numeric personality trait bars (`bravery 68%`..`cooperation 55%`), friends, and 24 live memories (`[direct_observation]`).
+- **Bubble Z-Order & Eager Refresh (`ValleySocial.cs`, `ValleyStudioUI.cs`):** Suppressed overhead thinking dots (`..`) while any Studio panel is open (fixing overlap seen in `live_03_Dashboard_Online.png` / `live_04_Inspector_LiveAI.png`), and triggered initial `RefreshAllData()` in `Start()`.
+- **Exact Next Action (for Codex review / next pass):**
+  1. Re-verify `live_05` clear-weather farming hoe close-up (`DF-975/DF-976 after`) and record a real H.264+AAC MP4 clip into `DevelopmentFootage/` with `ffprobe` + synced CSV/MD rows.
+  2. Replace remaining prototype hut wall panels & raised-bed ground props with higher-detail meshes (Section 12.4) and fix remaining floating gorge boulders / skyline cut.
+  3. Add local English TTS (Section 13) + full skeletal animation/IK expansion (Section 6.2–6.3) + population scaling > 12 (Section 7.2) + long unattended soak & standalone build (Section 17).
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.

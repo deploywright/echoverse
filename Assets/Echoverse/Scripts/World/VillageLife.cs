@@ -69,6 +69,25 @@ namespace Echoverse.World
                 }
                 Beam(new(0,2.45f,1.9f),new(4.75f,.24f,.17f),bark);
                 Beam(new(1.6f,3,-1),new(.52f,2,.55f),iron);
+                // Close front & back triangular gables under pitched roof (fixes open sky triangle in after_02_HouseholdInterior_Day.png)
+                foreach(float gz in new[]{-1.8f, 1.8f})
+                {
+                    var gable = new GameObject("GableWall");
+                    gable.transform.SetParent(hut, false);
+                    gable.transform.localPosition = new(0f, 2.52f, gz);
+                    var gm = new Mesh { name = "HouseholdGable" };
+                    float hw = 2.26f, gh = 1.08f, gt = 0.08f;
+                    gm.vertices = new[] {
+                        new Vector3(-hw, 0, -gt), new Vector3(hw, 0, -gt), new Vector3(0, gh, -gt),
+                        new Vector3(-hw, 0,  gt), new Vector3(hw, 0,  gt), new Vector3(0, gh,  gt),
+                    };
+                    gm.triangles = new[] { 0, 2, 1, 3, 4, 5, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 4 };
+                    gm.RecalculateNormals();
+                    gable.AddComponent<MeshFilter>().sharedMesh = gm;
+                    gable.AddComponent<MeshRenderer>().sharedMaterial = lime;
+                    // Decorative ridge timber post
+                    Beam(new(0, 2.98f, gz + (gz > 0 ? .09f : -.09f)), new(.14f, .96f, .06f), bark, false);
+                }
                 // Real household interior: hinged door, bed, table, chairs, pantry shelf, hearth & toggleable lamp
                 var doorPivot = new GameObject("DoorPivot").transform;
                 doorPivot.SetParent(hut, false);
@@ -97,15 +116,33 @@ namespace Echoverse.World
                 homeLamp.range = 6.8f;
                 homeLamp.enabled = false;
                 var garden=Ground(anchor.x-4,anchor.z+6);
+                // Timber raised-bed edging around organic furrowed soil
+                Part(transform, bark, garden+new Vector3(1.50f,.06f,-.30f), new(3.7f,.16f,.10f), true);
+                Part(transform, bark, garden+new Vector3(1.50f,.06f,1.76f), new(3.7f,.16f,.10f), true);
+                Part(transform, bark, garden+new Vector3(-.32f,.06f,.73f), new(.10f,.16f,2.14f), true);
+                Part(transform, bark, garden+new Vector3(3.32f,.06f,.73f), new(.10f,.16f,2.14f), true);
+                var cropRng = new System.Random(4200 + group * 97);
                 for(int row=0;row<4;row++)
-                for(int i=0;i<8;i++)
                 {
-                    var pos=Ground(garden.x+i*.43f,garden.z+row*.48f);
-                    Part(transform,soil,pos,new(.44f,.15f,.36f));
-                    var stem=Part(transform,leaf,pos+Vector3.up*.25f,new(.055f,.48f,.055f));
-                    Part(transform,grain,pos+Vector3.up*.53f,new(.11f,.24f,.11f),false,PrimitiveType.Sphere);
-                    for(int s=-1;s<=1;s+=2)
-                        Part(transform,leaf,pos+new Vector3(s*.08f,.31f,0),new(.06f,.29f,.08f)).rotation=Quaternion.Euler(0,0,-s*38);
+                    var furrow = Ground(garden.x+1.50f, garden.z+row*.48f);
+                    Part(transform, soil, furrow+Vector3.up*.04f, new(3.48f,.10f,.38f));
+                    for(int i=0;i<8;i++)
+                    {
+                        var pos=Ground(garden.x+i*.43f,garden.z+row*.48f);
+                        // Organic clustered wheat sheaf (replaces blocky cube/sphere stalks in after_01)
+                        for(int s=0;s<4;s++)
+                        {
+                            float ox = ((float)cropRng.NextDouble()-.5f)*.16f;
+                            float oz = ((float)cropRng.NextDouble()-.5f)*.14f;
+                            float h = .44f + (float)cropRng.NextDouble()*.26f;
+                            float tx = ((float)cropRng.NextDouble()-.5f)*18f;
+                            float tz = ((float)cropRng.NextDouble()-.5f)*18f;
+                            var stalk = Part(transform, leaf, pos+new Vector3(ox, h*.48f, oz), new(.018f, h, .018f), false);
+                            stalk.rotation = Quaternion.Euler(tx, (float)cropRng.NextDouble()*360f, tz);
+                            var head = Part(transform, grain, pos+new Vector3(ox, h*.94f, oz), new(.038f, .16f, .038f), false, PrimitiveType.Capsule);
+                            head.rotation = Quaternion.Euler(tx*1.6f + 12f, (float)cropRng.NextDouble()*360f, tz*1.6f);
+                        }
+                    }
                 }
                 var fire=Ground(anchor.x+3,anchor.z+5);
                 for(int k=0;k<10;k++)

@@ -29,6 +29,7 @@ def test_bilingual_language_and_indirect_commands() -> None:
 
     neg_en = nlu.parse("Don't make it rain")
     assert "weather_rain" not in neg_en.intents
+    assert neg_en.negated is True
 
     compound_en = nlu.parse("Let it drizzle until sunset, then clear up.")
     assert "weather_rain" in compound_en.intents
@@ -70,6 +71,12 @@ def test_router_integrates_nlu_and_api_endpoints() -> None:
     assert dec.applied is True
     assert dec.language == "fa"
     assert len(dec.actions) >= 3
+
+    # Critical regression test: negation MUST block MiniLM fallback!
+    dec_neg = router.route_speech("Don't make it rain", "weather_rain", 0.92, "mic", 10.0, now=200.0)
+    assert dec_neg.applied is False
+    assert dec_neg.label == "negated_command"
+    assert dec_neg.actions == []
 
     app = create_app(cfg, load_models=False)
     with TestClient(app) as client:

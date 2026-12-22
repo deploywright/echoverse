@@ -14,6 +14,7 @@ class NLUResult:
     delivery: str = "normal"  # normal | whisper | shout
     language: str = "en"
     is_followup: bool = False
+    negated: bool = False
     mood_delta: int = 0
     reason: str = ""
 
@@ -233,7 +234,15 @@ class SemanticNLU:
             if any(re.search(pat, low) for pat in pats):
                 # Guard negation ("don't make it rain", "do not rain", "بارون نیاد")
                 if intent_key == "weather_rain" and re.search(r"\b(don'?t|do\s+not|never|no|stop)\b.{0,14}\b(rain|drizzle|pour|storm)\b|(بارون\s?نیاد|باران\s?نیاد)", low):
-                    continue
+                    return NLUResult(
+                        intents=["negated_rain"],
+                        actions=[],
+                        emotion=emotion,
+                        delivery=delivery,
+                        language=lang,
+                        negated=True,
+                        reason="Negated rain command — no action taken",
+                    )
                 matched_intents.append(intent_key)
                 mood_sum += delta
                 for a in actions:

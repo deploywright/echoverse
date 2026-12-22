@@ -107,6 +107,8 @@ namespace Echoverse.World
         VillageMarket market;
         string previous;
         int mood;
+        float _scheduledClearAtHour = -1f;
+        bool _pendingClearTrigger;
         public bool AudioOnline => audio?.Connected == true;
         public bool ResidentsOnline => villagers?.Connected == true;
         public bool Listening { get; private set; }
@@ -167,6 +169,19 @@ namespace Echoverse.World
             Level = Mathf.MoveTowards(Level,0,Time.unscaledDeltaTime*2);
             Drain(audio, true, hub);
             Drain(villagers, false, hub);
+            // Timed English command support (e.g. "Let it drizzle until sunset, then clear up")
+            if (_pendingClearTrigger && _scheduledClearAtHour >= 0f)
+            {
+                float h = hub.Core.TimeOfDayHours;
+                if (h >= _scheduledClearAtHour && h < _scheduledClearAtHour + 2.5f)
+                {
+                    _pendingClearTrigger = false;
+                    _scheduledClearAtHour = -1f;
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear" });
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_rain", Value = 0f });
+                    LastActionSummary = "Scheduled clear-up executed at sunset";
+                }
+            }
             string current = State(hub.Core);
             if (previous != null && previous != current) Notify("Valley changed to " + current);
             previous = current; SocialTick(hub.Core);
@@ -222,6 +237,17 @@ namespace Echoverse.World
             }
             if (executed.Count == 0) return;
             LastActionSummary = string.Join(", ", executed);
+            // Schedule automatic follow-up clearing if utterance contained "until sunset" + "clear"
+            if (!string.IsNullOrEmpty(LastTranscript))
+            {
+                string low = LastTranscript.ToLowerInvariant();
+                if (low.Contains("until sunset") && low.Contains("clear"))
+                {
+                    _scheduledClearAtHour = 18.5f;
+                    _pendingClearTrigger = true;
+                    LastActionSummary += " (auto-clear @ 18:30)";
+                }
+            }
             previous = State(hub.Core);
             Notify(LastSound+": "+string.Join(", ",executed), (string)msg["track"]=="speech"?"voice_command":"nonverbal");
         }

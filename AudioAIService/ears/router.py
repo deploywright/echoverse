@@ -203,6 +203,15 @@ class DecisionRouter:
 
         nlu_res = self.nlu.parse(transcript, tone=tone)
         lang = language or nlu_res.language
+        # Explicit negation guard MUST stop MiniLM fallback from firing negated commands!
+        if nlu_res.negated:
+            return SoundDecision(
+                source=source, track="speech", label="negated_command", transcript=transcript,
+                language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
+                confidence=0.95, latency_ms=latency_ms, mood_score=self.mood_score,
+                applied=False, reason=nlu_res.reason,
+                tone=tone, top_tags=top_tags[:5],
+            )
         # Multi-command, Persian, indirect phrasing, or context follow-up overrides single-intent fallback
         if nlu_res.intents == ["ignore_joke"]:
             self._apply_mood(nlu_res.mood_delta)

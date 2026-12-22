@@ -214,7 +214,7 @@ namespace Echoverse.World
         GUIStyle caption, captionMeta;
         void OnGUI()
         {
-            if(HideAllWorldUI || Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0) || !market) return;
+            if(HideAllWorldUI || (Echoverse.UI.ValleyStudioUI.Instance != null && Echoverse.UI.ValleyStudioUI.Instance.IsAnyPanelOpen) || Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0) || !market) return;
             var cam=Camera.main;
             if(!cam) return;
             caption ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,

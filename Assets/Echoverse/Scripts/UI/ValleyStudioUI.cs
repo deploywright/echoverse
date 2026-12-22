@@ -64,6 +64,7 @@ namespace Echoverse.UI
             _market = FindFirstObjectByType<VillageMarket>();
             _ai = FindFirstObjectByType<ValleyAI>();
             ApplySettings();
+            StartCoroutine(RefreshAllData());
         }
 
         void LoadPrefs()
