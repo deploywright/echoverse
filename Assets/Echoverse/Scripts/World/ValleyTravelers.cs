@@ -97,6 +97,7 @@ namespace Echoverse.World
                 if((string)message["npc_id"]!="road_"+i || a.request==null ||
                     (string)message["request"]!=a.request || Time.time>=a.expires) continue;
                 string choice=(string)message["action"];
+                if(choice=="retry") { a.request=null; a.waitUntil=Time.time+4+i; return; }
                 if(choice!="stroll" && choice!="return" && choice!="rest") return;
                 a.request=null;
                 a.previous=choice;
@@ -124,7 +125,12 @@ namespace Echoverse.World
         {
             if (_agents.Count == 0) return;
             var core=WorldEngineHub.Instance?.Core;
-            if(core==null || core.LegacyEngine.Clock.IsPaused) return;
+            if(core==null) return;
+            if(core.LegacyEngine.Clock.IsPaused)
+            {
+                foreach(var traveler in _agents) if(traveler.anim) traveler.anim.speed=0;
+                return;
+            }
             if(!link) link=GetComponent<ValleyAI>();
             var cam = Camera.main;
             Vector3 camPos = cam ? cam.transform.position : Vector3.zero;
@@ -135,6 +141,7 @@ namespace Echoverse.World
             {
                 var a = _agents[i];
                 if (!a.body) continue;
+                if(a.anim && (a.arrived || a.anim.speed==0)) a.anim.speed=1;
                 float dist = cam ? Vector3.Distance(a.body.position, camPos) : 10f;
                 bool far = dist > 75f;
                 if (far && !cheapTick) continue;
@@ -187,7 +194,11 @@ namespace Echoverse.World
                 next.y = WorldTopology.SampleHeight(next.x, next.z);
                 a.body.position = next;
                 a.body.rotation = Quaternion.Slerp(a.body.rotation, Quaternion.LookRotation(delta.normalized), dt * 4.5f);
-                if (a.anim) a.anim.SetFloat("Speed", far ? 0.5f : 1.0f);
+                if (a.anim)
+                {
+                    a.anim.speed=a.speed/1.43f;
+                    a.anim.SetFloat("Speed",.42f,.12f,dt);
+                }
             }
         }
     }

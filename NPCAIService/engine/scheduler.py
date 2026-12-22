@@ -289,7 +289,10 @@ class ParallelConversationScheduler:
                  "road_2":"a wool merchant returning from the mill",
                  "road_3":"a scout checking crossings during bad weather"}
         who = data.get("npc_id")
-        if who not in roles or who in self._active_npcs or self._slot_pool.empty():
+        if who not in roles:
+            return
+        if who in self._active_npcs or self._slot_pool.empty():
+            await emit({"type":"travel_choice","npc_id":who,"request":data.get("request"),"action":"retry"})
             return
         self._active_npcs.add(who)
         slot = self._slot_pool.get_nowait()
