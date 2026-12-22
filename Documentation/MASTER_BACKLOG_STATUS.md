@@ -108,6 +108,10 @@
   - `AudioAIService pytest`: **`13/13 passed`** (`11.88s`)
   - `NPCAIService pytest`: **`15/15 passed`** (`9.67s`)
   - Unity `EditMode`: **`24/24 passed`** (including `DevFootage_ArchiveIntegrity_NoHotkeyConflicts_AndUniqueNaming`, `Topology_12RegionsAndRiverContinuity`, `Hydrology_WaterMassConservation`, and `Art_RealPolyHavenPrefabsHaveLodGroupsAndNoUntexturedRanger`)
+- **LLM JSON Truncation Fix (`NPCAIService/config.json`):** Raised `max_tokens` from `155` → `280` and `circuit_breaker_failures` from `3` → `5` after live daemon logs showed `JSONDecodeError: Unterminated string` truncating `qwen3:4b-instruct` resident intention replies at ~155 tokens.
+- **Unfinished / Interrupted by System Restart (Honest Status):**
+  - Unity Editor (`6000.3.29f1`) and background daemons were stopped by a server restart before async `PlayMode` test results could be read back (all 38 tests had been launched and Editor console reported `consoleErrors: 0`).
+  - Standalone build (`Builds/MasterBacklog/Echoverse.exe`) was not completed after restart; `Start-Echoverse.ps1` + full `PlayMode` + long unattended soak + standalone build remain the exact next action.
 
 ---
 
