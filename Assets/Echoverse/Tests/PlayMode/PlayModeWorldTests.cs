@@ -15,6 +15,9 @@ using UnityEngine.TestTools;
 namespace Echoverse.Tests.PlayMode
 {
     public sealed class PlayModeWorldTests
+#if UNITY_EDITOR
+        : IsolatedVillageFixture
+#endif
     {
 #if UNITY_EDITOR
         [UnityTest]

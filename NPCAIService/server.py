@@ -120,6 +120,7 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
         return {
             "type": "service_status",
             "ready": True,
+            "traveler_decisions": True,
             "npc_count": len(profiles),
             "embedder": type(embedder).__name__ if embedder else "lexical_fallback",
             "llm": llm_health,

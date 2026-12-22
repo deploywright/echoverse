@@ -48,7 +48,11 @@ namespace Echoverse.World
     public sealed class VillagePersistence : MonoBehaviour
     {
         public static VillagePersistence Instance { get; private set; }
-        public string SaveDirectory => Path.Combine(
+        public string SaveDirectory =>
+#if UNITY_EDITOR
+            ValleyAI.IsTestRun ? Path.Combine(Application.temporaryCachePath,"EchoverseTestSaves") :
+#endif
+            Path.Combine(
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
             "Echoverse", "Saves");
         public string LastSaveStatus { get; private set; } = "No save yet";
@@ -61,6 +65,9 @@ namespace Echoverse.World
         {
             if (Instance != null && Instance != this) { Destroy(this); return; }
             Instance = this;
+#if UNITY_EDITOR
+            if(ValleyAI.IsTestRun) { AutoSaveEnabled=false; enabled=false; return; }
+#endif
             Directory.CreateDirectory(SaveDirectory);
         }
 
@@ -155,6 +162,9 @@ namespace Echoverse.World
 
         IEnumerator SaveRoutine(string slotName)
         {
+#if UNITY_EDITOR
+            if(ValleyAI.IsTestRun) yield break;
+#endif
             string brainJson = null;
             using (var req = UnityWebRequest.Get("http://127.0.0.1:8766/snapshot"))
             {
@@ -168,6 +178,9 @@ namespace Echoverse.World
 
         IEnumerator LoadRoutine(string slotName)
         {
+#if UNITY_EDITOR
+            if(ValleyAI.IsTestRun) yield break;
+#endif
             if (!LoadSyncLocalOnly(slotName, out var brainJson)) yield break;
             if (!string.IsNullOrEmpty(brainJson))
             {

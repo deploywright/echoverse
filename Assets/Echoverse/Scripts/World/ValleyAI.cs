@@ -128,8 +128,14 @@ namespace Echoverse.World
         public event Action<JObject> OnLine, OnOutcome, OnSound, OnLevel;
         public event Action<WorldActionRequest,WorldActionResult> OnAction;
 
+#if UNITY_EDITOR
+        public static bool IsTestRun { get; set; }
+#endif
         void OnEnable()
         {
+#if UNITY_EDITOR
+            if(IsTestRun) { enabled=false; return; }
+#endif
             market = GetComponent<VillageMarket>();
             audio = new ValleySocket(8765);
             int port=8766;
@@ -147,9 +153,9 @@ namespace Echoverse.World
             Level = 0;
         }
 
-        public bool Listen(bool enabled) => audio.Post(new { type="set_mode", mode=enabled?"mic_vad":"muted" });
-        public bool Preset(string id, bool playback=false) => audio.Post(new { type="play_preset", clip_id=id, play_audio=playback });
-        public bool Analyze(string path) => audio.Post(new { type="analyze_file", path, play_audio=false });
+        public bool Listen(bool enabled) => audio!=null && audio.Post(new { type="set_mode", mode=enabled?"mic_vad":"muted" });
+        public bool Preset(string id, bool playback=false) => audio!=null && audio.Post(new { type="play_preset", clip_id=id, play_audio=playback });
+        public bool Analyze(string path) => audio!=null && audio.Post(new { type="analyze_file", path, play_audio=false });
 
         static string State(WorldSimulationCore c) =>
             $"{c.ActiveWeatherPreset}/{c.Season}/{(c.TimeOfDayHours >= 6 && c.TimeOfDayHours < 21 ? "day" : "night")}";
@@ -157,7 +163,7 @@ namespace Echoverse.World
         public bool Notify(string description, string source="world", string settlement=null)
         {
             var c = WorldEngineHub.Instance.Core;
-            return villagers.Post(new { type="world_event", payload=new {
+            return villagers!=null && villagers.Post(new { type="world_event", payload=new {
                 @event=description, settlement, weather=c.ActiveWeatherPreset.ToString(),
                 hour=c.TimeOfDayHours, season=c.Season.ToString(), mood_score=mood,
                 trigger_source=source, turns=2

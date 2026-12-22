@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **985** (`974` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **986** (`975` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -989,3 +989,4 @@ Total Indexed Items: **985** (`974` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-983` | `20261222_130649_BTS_ORIGINAL_ToolSwingBladeDownVerified_bf70c96.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.2s` / `30 fps` | `bf70c96` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolSwingBladeDownVerified; audio: Captured (48000Hz/2ch peak=0.2103)). |
 | `DF-984` | `20261222_134143_BTS_ORIGINAL_TravelerDecision_f12b7bd.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.4s` / `24 fps` | `f12b7bd` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (TravelerDecision; audio: Captured (48000Hz/2ch peak=0.2254)). |
 | `DF-985` | `20261222_134210_ANIMATION_ORIGINAL_RoadGait_f12b7bd.mp4` | ANIMATION | **ORIGINAL** | `1920x1080` | `9.5s` / `24 fps` | `f12b7bd` | Stage 4+ - Active Development | Pending | Traveler 1 - expected walk at 1.39 m/s but run blend used - source DF-984 - Editor.log |
+| `DF-986` | `20261222_134334_BTS_ORIGINAL_TravelerWalkAfter_2370ae9.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.9s` / `24 fps` | `2370ae9` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (TravelerWalkAfter; audio: Captured (48000Hz/2ch peak=0.2259)). |

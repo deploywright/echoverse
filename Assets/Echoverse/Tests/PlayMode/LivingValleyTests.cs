@@ -9,7 +9,22 @@ using UnityEngine.TestTools;
 
 namespace Echoverse.Tests.PlayMode
 {
-    public class LivingValleyTests
+    public abstract class IsolatedVillageFixture
+    {
+        [SetUp]
+        public void IsolateServices()
+        {
+            ValleyAI.IsTestRun = true;
+        }
+
+        [TearDown]
+        public void RestoreServices()
+        {
+            ValleyAI.IsTestRun = false;
+        }
+    }
+
+    public class LivingValleyTests : IsolatedVillageFixture
     {
         [UnityTest]
         public IEnumerator PorterDetoursAroundPlayerAndReturnsInRain()
