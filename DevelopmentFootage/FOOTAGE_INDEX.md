@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **987** (`976` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **988** (`977` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -991,3 +991,4 @@ Total Indexed Items: **987** (`976` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-985` | `20261222_134210_ANIMATION_ORIGINAL_RoadGait_f12b7bd.mp4` | ANIMATION | **ORIGINAL** | `1920x1080` | `9.5s` / `24 fps` | `f12b7bd` | Stage 4+ - Active Development | Pending | Traveler 1 - expected walk at 1.39 m/s but run blend used - source DF-984 - Editor.log |
 | `DF-986` | `20261222_134334_BTS_ORIGINAL_TravelerWalkAfter_2370ae9.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.9s` / `24 fps` | `2370ae9` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (TravelerWalkAfter; audio: Captured (48000Hz/2ch peak=0.2259)). |
 | `DF-987` | `20261222_140819_BTS_ORIGINAL_ControlledOrchardVoice_35491e0.mp4` | BTS | **ORIGINAL** | `1920x1080` | `7.5s` / `24 fps` | `35491e0` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ControlledOrchardVoice; audio: Captured (48000Hz/2ch peak=0.4339)). |
+| `DF-988` | `20261222_140819_ANIMATION_ORIGINAL_OrchardStaticJaw_35491e0.mp4` | ANIMATION | **ORIGINAL** | `1920x1080` | `7.5s` / `24 fps` | `35491e0` | Stage 4+ - Active Development | Pending | Hannah speaking without a jaw track. Shared beard and hat style. Controlled TTS, source DF-987. |

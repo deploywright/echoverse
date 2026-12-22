@@ -9,6 +9,9 @@ namespace Echoverse.World
 {
     public sealed partial class VillageMarket
     {
+        internal SkinnedMeshRenderer VoiceFace(string id) =>
+            Lookup(id)?.body.GetComponentInChildren<SkinnedMeshRenderer>();
+
         public Transform VoiceAnchor(string id)
         {
             var resident = Lookup(id);
@@ -77,8 +80,30 @@ namespace Echoverse.World
             _queue.Enqueue((npcId, text.Trim(), emotion));
         }
 
+        readonly float[] _signal = new float[512];
+        SkinnedMeshRenderer _face;
+        int _jaw = -1;
+        float _open;
+        public float JawWeight => _open;
+
+        void LateUpdate()
+        {
+            if (!_face || _jaw < 0 || _paused || !_activeSource) return;
+            _activeSource.GetOutputData(_signal, 0);
+            float energy = 0;
+            foreach (float value in _signal) energy += value * value;
+            float target = 100f * Mathf.InverseLerp(.002f,.095f,Mathf.Sqrt(energy / _signal.Length));
+            float rate = target > _open ? 32f : 17f;
+            _open = Mathf.Lerp(_open, target, 1 - Mathf.Exp(-rate * Time.unscaledDeltaTime));
+            _face.SetBlendShapeWeight(_jaw, _open);
+        }
+
         void ReleaseVoice()
         {
+            if (_face && _jaw >= 0) _face.SetBlendShapeWeight(_jaw, 0);
+            _face = null;
+            _jaw = -1;
+            _open = 0;
             if (_activeSource)
             {
                 _activeSource.Stop();
@@ -144,6 +169,8 @@ namespace Echoverse.World
             src.Play();
 
             _activeSource = src;
+            _face = _market.VoiceFace(npcId);
+            _jaw = _face && _face.sharedMesh ? _face.sharedMesh.GetBlendShapeIndex("SpeechJaw") : -1;
             LastVoicePlayed = req.GetResponseHeader("X-TTS-Voice") ?? "local-en";
             LastPlaybackSpatial = src.spatialBlend >= 0.99f;
             SpokenClipCount++;

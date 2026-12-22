@@ -48,6 +48,9 @@ namespace Echoverse.World
 
         // Scatter tapered locks by triangle area, so the density does not
         // depend on tessellation. Use scan coordinates to separate ears and lips.
+        // One-based tailoring slots correspond to VillageMarket.Ids.
+        public static bool UsesCoif(int style) => style is 3 or 4 or 7 or 9 or 12;
+
         static void Groom(int style,Vector3[] v,int[] triangles,BoneWeight weight,List<Vector3> points,
             List<BoneWeight> weights,List<Vector2> uv,List<int>[] faces)
         {
@@ -80,7 +83,7 @@ namespace Echoverse.World
                     if(style!=0)
                     {
                         // Vary the hairline, moustache and cheek coverage independently.
-                        if(style%4==1) beard=upperLip=false;
+                        if(UsesCoif(style) || style%4==1) beard=upperLip=false;
                         if(style%4==2) beard=false;
                         if(style%4==3) beard &= x<.57f || p.y<-.25f;
                         if(style%3==0) temple &= p.y>1.35f;

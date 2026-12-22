@@ -334,6 +334,19 @@ namespace Echoverse.World
             }
             else
             {
+            if (ValleyPortrait.UsesCoif(style))
+            {
+                // Gathered linen cap, turned hem and nape roll.
+                int cloth = style == 7 || style == 4 ? 5 : 1;
+                Turn(cloth,head,0,new(1.665f,.094f,.105f,.050f),
+                    new(1.703f,.116f,.132f,.043f),new(1.753f,.106f,.118f,.04f),
+                    new(1.786f,.069f,.075f,.038f),new(1.796f,.001f,.001f,.035f));
+                Turn(5,head,0,new(1.668f,.098f,.11f,.051f),new(1.685f,.11f,.122f,.051f));
+                Turn(7,head,0,new(1.548f,.022f,.022f,-.038f),new(1.587f,.061f,.052f,-.05f),
+                    new(1.641f,.074f,.065f,-.038f),new(1.684f,.065f,.049f,-.025f));
+            }
+            else
+            {
             float brim=style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f;
             float crown=cut==0?.119f:cut==3?.136f:.095f;
             Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
@@ -342,7 +355,29 @@ namespace Echoverse.World
                 new(1.712f+crown,0,0,.077f));
             Turn(2,head,0,new(1.72f,.13f,.148f,.077f),new(1.748f,.126f,.142f,.077f));
             }
+            }
+            int portraitStart=points.Count;
             var blink=portrait?ValleyPortrait.Append(portrait,style,head,points,weights,uv,faces):null;
+            Vector3[] speech = null;
+            if (portrait && style > 0)
+            {
+                speech = new Vector3[points.Count];
+                for (int i = portraitStart; i < points.Count; i++)
+                {
+                    var p = points[i];
+                    float jaw = Mathf.InverseLerp(1.621f,1.544f,p.y);
+                    if (ValleyPortrait.UsesCoif(style))
+                    {
+                        p.x *= 1 - jaw * (.12f + .012f * (style % 4));
+                        p.z -= .005f * Mathf.InverseLerp(.168f,.205f,p.z);
+                        points[i] = p;
+                    }
+                    float chin = Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.584f,1.563f,p.y));
+                    float front = Mathf.InverseLerp(.084f,.16f,p.z);
+                    float lip = Mathf.InverseLerp(.041f,.016f,Mathf.Abs(p.x));
+                    speech[i] = new Vector3(0,-.011f,-.003f) * (chin * front * (.55f + .45f * lip));
+                }
+            }
             var mesh=new Mesh{name="Valley coat "+cut};
             if(points.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(points);
@@ -363,6 +398,7 @@ namespace Echoverse.World
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             if(blink!=null) mesh.AddBlendShapeFrame("Blink",100,blink,null,null);
+            if(speech!=null) mesh.AddBlendShapeFrame("SpeechJaw",100,speech,null,null);
             if(style==0 && Bone("LeftHand")>=0 && Bone("RightHand")>=0)
                 AddOarGrip(mesh,original,Bone("LeftHand"),Bone("RightHand"));
             return mesh;
