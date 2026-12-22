@@ -399,14 +399,35 @@ namespace Echoverse.World
                 "eat" or "drink"=>new(.10f,.66f+.24f*swing,.22f),
                 "hunt"=>new(-.12f,.10f,.96f),
                 "fetch_water"=>new(-.18f,-.72f,.42f),
+                "play_music"=>new(.08f,.05f+.08f*Mathf.Sin(phase*2f),.62f),
+                "watch_sunset"=>new(-.18f,.78f,.38f),
+                "sit_river"=>new(-.06f,-.58f,.48f),
+                "fear" or "flee"=>new(-.22f,.48f,.42f+.18f*swing),
+                "laugh"=>new(-.32f,.42f+.16f*Mathf.Abs(swing),.35f),
+                "sad"=>new(-.08f,-.36f,.24f),
                 "trade" or "help" or "befriend" or "share_food"=>new(-.12f,-.18f,.78f+.14f*swing),
                 "sleep"=>new(.05f,.67f,.15f),
                 _=>Vector3.zero };
             if(aim==Vector3.zero) return;
+            if (p.head)
+            {
+                if (act == "laugh") p.head.localRotation *= Quaternion.Euler(-16f - 6f * Mathf.Abs(swing), 0f, 0f);
+                else if (act == "sad" || act == "fear") p.head.localRotation *= Quaternion.Euler(22f, 0f, 8f * swing);
+                else if (act == "watch_sunset") p.head.localRotation *= Quaternion.Euler(-14f, 6f * swing, 0f);
+            }
             var world=body.TransformDirection(aim);
             p.shoulder.rotation=Quaternion.FromToRotation(p.elbow.position-p.shoulder.position,
                 world+Vector3.down*.48f)*p.shoulder.rotation;
             p.elbow.rotation=Quaternion.FromToRotation(p.wrist.position-p.elbow.position,world)*p.elbow.rotation;
+            void GuideRightHandTo(Vector3 targetPoint)
+            {
+                if (!p.arm || !p.rightElbow || !p.hand) return;
+                var toGrip = (targetPoint - p.arm.position).normalized;
+                var upperDir = (toGrip + Vector3.down * 0.34f + body.right * 0.18f).normalized;
+                p.arm.rotation = Quaternion.FromToRotation(p.rightElbow.position - p.arm.position, upperDir) * p.arm.rotation;
+                var foreDir = (targetPoint - p.rightElbow.position).normalized;
+                p.rightElbow.rotation = Quaternion.FromToRotation(p.hand.position - p.rightElbow.position, foreDir) * p.rightElbow.rotation;
+            }
             if(l.quarry)
             {
                 var spot=l.quarry.position;
@@ -421,6 +442,7 @@ namespace Echoverse.World
                 if (act == "hunt")
                 {
                     l.prop.up = world.normalized;
+                    GuideRightHandTo(palm + l.prop.up * 0.24f);
                 }
                 else if (act == "farm")
                 {
@@ -430,15 +452,7 @@ namespace Echoverse.World
                     var shaftFwd = Vector3.Cross(shaftUp, body.right).normalized;
                     l.prop.rotation = Quaternion.LookRotation(shaftFwd, shaftUp);
                     // World-space two-hand IK: guide RightArm -> RightForeArm -> RightHand onto the lower/mid shaft grip
-                    if (p.arm && p.rightElbow && p.hand)
-                    {
-                        var secondGrip = palm - shaftUp * 0.26f;
-                        var toGrip = (secondGrip - p.arm.position).normalized;
-                        var upperDir = (toGrip + Vector3.down * 0.34f + body.right * 0.18f).normalized;
-                        p.arm.rotation = Quaternion.FromToRotation(p.rightElbow.position - p.arm.position, upperDir) * p.arm.rotation;
-                        var foreDir = (secondGrip - p.rightElbow.position).normalized;
-                        p.rightElbow.rotation = Quaternion.FromToRotation(p.hand.position - p.rightElbow.position, foreDir) * p.rightElbow.rotation;
-                    }
+                    GuideRightHandTo(palm - shaftUp * 0.26f);
                     // Track head softly down toward the working soil bed
                     if (p.head)
                         p.head.localRotation *= Quaternion.Euler(14f + 4f * swing, 0f, 0f);
@@ -446,6 +460,8 @@ namespace Echoverse.World
                 else
                 {
                     l.prop.up = Vector3.Lerp(Vector3.up, -world.normalized, 0.34f).normalized;
+                    if (act == "woodcut" || act == "carpentry" || act == "blacksmith" || act == "repair" || act == "cook" || act == "fetch_water")
+                        GuideRightHandTo(palm - l.prop.up * (act == "woodcut" ? 0.24f : 0.16f));
                 }
             }
         }

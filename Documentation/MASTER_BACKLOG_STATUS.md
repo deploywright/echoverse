@@ -74,6 +74,22 @@
 
 ---
 
+## Active Verified Milestone — Tool Swing, Two-Hand IK, Blade Fix (`773a3ab`, `DF-981..DF-983`)
+
+- **Remote HEAD:** `773a3ab2fa1eedfd7a09b596a35bbda177ed1bd5` on `origin/master-backlog-overhaul`.
+- **Root Cause Found & Fixed (`VillageLife.cs`, `VillageMarket.cs`):**
+  1. `Quaternion.LookRotation(body.forward, shaftUp)` forced the hoe shaft upright because `LookRotation` prioritizes the first vector (`forward`) and orthogonalized `shaftUp` away. Fixed with `shaftFwd = Vector3.Cross(shaftUp, body.right).normalized`, yielding a clean **`~32°–62°` forward/down pitch** and **iron blade hanging downward toward the soil**.
+  2. Added world-space two-hand IK (`RightArm -> RightForeArm -> RightHand`) via cached `rightElbow` on `Resident`, plus head look-down tracking and centered raised-bed `farm` positioning (`l.garden + (1.50, 0, -0.62)`).
+  3. Extended `GuideRightHandTo(...)` two-hand IK to `woodcut`, `carpentry`, `blacksmith`, `repair`, `hunt`, `cook`, and `fetch_water`, and added expressive poses for `play_music`, `watch_sunset`, `sit_river`, `fear`/`flee`, `laugh`, and `sad` (in current local pass).
+- **Verified Footage (`1920x1080`, `30fps`, `H.264+AAC 48kHz 2ch`):**
+  - **`DF-981`** (`20261222_130048_BTS_ORIGINAL_ToolSwingFullVerified_bf70c96.mp4`): `8.3s`, peak audio `0.2066` — exposed upright shaft bug and stiff right arm honestly.
+  - **`DF-982`** (`20261222_130443_BTS_ORIGINAL_ToolSwingV3Verified_bf70c96.mp4`): `12.3s`, peak audio `0.2295` — verified real swing arc & two-hand shaft grip; caught inverted blade facing up (`Cross(right, shaftUp)`).
+  - **`DF-983`** (`20261222_130649_BTS_ORIGINAL_ToolSwingBladeDownVerified_bf70c96.mp4`): `9.27s`, peak audio `0.2103` — **visually verified in 4 frames (`0.5s`, `2.0s`, `3.8s`, `5.4s`)**: iron blade points DOWN toward ground, shaft pitches cleanly across swing, both hands tightly grip shaft with zero floating gap, boots grounded (`~0.00m`), Echo cleanly framed.
+- **External Backups:** `DevelopmentFootage_20261222_130114` (`990/990`), `DevelopmentFootage_20261222_130747` (`992/992`).
+- **Environment Grounding Pass (`LivingValley.cs`, VERIFIED `0` floaters):** `EnvProbe` detected **12 floating river boulders** in `RegionF_RiverBasin` (`gap` up to **`0.43m`** at `rock_moss_set_01_rock03` and `rock_moss_set_01_rock02`). Added final grounding clamp across `RegionF_RiverBasin` & `RegionA_MountainRange` and boosted small turf/wildflower/fern clusters around Bell Square & central trails. Re-verified live in Play Mode: **`TOTAL_FLOATERS_GT_008M: 0`**, Unity compile **`0 errors`**.
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.

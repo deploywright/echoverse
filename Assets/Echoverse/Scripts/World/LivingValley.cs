@@ -125,6 +125,22 @@ namespace Echoverse.World
                 }
                 box.enabled = false;
             }
+            // Final grounding pass across ALL rocks/boulders in RegionF_RiverBasin & RegionA_MountainRange
+            // so zero stones float above sloped terrain (fixes 12 floaters up to 0.43m detected by EnvProbe).
+            foreach (var regionName in new[] { "RegionF_RiverBasin", "RegionA_MountainRange" })
+            {
+                var region = GameObject.Find(regionName);
+                if (!region) continue;
+                foreach (var mr in region.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!(mr.name.Contains("Rock") || mr.name.Contains("Boulder") || mr.name.Contains("rock"))) continue;
+                    var b = mr.bounds;
+                    float g = WorldTopology.SampleHeight(b.center.x, b.center.z);
+                    float gap = b.min.y - g;
+                    if (gap > -0.10f)
+                        mr.transform.position -= Vector3.up * (gap + Mathf.Clamp(b.size.y * 0.28f, 0.14f, 0.55f));
+                }
+            }
         }
 
         static Mesh Grade(GameObject tile)
@@ -371,6 +387,9 @@ namespace Echoverse.World
             for(int side=-1;side<=1;side+=2)
                 for(int i=0;i<32;i++)
                     Cluster(side*Range(7.8f,21),Range(53,85),true);
+            // Boost small turf/wildflower/fern density around Bell Square outskirts & central meadow trails
+            foreach(var patch in new[]{new Vector2(78,-70),new Vector2(84,-60),new Vector2(96,-62),new Vector2(106,-72),new Vector2(102,-88),new Vector2(88,-92),new Vector2(68,-80),new Vector2(18,-25),new Vector2(-24,-20),new Vector2(12,18),new Vector2(-18,22)})
+                Cluster(patch.x+Range(-2.5f,2.5f),patch.y+Range(-2.5f,2.5f),false);
         }
 
         void Place(GameObject source, float x, float z, float height,Transform bed=null)
