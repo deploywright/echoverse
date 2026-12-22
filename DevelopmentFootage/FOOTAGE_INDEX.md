@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **978** (`967` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **980** (`969` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -982,3 +982,5 @@ Total Indexed Items: **978** (`967` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-976` | `20261222_025026_BTS_ORIGINAL_OrchardSide_70bb901.mp4` | BTS | **ORIGINAL** | `1920x1080` | `10.4s` / `24 fps` | `70bb901` | Stage 4+ - Active Development | Pending | LLM farming opposite stall - front angle - imperfect hand contact - b4c566e - Logs/link_20261222_020713.log - Continuous PlayMode recording (OrchardSide; audio: Captured (48000Hz/2ch peak=0.2097)). |
 | `DF-977` | `20261222_124957_BTS_ORIGINAL_ToolContactDF975After_3e01377.mp4` | BTS | **ORIGINAL** | `1920x1080` | `12.0s` / `30 fps` | `3e01377` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolContactDF975After; audio: Captured (48000Hz/2ch peak=0.2313)). |
 | `DF-978` | `20261222_125012_BTS_ORIGINAL_SpontaneousMarketEcho_3e01377.mp4` | BTS | **ORIGINAL** | `1920x1080` | `10.4s` / `30 fps` | `3e01377` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (SpontaneousMarketEcho; audio: Captured (48000Hz/2ch peak=0.2214)). |
+| `DF-979` | `20261222_125442_BTS_ORIGINAL_ToolContactV2After_6a65c30.mp4` | BTS | **ORIGINAL** | `1920x1080` | `8.7s` / `30 fps` | `6a65c30` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (ToolContactV2After; audio: Captured (48000Hz/2ch peak=0.2227)). |
+| `DF-980` | `20261222_125455_BTS_ORIGINAL_EchoFramedMarketV2_6a65c30.mp4` | BTS | **ORIGINAL** | `1920x1080` | `9.4s` / `30 fps` | `6a65c30` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (EchoFramedMarketV2; audio: Captured (48000Hz/2ch peak=0.2277)). |

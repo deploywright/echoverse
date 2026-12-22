@@ -64,6 +64,16 @@
 
 ---
 
+## V2 Motion Verification & External Backup (`DF-979`, `DF-980`)
+
+- **Archive Integrity:** `ARCHIVE_VERIFIED: indexed=980, mdRows=980, mdSynced=True, uniqueFiles=980, originals=969, reproduced=11, missing=0`
+- **External Timestamped Backup:** `D:\app\deploywright\echoverse_DevelopmentFootage_Backups\DevelopmentFootage_20261222_125520` (`989/989` files, `3,462,850,327` bytes exact match).
+- **`DF-979`** (`20261222_125442_BTS_ORIGINAL_ToolContactV2After_6a65c30.mp4`): `1920x1080`, `30 fps`, `H.264 + AAC 48000Hz 2ch`, `8.73s`, `4.38 MB`, peak audio `0.2227`. **Honest review:** resident had already completed the `farm` outing before `StartRecFarmV2` started; clip shows grounded idle posture + **live Echo `Sleeping` animation**. Re-triggering `farm` immediately before recording is queued as a crisp standalone check next pass.
+- **`DF-980`** (`20261222_125455_BTS_ORIGINAL_EchoFramedMarketV2_6a65c30.mp4`): `1920x1080`, `30 fps`, `H.264 + AAC 48000Hz 2ch`, `9.43s`, `7.77 MB`, peak audio `0.2277`. **Honest review:** clean closed cottage gable, organic wheat beds, grounded residents, **Echo `Sleeping` state (`Echo · Sleeping`)** clearly visible inside right edge (`x=0.73` — further nudged to **`0.68f`** in `LittleListener.cs` for full title-safe plume margin!).
+- **`ValleyAcoustics` Live Check:** `cutoff=22000Hz, occluded=False, activeSpeaker='', queued=0` confirmed live in Play Mode.
+
+---
+
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.

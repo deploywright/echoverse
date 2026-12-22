@@ -176,7 +176,7 @@ namespace Echoverse.World
             float hop = Mathf.Sin(hopPhase * Mathf.PI) * 0.12f;
             float depth = 2.45f;
             float swayX = Mathf.Sin(t * 0.6f) * 0.010f;
-            root.position = cam.ViewportToWorldPoint(new Vector3(.73f + swayX, .34f + .014f * lift + .024f * energy + hop * 0.25f, depth));
+            root.position = cam.ViewportToWorldPoint(new Vector3(.68f + swayX, .34f + .014f * lift + .024f * energy + hop * 0.25f, depth));
             WorldAnchor = root.position;
             root.localScale = Vector3.one * (depth * Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * .5f) * .50f);
             float fearTilt = State == EchoState.Scared ? 12f : 0f;
@@ -230,7 +230,7 @@ namespace Echoverse.World
                 };
             var old = GUI.color;
             GUI.color = new Color(.045f, .075f, .095f, .82f);
-            var r = new Rect(Screen.width * .73f - 76, Screen.height * .735f, 152, 24);
+            var r = new Rect(Screen.width * .68f - 76, Screen.height * .735f, 152, 24);
             GUI.DrawTexture(r, Texture2D.whiteTexture);
             GUI.color = new Color(.98f, .93f, .78f, 1f);
             GUI.Label(r, label, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 11 });
