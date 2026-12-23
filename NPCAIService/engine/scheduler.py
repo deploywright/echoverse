@@ -3,24 +3,99 @@
 from __future__ import annotations
 
 import asyncio
+import heapq
 import logging
+import re
 import time
 import uuid
 from typing import Awaitable, Callable
 
-from engine.llm_client import LLMClient, deterministic_fallback_turn
+from engine.llm_client import LLMClient, deterministic_fallback_player_reply, deterministic_fallback_turn
 from engine.memory_store import NPCMemoryStore
-from engine.prompt_builder import build_intention_messages, build_npc_messages, clamp_bubble_line
+from engine.prompt_builder import (
+    build_intention_messages,
+    build_npc_messages,
+    build_player_speak_messages,
+    build_prewarm_messages,
+    build_voice_route_messages,
+    clamp_bubble_line,
+)
 from engine.schemas import (
     ActionOutcomeReport,
     ConversationOutcomeEvent,
     MovementDirective,
     NPCLineEvent,
     NPCTurnDecision,
+    PlayerReplyEvent,
+    PlayerSpatialTelemetry,
+    PlayerSpeakRequest,
+    VoiceRouteDecision,
+    VoiceRouteRequest,
     WorldEventPayload,
 )
 
 EventCallback = Callable[[dict], Awaitable[None]]
+
+PRIORITY_PLAYER = 0
+PRIORITY_NEARBY = 1
+PRIORITY_PREWARM = 2
+PRIORITY_DISTANT = 3
+
+_IMPERATIVE_WORLD_RE = re.compile(
+    r"^\s*(?:echo[, ]+|please\s+|can you\s+)?(?:make it|turn it|set the|bring (?:back|a|the)|summon|unleash|start a|stop the|open the|close the|shut the|light the|ignite|put out|extinguish|trigger|launch|release the|cut the|call my horse|switch to)\b",
+    re.IGNORECASE,
+)
+
+
+class PrioritySlotPool:
+    """Shared dynamic slot pool (zero pre-reserved slots) backed by min-heap slot IDs & priority waiters."""
+
+    def __init__(self, max_slots: int) -> None:
+        self.max_slots = max(1, int(max_slots))
+        self._free: list[int] = list(range(self.max_slots))
+        heapq.heapify(self._free)
+        self._waiters: list[tuple[int, int, asyncio.Future[int]]] = []
+        self._seq = 0
+
+    def empty(self) -> bool:
+        return len(self._free) == 0
+
+    @property
+    def free_count(self) -> int:
+        return len(self._free)
+
+    def qsize(self) -> int:
+        return len(self._free)
+
+    def waiter_count(self) -> int:
+        return sum(1 for _, _, fut in self._waiters if not fut.done())
+
+    def acquire_nowait(self) -> int:
+        if not self._free:
+            raise asyncio.QueueEmpty("No free slots")
+        return heapq.heappop(self._free)
+
+    async def acquire(self, priority: int = PRIORITY_NEARBY) -> int:
+        if self._free:
+            return heapq.heappop(self._free)
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[int] = loop.create_future()
+        self._seq += 1
+        heapq.heappush(self._waiters, (int(priority), self._seq, fut))
+        try:
+            return await fut
+        except asyncio.CancelledError:
+            if fut.done() and not fut.cancelled():
+                self.release(fut.result())
+            raise
+
+    def release(self, slot_id: int) -> None:
+        while self._waiters:
+            _, _, fut = heapq.heappop(self._waiters)
+            if not fut.done():
+                fut.set_result(slot_id)
+                return
+        heapq.heappush(self._free, slot_id)
 
 
 class ParallelConversationScheduler:
@@ -50,18 +125,25 @@ class ParallelConversationScheduler:
         self.max_say_words = int(conv_cfg.get("max_say_words", 18))
         self.npc_cooldown_sec = float(conv_cfg.get("npc_cooldown_sec", 4.0))
 
-        self._slot_pool: asyncio.Queue[int] = asyncio.Queue()
-        for sid in range(self.max_slots):
-            self._slot_pool.put_nowait(sid)
+        self._slot_pool = PrioritySlotPool(self.max_slots)
 
         self._active_npcs: set[str] = set()
         self._last_npc_time: dict[str, float] = {}
         self._latest_request: dict[str, str] = {}
+        self._inflight_consider_tasks: dict[str, asyncio.Task] = {}
+        self._interrupted_npcs: set[str] = set()
+        self._active_player_npc: str | None = None
+        self._prewarm_last_time: dict[str, float] = {}
+        self._prewarm_tasks: set[asyncio.Task] = set()
+        self._player_spatial: PlayerSpatialTelemetry | None = None
+        self._prewarm_debounce_sec = 30.0
         self._event_log: list[dict] = []
         self.total_turns = 0
+        self.total_player_turns = 0
         self.fallback_turns = 0
         self.total_intentions = 0
         self.fallback_intentions = 0
+        self.total_prewarms = 0
         self.stale_canceled = 0
         self.dedup_skipped = 0
         self.active_conversations = 0
@@ -80,16 +162,123 @@ class ParallelConversationScheduler:
         return {
             "max_parallel_slots": self.max_slots,
             "free_slots": self._slot_pool.qsize(),
+            "waiting_requests": self._slot_pool.waiter_count(),
             "active_conversations": self.active_conversations,
+            "active_player_npc": self._active_player_npc,
+            "approaching_settlement": self._player_spatial.approaching_settlement if self._player_spatial else None,
+            "current_settlement": self._player_spatial.current_settlement if self._player_spatial else None,
             "active_npcs": sorted(self._active_npcs),
             "total_turns": self.total_turns,
+            "total_player_turns": self.total_player_turns,
             "total_intentions": self.total_intentions,
+            "total_prewarms": self.total_prewarms,
             "fallback_turns": self.fallback_turns,
             "fallback_intentions": self.fallback_intentions,
             "stale_canceled": self.stale_canceled,
             "dedup_skipped": self.dedup_skipped,
             "recent_events": self._event_log[-20:],
         }
+
+    def _priority_for_npc(self, npc_id: str) -> int:
+        sp = self._player_spatial
+        if not sp:
+            return PRIORITY_NEARBY
+        if npc_id == self._active_player_npc or npc_id == sp.focused_npc_id:
+            return PRIORITY_PLAYER
+        prof = self.profiles.get(npc_id)
+        if npc_id in sp.nearby_npc_ids or (prof and prof["settlement"] == sp.current_settlement):
+            return PRIORITY_NEARBY
+        return PRIORITY_DISTANT
+
+    def _cancel_consider_for_npc(self, npc_id: str) -> bool:
+        task = self._inflight_consider_tasks.pop(npc_id, None)
+        if task and not task.done():
+            self.stale_canceled += 1
+            task.cancel()
+            return True
+        return False
+
+    def update_player_spatial(self, telemetry: PlayerSpatialTelemetry) -> dict:
+        """Tracks player settlement & heading, cancels stale distant considers, and triggers KV pre-warming."""
+        prev_approaching = self._player_spatial.approaching_settlement if self._player_spatial else None
+        prev_current = self._player_spatial.current_settlement if self._player_spatial else None
+        self._player_spatial = telemetry
+
+        canceled: list[str] = []
+        scheduled_prewarm: list[str] = []
+
+        if telemetry.approaching_settlement and telemetry.approaching_settlement != prev_approaching:
+            departed = prev_current if (prev_current and prev_current != telemetry.approaching_settlement) else None
+            if departed:
+                for nid, task in list(self._inflight_consider_tasks.items()):
+                    prof = self.profiles.get(nid)
+                    if prof and prof["settlement"] == departed and nid not in telemetry.nearby_npc_ids and nid != self._active_player_npc:
+                        if self._cancel_consider_for_npc(nid):
+                            canceled.append(nid)
+            for nid in self.by_settlement.get(telemetry.approaching_settlement, []):
+                if self._schedule_prewarm(nid):
+                    scheduled_prewarm.append(nid)
+
+        return {
+            "current_settlement": telemetry.current_settlement,
+            "approaching_settlement": telemetry.approaching_settlement,
+            "canceled_stale": canceled,
+            "prewarm_scheduled": scheduled_prewarm,
+        }
+
+    def _schedule_prewarm(self, npc_id: str) -> bool:
+        if npc_id not in self.profiles or not hasattr(self.llm, "prewarm_prompt"):
+            return False
+        now = time.monotonic()
+        if now - self._prewarm_last_time.get(npc_id, -1e9) < self._prewarm_debounce_sec:
+            return False
+        if self._slot_pool.free_count < 2:
+            return False
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        self._prewarm_last_time[npc_id] = now
+        task = loop.create_task(self.prewarm_npc(npc_id))
+        self._prewarm_tasks.add(task)
+        task.add_done_callback(self._prewarm_tasks.discard)
+        return True
+
+    async def prewarm_npc(self, npc_id: str) -> float:
+        """Pre-warms an approaching NPC's bio/memory prefix into llama-server KV cache without blocking gameplay."""
+        if npc_id not in self.profiles or not hasattr(self.llm, "prewarm_prompt"):
+            return 0.0
+        if self._slot_pool.free_count < 2 or npc_id in self._active_npcs:
+            return 0.0
+        try:
+            slot_id = self._slot_pool.acquire_nowait()
+        except asyncio.QueueEmpty:
+            return 0.0
+        try:
+            speaker = self.profiles[npc_id]
+            state = self.memory.load(npc_id)
+            memories = self.memory.retrieve(npc_id, f"{speaker['trade']} {speaker['settlement']}", top_k=self.retrieve_top_k)
+            messages = build_prewarm_messages(speaker, state, memories)
+            latency_ms = await self.llm.prewarm_prompt(messages, id_slot=slot_id)
+            if latency_ms > 0.0:
+                self.total_prewarms += 1
+                self._log_event("prewarm", f"KV pre-warmed {speaker['name']}", npc_id, latency_ms)
+            return latency_ms
+        except asyncio.CancelledError:
+            raise
+        finally:
+            self._slot_pool.release(slot_id)
+
+    def end_player_conversation(self, npc_id: str | None = None) -> dict:
+        """Cleanly ends direct player dialogue focus so the NPC can resume autonomous life."""
+        ended = self._active_player_npc
+        if npc_id is None or self._active_player_npc == npc_id:
+            self._active_player_npc = None
+        if npc_id:
+            self._interrupted_npcs.discard(npc_id)
+        elif ended:
+            self._interrupted_npcs.discard(ended)
+        return {"ended_npc_id": ended, "active_player_npc": self._active_player_npc}
 
     def pick_pairs_for_event(self, payload: WorldEventPayload) -> list[tuple[str, str]]:
         """Select up to max_slots distinct NPC pairs respecting perception isolation (perceived_by)."""
@@ -145,12 +334,14 @@ class ParallelConversationScheduler:
             perception=perception,
         )
 
-        slot_id = await self._slot_pool.get()
+        slot_id = await self._slot_pool.acquire(priority=self._priority_for_npc(speaker_id))
         used_fallback = False
         try:
             t0 = time.perf_counter()
             try:
                 decision, latency_ms = await self.llm.generate_turn(messages)
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 logging.getLogger(__name__).warning("Fallback for %s (%s)", speaker_id, type(exc).__name__)
                 decision = deterministic_fallback_turn(speaker, event_desc, str(world_context.get("weather", "")))
@@ -158,7 +349,7 @@ class ParallelConversationScheduler:
                 used_fallback = True
                 self.fallback_turns += 1
         finally:
-            self._slot_pool.put_nowait(slot_id)
+            self._slot_pool.release(slot_id)
 
         # Sign-guard mood_delta against negative/positive emotion mismatch
         mood_delta = int(decision.mood_delta)
@@ -363,7 +554,7 @@ class ParallelConversationScheduler:
             await emit({"type":"travel_choice","npc_id":who,"request":data.get("request"),"action":"retry"})
             return
         self._active_npcs.add(who)
-        slot = self._slot_pool.get_nowait()
+        slot = self._slot_pool.acquire_nowait()
         try:
             options = ["stroll","return","rest"]
             context = {k:data.get(k) for k in ("hour","weather","waypoint","previous","legs","fatigue")}
@@ -376,7 +567,7 @@ class ParallelConversationScheduler:
         except Exception:
             logging.getLogger(__name__).exception("Travel decision unavailable for %s", who)
         finally:
-            self._slot_pool.put_nowait(slot)
+            self._slot_pool.release(slot)
             self._active_npcs.discard(who)
 
     async def consider(self, data: dict, emit: EventCallback) -> None:
@@ -393,6 +584,11 @@ class ParallelConversationScheduler:
         if who in self._active_npcs or self._slot_pool.empty():
             self.dedup_skipped += 1
             return
+        # Lighter rate for distant settlements when player telemetry is active so far hamlets stay alive without flooding slots
+        if self._player_spatial and self._priority_for_npc(who) == PRIORITY_DISTANT:
+            if (time.monotonic() - self._last_npc_time.get(who, -1e9)) < (self.npc_cooldown_sec * 2.0):
+                self.dedup_skipped += 1
+                return
 
         req_id = str(merged.get("request") or uuid.uuid4().hex[:10])
         self._latest_request[who] = req_id
@@ -401,7 +597,10 @@ class ParallelConversationScheduler:
             peer = None
 
         self._active_npcs.add(who)
-        slot = self._slot_pool.get_nowait()
+        slot = self._slot_pool.acquire_nowait()
+        cur_task = asyncio.current_task()
+        if cur_task is not None:
+            self._inflight_consider_tasks[who] = cur_task
         try:
             profile = self.profiles[who]
             state = self.memory.load(who)
@@ -464,6 +663,8 @@ class ParallelConversationScheduler:
             t0 = time.perf_counter()
             try:
                 choice, latency_ms = await self.llm.generate_turn(messages, choices=options)
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 self.fallback_intentions += 1
                 latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -514,11 +715,15 @@ class ParallelConversationScheduler:
                 "request": req_id,
                 "latency_ms": round(latency_ms, 1),
             })
+        except asyncio.CancelledError:
+            self._log_event("consider_canceled", f"Canceled stale intention for {who}", who)
         except Exception:
             logging.getLogger(__name__).exception("No intention for %s", who)
         finally:
+            if self._inflight_consider_tasks.get(who) is cur_task:
+                self._inflight_consider_tasks.pop(who, None)
             self._active_npcs.discard(who)
-            self._slot_pool.put_nowait(slot)
+            self._slot_pool.release(slot)
             await emit({"type": "considered", "npc_id": who, "request": req_id})
 
     def report_action_outcome(self, report: ActionOutcomeReport) -> dict | None:
@@ -598,6 +803,9 @@ class ParallelConversationScheduler:
         outcome_payload: dict | None = None
         try:
             for i in range(n_turns):
+                if any(gid in self._interrupted_npcs for gid in group):
+                    self._log_event("conversation_interrupted", f"Interrupted {conv_id} for player", group[0])
+                    break
                 speaker_id = group[i % len(group)]
                 partner_id = group[(i + 1) % len(group)]
                 evt = await self.run_turn(
@@ -691,6 +899,7 @@ class ParallelConversationScheduler:
         finally:
             for gid in group:
                 self._active_npcs.discard(gid)
+                self._interrupted_npcs.discard(gid)
             self.active_conversations = max(0, self.active_conversations - 1)
             if emit is not None:
                 await emit({
@@ -705,6 +914,209 @@ class ParallelConversationScheduler:
             "lines": lines,
             "outcome": outcome_payload,
         }
+
+    async def run_player_turn(
+        self,
+        req: PlayerSpeakRequest,
+        emit: EventCallback | None = None,
+    ) -> PlayerReplyEvent:
+        """Handles direct face-to-face player speech using priority slot, fast schema, and silent overhearing."""
+        if req.npc_id not in self.profiles:
+            raise ValueError(f"Unknown NPC '{req.npc_id}'")
+        speaker = self.profiles[req.npc_id]
+        conv_id = req.conversation_id or f"player_{uuid.uuid4().hex[:8]}"
+
+        self._active_player_npc = req.npc_id
+        self._cancel_consider_for_npc(req.npc_id)
+        if req.npc_id in self._active_npcs:
+            self._interrupted_npcs.add(req.npc_id)
+
+        state = self.memory.load(req.npc_id)
+        memories = self.memory.retrieve(req.npc_id, req.transcript, top_k=self.retrieve_top_k)
+        world_ctx = {
+            "weather": req.weather,
+            "hour": req.hour,
+            "season": req.season,
+            "mood_score": req.mood_score,
+        }
+        messages = build_player_speak_messages(
+            speaker=speaker,
+            speaker_state=state,
+            retrieved_memories=memories,
+            transcript=req.transcript,
+            world_context=world_ctx,
+            perception=req.perception,
+        )
+
+        slot_id = await self._slot_pool.acquire(priority=PRIORITY_PLAYER)
+        used_fallback = False
+        try:
+            t0 = time.perf_counter()
+            try:
+                if hasattr(self.llm, "generate_player_turn"):
+                    decision, latency_ms = await self.llm.generate_player_turn(messages, id_slot=slot_id)
+                else:
+                    raw_dec, latency_ms = await self.llm.generate_turn(messages)
+                    from engine.schemas import PlayerReplyDecision
+                    allowed_pa = {"none", "follow_player", "point", "wave", "trade", "help", "share_food", "shelter", "inspect", "leave", "work", "stroll"}
+                    pa = raw_dec.action if raw_dec.action in allowed_pa else "none"
+                    decision = PlayerReplyDecision(
+                        say=raw_dec.say, emotion=raw_dec.emotion, gesture=raw_dec.gesture,
+                        action=pa, target_location=raw_dec.target_location,
+                        mood_delta=raw_dec.mood_delta, memory_note=raw_dec.memory_note,
+                    )
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logging.getLogger(__name__).warning("Player turn fallback for %s (%s)", req.npc_id, type(exc).__name__)
+                decision = deterministic_fallback_player_reply(speaker, req.transcript, req.weather)
+                latency_ms = (time.perf_counter() - t0) * 1000.0
+                used_fallback = True
+                self.fallback_turns += 1
+        finally:
+            self._slot_pool.release(slot_id)
+
+        mood_delta = int(decision.mood_delta)
+        if decision.emotion in ("scared", "annoyed", "wary", "urgent", "sad", "jealous") and mood_delta > 0:
+            mood_delta = -min(mood_delta, 15)
+        elif decision.emotion in ("happy", "proud") and mood_delta < 0:
+            mood_delta = abs(mood_delta)
+
+        say = clamp_bubble_line(decision.say, max_words=self.max_say_words)
+        updated = self.memory.append_memory(
+            npc_id=req.npc_id,
+            text=decision.memory_note or f'Traveler said: "{req.transcript[:80]}". Replied: {say}',
+            emotion=decision.emotion,
+            action=decision.action if decision.action in ("wave", "trade", "help", "share_food", "shelter", "inspect", "leave", "work", "stroll") else "talk",
+            location=decision.target_location,
+            mood_delta=mood_delta,
+            source="player_dialogue",
+            source_type="player_dialogue",
+            confidence=1.0,
+            importance=0.65,
+            valence=max(-1.0, min(1.0, mood_delta / 20.0)),
+        )
+
+        # Silent overhearing: nearby NPCs record what they heard in memory without LLM/TTS calls.
+        overheard_by: list[str] = []
+        for oid in dict.fromkeys(req.overhearing_npc_ids):
+            if oid == req.npc_id or oid not in self.profiles:
+                continue
+            self.memory.append_memory(
+                npc_id=oid,
+                text=f'Overheard traveler tell {speaker["name"]}: "{req.transcript[:80]}"',
+                emotion="curious",
+                action="talk",
+                location=speaker["settlement"].lower().replace(" ", "_"),
+                mood_delta=0,
+                partner_id=req.npc_id,
+                source="overheard",
+                source_type="overheard",
+                confidence=0.92,
+                importance=0.45,
+                valence=0.0,
+                origin_npc=req.npc_id,
+            )
+            overheard_by.append(oid)
+
+        self._last_npc_time[req.npc_id] = time.monotonic()
+        self.total_player_turns += 1
+        self._log_event("player_turn", f"Traveler -> {speaker['name']}: {say[:48]}", req.npc_id, latency_ms)
+
+        evt = PlayerReplyEvent(
+            conversation_id=conv_id,
+            npc_id=req.npc_id,
+            npc_name=speaker["name"],
+            settlement=speaker["settlement"],
+            trade=speaker["trade"],
+            transcript=req.transcript,
+            say=say,
+            emotion=decision.emotion,
+            gesture=decision.gesture,
+            action=decision.action,
+            target_location=decision.target_location,
+            mood_score=updated["mood_score"],
+            mood_delta=mood_delta,
+            memory_note=decision.memory_note,
+            overheard_by=overheard_by,
+            latency_ms=round(latency_ms, 1),
+            used_fallback=used_fallback,
+            slot_id=slot_id,
+        )
+        if emit is not None:
+            await emit(evt.model_dump())
+        return evt
+
+    async def classify_voice_route(self, req: VoiceRouteRequest) -> VoiceRouteDecision:
+        """Hybrid voice route classifier: locked NPC fast path, LLM disambiguation, heuristic fallback."""
+        if req.locked_npc_id and req.locked_npc_id in self.profiles:
+            return VoiceRouteDecision(
+                route="npc",
+                confidence=1.0,
+                reason="Manual lock active on focused NPC.",
+                target_npc_id=req.locked_npc_id,
+                latency_ms=0.0,
+                used_fallback=False,
+            )
+
+        target_npc = req.active_conversation_npc_id or req.focused_npc_id
+        npc_name = req.focused_npc_name
+        if not npc_name and target_npc and target_npc in self.profiles:
+            npc_name = self.profiles[target_npc]["name"]
+
+        messages = build_voice_route_messages(
+            transcript=req.transcript,
+            focused_npc_name=npc_name,
+            focused_npc_distance=req.focused_npc_distance,
+            facing_dot=req.facing_dot,
+            active_conversation_npc_id=req.active_conversation_npc_id,
+            weather=req.weather,
+        )
+
+        slot_id = await self._slot_pool.acquire(priority=PRIORITY_PLAYER)
+        t0 = time.perf_counter()
+        try:
+            if hasattr(self.llm, "classify_voice_route"):
+                raw, latency_ms = await self.llm.classify_voice_route(messages, id_slot=slot_id)
+                route = "npc" if raw.get("route") == "npc" else "world"
+                if route == "npc" and not target_npc:
+                    route = "world"
+                return VoiceRouteDecision(
+                    route=route,
+                    confidence=float(raw.get("confidence", 0.75)),
+                    reason=str(raw.get("reason", ""))[:90],
+                    target_npc_id=target_npc if route == "npc" else None,
+                    latency_ms=round(latency_ms, 1),
+                    used_fallback=False,
+                )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+        finally:
+            self._slot_pool.release(slot_id)
+
+        # Deterministic fallback when LLM offline or mock client omits classify_voice_route
+        text = (req.transcript or "").strip()
+        is_cmd = bool(_IMPERATIVE_WORLD_RE.search(text))
+        is_question = "?" in text or bool(re.match(r"^\s*(how|what|who|where|when|why|is|are|do|does|did|have|hi|hello|hey|good)\b", text, re.I))
+        if is_cmd and not is_question:
+            route = "world"
+            reason = "Fallback: imperative world command phrasing."
+        elif target_npc and (is_question or req.active_conversation_npc_id or (req.focused_npc_distance is not None and req.focused_npc_distance <= 6.0 and (req.facing_dot or 0.0) >= 0.45)):
+            route = "npc"
+            reason = "Fallback: conversational phrasing near faced/active NPC."
+        else:
+            route = "world"
+            reason = "Fallback: no strong NPC target or conversational cue."
+        return VoiceRouteDecision(
+            route=route,
+            confidence=0.65,
+            reason=reason,
+            target_npc_id=target_npc if route == "npc" else None,
+            latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+            used_fallback=True,
+        )
 
     async def dispatch_world_event(
         self,

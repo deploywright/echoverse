@@ -38,6 +38,28 @@ INTENTION_SYSTEM_PREFIX = (
     "'memory_note' is a short first-person intention (NOT a completed deed)."
 )
 
+PLAYER_DIALOGUE_SYSTEM_PREFIX = (
+    "You are an 1800s alpine village resident in Echoverse speaking face-to-face with the traveler. "
+    "Respond strictly as compact JSON matching the required schema with NO prose or chain-of-thought. "
+    "Rules:\n"
+    "- 'say': one natural, vivid, in-character spoken reply (max 16 words) directly answering the traveler.\n"
+    "- React ONLY to what you perceive, remember, and what the traveler just said.\n"
+    "- 'emotion': calm, curious, happy, wary, urgent, scared, annoyed, sad, proud, or jealous.\n"
+    "- 'gesture': none, nod, wave, point, shrug, look_sky, carry, shield_face, laugh, sit, eat, or drink.\n"
+    "- 'action': none (usually stay and converse), follow_player, point, wave, trade, help, share_food, shelter, inspect, leave, work, or stroll.\n"
+    "- 'target_location': usually 'stay', or a specific village spot if moving.\n"
+    "- 'mood_delta': signed integer -25..25.\n"
+    "- 'memory_note': one short factual sentence (max 14 words) summarizing what the traveler said or asked."
+)
+
+VOICE_ROUTE_SYSTEM_PREFIX = (
+    "Classify a spoken utterance in a 3D village game as either 'npc' (talking TO a nearby villager: "
+    "questions, greetings, opinions, casual remarks, requests meant for a villager) or 'world' "
+    "(commanding the valley environment/companion to change weather, time, season, fire, water gate, "
+    "rockfall, lights, or recall the horse). "
+    "Return ONLY JSON matching the schema with route, confidence (0..1), and short reason."
+)
+
 
 def summarize_traits(traits: dict) -> str:
     if not traits:
@@ -170,6 +192,86 @@ def build_intention_messages(
     return [
         {"role": "system", "content": INTENTION_SYSTEM_PREFIX},
         {"role": "user", "content": user},
+    ]
+
+
+def build_player_speak_messages(
+    speaker: dict,
+    speaker_state: dict,
+    retrieved_memories: list[str],
+    transcript: str,
+    world_context: dict,
+    perception: dict | None = None,
+) -> list[dict]:
+    traits = speaker_state.get("traits") or speaker.get("traits", {})
+    concerns = "; ".join(speaker.get("concerns", []))
+    mem_block = "\n".join(f"- {m}" for m in retrieved_memories) if retrieved_memories else "- None yet."
+    user_parts = [
+        f"YOU: {speaker['name']} ({speaker['trade']}, {speaker['settlement']}, age {speaker['age']}).",
+        f"PERSONALITY: {speaker['personality']}. TRAITS: {summarize_traits(traits)}. VOICE: {speaker['speech_style']}.",
+        f"BIO: {speaker['bio']}",
+        f"GOAL: {speaker_state.get('life_goal', speaker.get('life_goal', ''))} | CONCERNS: {concerns}.",
+        f"YOUR MOOD: {speaker_state.get('mood_score', 0)}/100 | CURRENT: {speaker_state.get('current_action', 'work')} @ {speaker_state.get('current_location', 'stall')}.",
+        f"PERCEIVED NOW: {format_perception(perception)}",
+        f"RELEVANT MEMORIES:\n{mem_block}",
+        (
+            f"WORLD: weather={world_context.get('weather', 'Clear')}, "
+            f"hour={world_context.get('hour', 12.0):.1f}, "
+            f"season={world_context.get('season', 'Spring')}, "
+            f"valley_mood={world_context.get('mood_score', 0)}."
+        ),
+        f'TRAVELER JUST SAID TO YOU: "{transcript.strip()}"',
+    ]
+    return [
+        {"role": "system", "content": PLAYER_DIALOGUE_SYSTEM_PREFIX},
+        {"role": "user", "content": "\n".join(user_parts)},
+    ]
+
+
+def build_prewarm_messages(
+    speaker: dict,
+    speaker_state: dict,
+    retrieved_memories: list[str],
+) -> list[dict]:
+    """Builds the reusable prefix (invariant rules + NPC bio + memories) for KV-cache pre-warming."""
+    traits = speaker_state.get("traits") or speaker.get("traits", {})
+    concerns = "; ".join(speaker.get("concerns", []))
+    mem_block = "\n".join(f"- {m}" for m in retrieved_memories) if retrieved_memories else "- None yet."
+    user_parts = [
+        f"YOU: {speaker['name']} ({speaker['trade']}, {speaker['settlement']}, age {speaker['age']}).",
+        f"PERSONALITY: {speaker['personality']}. TRAITS: {summarize_traits(traits)}. VOICE: {speaker['speech_style']}.",
+        f"BIO: {speaker['bio']}",
+        f"GOAL: {speaker_state.get('life_goal', speaker.get('life_goal', ''))} | CONCERNS: {concerns}.",
+        f"YOUR MOOD: {speaker_state.get('mood_score', 0)}/100 | CURRENT: {speaker_state.get('current_action', 'work')} @ {speaker_state.get('current_location', 'stall')}.",
+        f"RELEVANT MEMORIES:\n{mem_block}",
+    ]
+    return [
+        {"role": "system", "content": PLAYER_DIALOGUE_SYSTEM_PREFIX},
+        {"role": "user", "content": "\n".join(user_parts)},
+    ]
+
+
+def build_voice_route_messages(
+    transcript: str,
+    focused_npc_name: str | None = None,
+    focused_npc_distance: float | None = None,
+    facing_dot: float | None = None,
+    active_conversation_npc_id: str | None = None,
+    weather: str = "Clear",
+) -> list[dict]:
+    ctx_parts = [
+        f'UTTERANCE: "{transcript.strip()}"',
+        f"CURRENT WEATHER: {weather}",
+        f"NEARBY FACED NPC: {focused_npc_name or 'none'}",
+    ]
+    if focused_npc_distance is not None:
+        ctx_parts.append(f"DISTANCE TO NPC: {focused_npc_distance:.1f}m")
+    if facing_dot is not None:
+        ctx_parts.append(f"FACING DOT (-1..1): {facing_dot:.2f}")
+    ctx_parts.append(f"IN ACTIVE NPC CHAT: {'yes' if active_conversation_npc_id else 'no'}")
+    return [
+        {"role": "system", "content": VOICE_ROUTE_SYSTEM_PREFIX},
+        {"role": "user", "content": "\n".join(ctx_parts)},
     ]
 
 

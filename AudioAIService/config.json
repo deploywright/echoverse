@@ -18,6 +18,10 @@
     "min_intent_confidence": 0.42,
     "echo_guard_margin": 0.14,
     "global_event_cooldown_sec": 1.2,
+    "npc_service_url": "http://127.0.0.1:8766",
+    "tier2_timeout_sec": 1.5,
+    "npc_max_distance_m": 7.0,
+    "npc_min_facing_dot": 0.40,
     "allowlist": [
       "weather.set_preset",
       "weather.set_rain",

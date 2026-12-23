@@ -25,7 +25,7 @@ SpeedModeType = Literal["idle", "walk", "hurry", "run"]
 GestureType = Literal["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face", "laugh", "sit", "eat", "drink"]
 MemorySourceType = Literal[
     "seed", "direct_observation", "rumor", "conversation", "player_action",
-    "natural_event", "outcome", "lesson", "encounter",
+    "natural_event", "outcome", "lesson", "encounter", "overheard", "player_dialogue",
 ]
 
 ALL_ACTIONS: list[str] = [
@@ -237,3 +237,126 @@ class NPCLineEvent(BaseModel):
     used_fallback: bool = False
     slot_id: int = 0
     event_context: str = ""
+
+
+PlayerActionType = Literal[
+    "none", "follow_player", "point", "wave", "trade", "help",
+    "share_food", "shelter", "inspect", "leave", "work", "stroll",
+]
+
+PLAYER_REPLY_JSON_SCHEMA: dict = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "say": {"type": "string", "maxLength": 140},
+        "emotion": {
+            "type": "string",
+            "enum": ["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed", "sad", "proud", "jealous"],
+        },
+        "gesture": {
+            "type": "string",
+            "enum": ["none", "nod", "wave", "point", "shrug", "look_sky", "carry", "shield_face", "laugh", "sit", "eat", "drink"],
+        },
+        "action": {
+            "type": "string",
+            "enum": [
+                "none", "follow_player", "point", "wave", "trade", "help",
+                "share_food", "shelter", "inspect", "leave", "work", "stroll",
+            ],
+        },
+        "target_location": {
+            "type": "string",
+            "enum": [
+                "stall", "awning", "square", "home", "windmill", "orchard", "well", "bridge",
+                "stay", "river", "road", "garden", "fire", "woods", "inn", "forge", "bakery", "dock",
+            ],
+        },
+        "mood_delta": {"type": "integer", "minimum": -25, "maximum": 25},
+        "memory_note": {"type": "string", "maxLength": 110},
+    },
+    "required": ["say", "emotion", "gesture", "action", "target_location", "mood_delta", "memory_note"],
+}
+
+VOICE_ROUTE_JSON_SCHEMA: dict = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "route": {"type": "string", "enum": ["npc", "world"]},
+        "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+        "reason": {"type": "string", "maxLength": 90},
+    },
+    "required": ["route", "confidence", "reason"],
+}
+
+
+class PlayerSpatialTelemetry(BaseModel):
+    current_settlement: str | None = None
+    approaching_settlement: str | None = None
+    nearby_npc_ids: list[str] = Field(default_factory=list)
+    focused_npc_id: str | None = None
+    position: list[float] | None = None
+    forward: list[float] | None = None
+
+
+class PlayerSpeakRequest(BaseModel):
+    npc_id: str
+    transcript: str
+    conversation_id: str | None = None
+    weather: str = "Clear"
+    hour: float = 12.0
+    season: str = "Spring"
+    mood_score: int = 0
+    perception: dict | None = None
+    overhearing_npc_ids: list[str] = Field(default_factory=list)
+
+
+class PlayerReplyDecision(BaseModel):
+    say: str = ""
+    emotion: EmotionType = "calm"
+    gesture: GestureType = "nod"
+    action: PlayerActionType = "none"
+    target_location: TargetLocationType = "stay"
+    mood_delta: int = Field(default=0, ge=-25, le=25)
+    memory_note: str = ""
+
+
+class PlayerReplyEvent(BaseModel):
+    type: Literal["player_reply"] = "player_reply"
+    conversation_id: str
+    npc_id: str
+    npc_name: str
+    settlement: str
+    trade: str
+    transcript: str
+    say: str
+    emotion: EmotionType = "calm"
+    gesture: GestureType = "nod"
+    action: PlayerActionType = "none"
+    target_location: TargetLocationType = "stay"
+    mood_score: int = 0
+    mood_delta: int = 0
+    memory_note: str = ""
+    overheard_by: list[str] = Field(default_factory=list)
+    latency_ms: float = 0.0
+    used_fallback: bool = False
+    slot_id: int = 0
+
+
+class VoiceRouteRequest(BaseModel):
+    transcript: str
+    focused_npc_id: str | None = None
+    focused_npc_name: str | None = None
+    focused_npc_distance: float | None = None
+    facing_dot: float | None = None
+    active_conversation_npc_id: str | None = None
+    locked_npc_id: str | None = None
+    weather: str = "Clear"
+
+
+class VoiceRouteDecision(BaseModel):
+    route: Literal["npc", "world"]
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    reason: str = ""
+    target_npc_id: str | None = None
+    latency_ms: float = 0.0
+    used_fallback: bool = False

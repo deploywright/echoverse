@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from ears.audio_ingest import MicrophoneStream, list_input_devices, load_audio_file, play_audio_async
 from ears.dsp_features import EnergyVAD, compute_level, detect_fast_cue, estimate_tone
 from ears.nonverbal_tagger import YAMNetTagger
-from ears.router import DecisionRouter, SoundDecision
+from ears.router import DecisionRouter, SoundDecision, VoiceContext
 from ears.speech_intent import MiniLMIntentMatcher, WhisperSTT
 
 ROOT = Path(__file__).resolve().parent
@@ -98,6 +98,7 @@ class AudioAIEngine:
                 "whisper_device": self.whisper.device_used if self.whisper else None,
             },
             "model_errors": self.model_errors,
+            "voice_context": self.router.get_voice_context(),
             "presets": self.list_presets(),
         }
 
@@ -166,7 +167,7 @@ class AudioAIEngine:
                     language=det_lang,
                 )
                 # If speech matcher ignored it, still check non-verbal cues (e.g., loud clap/laugh with speech)
-                if sp_dec.applied or sp_dec.label != "ignore_chatter":
+                if sp_dec.applied or sp_dec.route == "npc" or sp_dec.label != "ignore_chatter":
                     return sp_dec
 
         decision = self.router.route_nonverbal(tags, source=source, latency_ms=nv_ms, tone=tone, dsp_cue=dsp_cue, now=now)
@@ -187,9 +188,20 @@ class AnalyzeFileRequest(BaseModel):
     play_audio: bool = False
 
 
+class VoiceContextRequest(BaseModel):
+    focused_npc_id: str | None = None
+    focused_npc_name: str | None = None
+    focused_npc_distance: float | None = None
+    facing_dot: float | None = None
+    active_conversation_npc_id: str | None = None
+    locked_npc_id: str | None = None
+    weather: str = "Clear"
+
+
 class AnalyzeTextRequest(BaseModel):
     text: str
     loudness: str = "normal"
+    voice_context: VoiceContextRequest | None = None
 
 
 class SensitivityRequest(BaseModel):
@@ -333,8 +345,17 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
             "whisper_model": cfg.get("models", {}).get("whisper_model", "base.en"),
             "whisper_device": getattr(engine.whisper, "device_used", "none") if engine.whisper else "none",
             "selected_device": mic.device,
+            "voice_context": engine.router.get_voice_context(),
             "clients": len(clients),
         }
+
+    @app.get("/voice_context")
+    def get_voice_context() -> dict[str, Any]:
+        return engine.router.get_voice_context()
+
+    @app.post("/voice_context")
+    def post_voice_context(req: VoiceContextRequest) -> dict[str, Any]:
+        return engine.router.set_voice_context(req.model_dump())
 
     @app.post("/analyze_text")
     async def analyze_text_endpoint(req: AnalyzeTextRequest) -> dict[str, Any]:
@@ -342,13 +363,16 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
         intent_key, conf = ("ignore_chatter", 0.0)
         if engine.intent_matcher is not None:
             intent_key, conf, _top, _ms = await asyncio.to_thread(engine.intent_matcher.match, req.text)
-        dec = engine.router.route_speech(
+        vc = VoiceContext(**req.voice_context.model_dump()) if req.voice_context is not None else None
+        dec = await asyncio.to_thread(
+            engine.router.route_speech,
             transcript=req.text,
             intent_key=intent_key,
             confidence=conf,
             source="text",
             latency_ms=(time.perf_counter() - t0) * 1000.0,
             tone={"loudness": req.loudness},
+            voice_context=vc,
         )
         await broadcast(dec.to_dict())
         return dec.to_dict()
@@ -407,6 +431,10 @@ def create_app(config: dict | None = None, load_models: bool = True) -> FastAPI:
                         await broadcast(res["event"])
                     else:
                         await ws.send_text(json.dumps({"type": "error", "message": f"Unknown preset '{clip_id}'"}))
+                elif msg_type == "set_voice_context":
+                    updated = engine.router.set_voice_context(data.get("payload", data))
+                    if data.get("ack"):
+                        await ws.send_json({"type": "voice_context_updated", "voice_context": updated})
                 elif msg_type == "ping":
                     await ws.send_text(json.dumps({"type": "pong", "mood_score": engine.router.mood_score}))
         except WebSocketDisconnect:

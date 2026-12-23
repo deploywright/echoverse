@@ -1,4 +1,4 @@
-"""Download zero-VRAM CPU embedding model (all-MiniLM-L6-v2 quantized ONNX) for NPC memory retrieval."""
+"""Download zero-VRAM CPU models for NPCAIService: MiniLM ONNX embedder and Piper ONNX English voices."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent
 MODELS_DIR = ROOT / "models" / "minilm"
+PIPER_DIR = ROOT / "models" / "piper"
 REPO_ROOT = ROOT.parent
 AUDIO_MINILM_DIR = REPO_ROOT / "AudioAIService" / "models" / "minilm"
 
@@ -19,21 +20,31 @@ FILES = [
     ("special_tokens_map.json", "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/special_tokens_map.json"),
 ]
 
+# Permissively licensed English Piper voices (CC0 / CC BY 4.0)
+PIPER_FILES = [
+    ("en_US-joe-medium.onnx", "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/joe/medium/en_US-joe-medium.onnx"),
+    ("en_US-joe-medium.onnx.json", "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/joe/medium/en_US-joe-medium.onnx.json"),
+    ("en_GB-alba-medium.onnx", "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx"),
+    ("en_GB-alba-medium.onnx.json", "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx.json"),
+]
 
-def ensure_file(rel: str, url: str) -> None:
-    dest = MODELS_DIR / rel
+
+def ensure_file(dest_dir: Path, rel: str, url: str, sibling_dir: Path | None = None) -> None:
+    dest = dest_dir / rel
     os.makedirs(dest.parent, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 1000:
-        print(f"  [SKIP] {rel} ({dest.stat().st_size / 1024:.0f} KB)")
+    min_bytes = 100 if dest.suffix == ".json" else 1000
+    if dest.exists() and dest.stat().st_size > min_bytes:
+        print(f"  [SKIP] {dest.relative_to(ROOT)} ({dest.stat().st_size / 1024:.0f} KB)")
         return
 
-    sibling = AUDIO_MINILM_DIR / rel
-    if sibling.exists() and sibling.stat().st_size > 1000:
-        shutil.copy2(sibling, dest)
-        print(f"  [COPY] {rel} from sibling cache ({dest.stat().st_size / 1024:.0f} KB)")
-        return
+    if sibling_dir is not None:
+        sibling = sibling_dir / rel
+        if sibling.exists() and sibling.stat().st_size > min_bytes:
+            shutil.copy2(sibling, dest)
+            print(f"  [COPY] {dest.relative_to(ROOT)} from sibling cache ({dest.stat().st_size / 1024:.0f} KB)")
+            return
 
-    print(f"  [GET]  {rel} ...")
+    print(f"  [GET]  {dest.relative_to(ROOT)} ...")
     tmp = dest.with_suffix(dest.suffix + ".part")
     with requests.get(url, stream=True, timeout=60, headers={"User-Agent": "EchoverseNPCAI/1.0"}) as r:
         r.raise_for_status()
@@ -42,13 +53,15 @@ def ensure_file(rel: str, url: str) -> None:
                 if chunk:
                     f.write(chunk)
     tmp.replace(dest)
-    print(f"  [OK]   {rel} ({dest.stat().st_size / 1024 / 1024:.2f} MB)")
+    print(f"  [OK]   {dest.relative_to(ROOT)} ({dest.stat().st_size / 1024 / 1024:.2f} MB)")
 
 
 def main() -> None:
     for rel, url in FILES:
-        ensure_file(rel, url)
-    print("NPCAIService MiniLM ONNX ready.")
+        ensure_file(MODELS_DIR, rel, url, sibling_dir=AUDIO_MINILM_DIR)
+    for rel, url in PIPER_FILES:
+        ensure_file(PIPER_DIR, rel, url)
+    print("NPCAIService MiniLM ONNX + Piper ONNX voices ready.")
 
 
 if __name__ == "__main__":

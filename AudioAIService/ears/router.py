@@ -2,17 +2,73 @@
 
 from __future__ import annotations
 
+import json
 import time
+import urllib.request
 from dataclasses import dataclass, field
-
+from typing import Callable
 
 from ears.nlu import SemanticNLU
+
+
+@dataclass
+class VoiceContext:
+    """Spatial & focus context sent from Unity for smart Echo-vs-NPC voice routing."""
+    focused_npc_id: str | None = None
+    focused_npc_name: str | None = None
+    focused_npc_distance: float | None = None
+    facing_dot: float | None = None
+    active_conversation_npc_id: str | None = None
+    locked_npc_id: str | None = None
+    weather: str = "Clear"
+    updated_at: float = 0.0
+
+    def is_fresh(self, now: float, max_age_sec: float = 30.0) -> bool:
+        if self.updated_at <= 0.0:
+            return True
+        return (now - self.updated_at) <= max_age_sec
+
+    def effective_target_npc(
+        self,
+        now: float,
+        max_age_sec: float = 30.0,
+        max_distance_m: float = 7.0,
+        min_facing_dot: float = 0.40,
+    ) -> str | None:
+        if not self.is_fresh(now, max_age_sec=max_age_sec):
+            return None
+        if self.locked_npc_id:
+            return self.locked_npc_id
+        if self.active_conversation_npc_id:
+            return self.active_conversation_npc_id
+        if self.focused_npc_id:
+            dist_ok = self.focused_npc_distance is None or self.focused_npc_distance <= max_distance_m
+            dot_ok = self.facing_dot is None or self.facing_dot >= min_facing_dot
+            if dist_ok and dot_ok:
+                return self.focused_npc_id
+        return None
+
+    def to_dict(self) -> dict:
+        return {
+            "focused_npc_id": self.focused_npc_id,
+            "focused_npc_name": self.focused_npc_name,
+            "focused_npc_distance": self.focused_npc_distance,
+            "facing_dot": self.facing_dot,
+            "active_conversation_npc_id": self.active_conversation_npc_id,
+            "locked_npc_id": self.locked_npc_id,
+            "weather": self.weather,
+            "updated_at": round(self.updated_at, 3),
+        }
+
 
 @dataclass
 class SoundDecision:
     type: str = "sound_event"
     source: str = "mic"
     track: str = "nonverbal"  # nonverbal | speech | silence | dsp
+    route: str = "world"  # world | npc | ignore
+    target_npc_id: str | None = None
+    route_reason: str = ""
     label: str = "ignore"
     transcript: str = ""
     language: str = "en"
@@ -34,6 +90,9 @@ class SoundDecision:
             "type": self.type,
             "source": self.source,
             "track": self.track,
+            "route": self.route,
+            "target_npc_id": self.target_npc_id,
+            "route_reason": self.route_reason,
             "label": self.label,
             "transcript": self.transcript,
             "language": self.language,
@@ -53,23 +112,94 @@ class SoundDecision:
 
 
 class DecisionRouter:
-    """Applies allowlist filtering, thresholds, cooldowns, and persistent mood (-100..+100)."""
+    """Applies allowlist filtering, thresholds, cooldowns, voice context routing, and persistent mood (-100..+100)."""
 
-    def __init__(self, config: dict) -> None:
+    def __init__(self, config: dict, route_classifier: Callable[[dict], dict] | None = None) -> None:
         self.config = config
         routing = config.get("routing", {})
         self.allowlist = set(routing.get("allowlist", []))
         self.min_nonverbal_conf = float(routing.get("min_nonverbal_confidence", 0.30))
         self.min_intent_conf = float(routing.get("min_intent_confidence", 0.42))
         self.global_cooldown_sec = float(routing.get("global_event_cooldown_sec", 1.2))
+        self.npc_service_url = str(routing.get("npc_service_url", "http://127.0.0.1:8766")).rstrip("/")
+        self.tier2_timeout_sec = float(routing.get("tier2_timeout_sec", 1.5))
+        self.npc_max_distance_m = float(routing.get("npc_max_distance_m", 7.0))
+        self.npc_min_facing_dot = float(routing.get("npc_min_facing_dot", 0.40))
         self.nonverbal_mappings = config.get("nonverbal_mappings", {})
         self.ignored_labels = set(l.lower() for l in config.get("ignored_yamnet_labels", []))
         self.speech_intents = config.get("speech_intents", {})
 
         self.mood_score = 0
         self.nlu = SemanticNLU(self.allowlist)
+        self.voice_context = VoiceContext()
+        self.route_classifier = route_classifier
         self._last_global_time = -1e9
         self._last_key_time: dict[str, float] = {}
+
+    def set_voice_context(self, ctx: VoiceContext | dict, now: float | None = None) -> dict:
+        ts = time.monotonic() if now is None else now
+        if isinstance(ctx, VoiceContext):
+            self.voice_context = VoiceContext(
+                focused_npc_id=ctx.focused_npc_id,
+                focused_npc_name=ctx.focused_npc_name,
+                focused_npc_distance=ctx.focused_npc_distance,
+                facing_dot=ctx.facing_dot,
+                active_conversation_npc_id=ctx.active_conversation_npc_id,
+                locked_npc_id=ctx.locked_npc_id,
+                weather=ctx.weather or "Clear",
+                updated_at=ts if ctx.updated_at <= 0.0 else ctx.updated_at,
+            )
+        else:
+            self.voice_context = VoiceContext(
+                focused_npc_id=ctx.get("focused_npc_id"),
+                focused_npc_name=ctx.get("focused_npc_name"),
+                focused_npc_distance=ctx.get("focused_npc_distance"),
+                facing_dot=ctx.get("facing_dot"),
+                active_conversation_npc_id=ctx.get("active_conversation_npc_id"),
+                locked_npc_id=ctx.get("locked_npc_id"),
+                weather=str(ctx.get("weather") or "Clear"),
+                updated_at=ts,
+            )
+        return self.voice_context.to_dict()
+
+    def get_voice_context(self) -> dict:
+        return self.voice_context.to_dict()
+
+    def _classify_tier2(self, transcript: str, ctx: VoiceContext) -> tuple[str, float, str]:
+        payload = {
+            "transcript": transcript,
+            "focused_npc_id": ctx.focused_npc_id,
+            "focused_npc_name": ctx.focused_npc_name,
+            "focused_npc_distance": ctx.focused_npc_distance,
+            "facing_dot": ctx.facing_dot,
+            "active_conversation_npc_id": ctx.active_conversation_npc_id,
+            "locked_npc_id": ctx.locked_npc_id,
+            "weather": ctx.weather,
+        }
+        try:
+            if self.route_classifier is not None:
+                data = self.route_classifier(payload)
+            else:
+                req = urllib.request.Request(
+                    f"{self.npc_service_url}/route/classify",
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                )
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open(req, timeout=self.tier2_timeout_sec) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+            route = "npc" if data.get("route") == "npc" else "world"
+            conf = float(data.get("confidence", 0.75))
+            reason = str(data.get("reason", "LLM tie-breaker"))[:90]
+            return route, conf, reason
+        except Exception:
+            if ctx.active_conversation_npc_id or (
+                ctx.focused_npc_distance is not None
+                and ctx.focused_npc_distance <= 5.0
+                and (ctx.facing_dot is None or ctx.facing_dot >= 0.55)
+            ):
+                return "npc", 0.60, "offline fallback favored close/active NPC"
+            return "world", 0.60, "offline fallback favored world"
 
     def _filter_actions(self, actions: list[dict]) -> list[dict]:
         return [a for a in actions if a.get("CapabilityId") in self.allowlist]
@@ -136,6 +266,9 @@ class DecisionRouter:
             return SoundDecision(
                 source=source,
                 track="nonverbal",
+                route="ignore",
+                target_npc_id=None,
+                route_reason="Ignored non-actionable sound",
                 label=top_name,
                 confidence=top_conf,
                 latency_ms=latency_ms,
@@ -154,6 +287,9 @@ class DecisionRouter:
             return SoundDecision(
                 source=source,
                 track="nonverbal",
+                route="ignore",
+                target_npc_id=None,
+                route_reason="Cooldown active for nonverbal cue",
                 label=best_key,
                 confidence=best_score,
                 latency_ms=latency_ms,
@@ -172,6 +308,9 @@ class DecisionRouter:
         return SoundDecision(
             source=source,
             track="nonverbal",
+            route="world" if actions else "ignore",
+            target_npc_id=None,
+            route_reason="Tier 1: nonverbal audio always routes to Echo/world",
             label=best_key,
             confidence=best_score,
             latency_ms=latency_ms,
@@ -196,17 +335,52 @@ class DecisionRouter:
         top_tags: list[dict] | None = None,
         now: float | None = None,
         language: str | None = None,
+        voice_context: VoiceContext | None = None,
     ) -> SoundDecision:
         now = time.monotonic() if now is None else now
         tone = tone or {}
         top_tags = top_tags or []
+        ctx = voice_context if voice_context is not None else self.voice_context
+        fresh = ctx.is_fresh(now)
+        target_npc = ctx.effective_target_npc(
+            now,
+            max_distance_m=self.npc_max_distance_m,
+            min_facing_dot=self.npc_min_facing_dot,
+        )
 
-        nlu_res = self.nlu.parse(transcript, tone=tone)
+        # Rule 1 (Manual [T] Lock): routes all spoken utterances straight to the locked NPC.
+        if fresh and ctx.locked_npc_id and transcript.strip():
+            nlu_quick = self.nlu.parse(transcript, tone=tone, conversational_guard=True)
+            return SoundDecision(
+                source=source,
+                track="speech",
+                route="npc",
+                target_npc_id=ctx.locked_npc_id,
+                route_reason="Tier 1: manual NPC focus lock active",
+                label="npc_dialogue",
+                transcript=transcript,
+                language=language or nlu_quick.language,
+                emotion=nlu_quick.emotion,
+                delivery=nlu_quick.delivery,
+                confidence=1.0,
+                latency_ms=latency_ms,
+                mood_score=self.mood_score,
+                element="dialogue",
+                applied=True,
+                reason=f"Locked speech routed to NPC '{ctx.locked_npc_id}'",
+                tone=tone,
+                top_tags=top_tags[:5],
+                actions=[],
+            )
+
+        nlu_res = self.nlu.parse(transcript, tone=tone, conversational_guard=True)
         lang = language or nlu_res.language
         # Explicit negation guard MUST stop MiniLM fallback from firing negated commands!
         if nlu_res.negated:
             return SoundDecision(
-                source=source, track="speech", label="negated_command", transcript=transcript,
+                source=source, track="speech", route="ignore", target_npc_id=None,
+                route_reason="Negated world command",
+                label="negated_command", transcript=transcript,
                 language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
                 confidence=0.95, latency_ms=latency_ms, mood_score=self.mood_score,
                 applied=False, reason=nlu_res.reason,
@@ -216,19 +390,100 @@ class DecisionRouter:
         if nlu_res.intents == ["ignore_joke"]:
             self._apply_mood(nlu_res.mood_delta)
             return SoundDecision(
-                source=source, track="speech", label="ignore_joke", transcript=transcript,
+                source=source, track="speech", route="ignore", target_npc_id=None,
+                route_reason="Joke guard ignored destructive command",
+                label="ignore_joke", transcript=transcript,
                 language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
                 confidence=0.92, latency_ms=latency_ms, mood_score=self.mood_score,
                 mood_delta=nlu_res.mood_delta, applied=False, reason=nlu_res.reason,
                 tone=tone, top_tags=top_tags[:5],
             )
 
+        # Rule 3 (Conversational Speech / Question): never trigger world effects!
+        if nlu_res.conversational:
+            if target_npc:
+                return SoundDecision(
+                    source=source,
+                    track="speech",
+                    route="npc",
+                    target_npc_id=target_npc,
+                    route_reason="Tier 1: conversational speech aimed at nearby/active NPC",
+                    label="npc_dialogue",
+                    transcript=transcript,
+                    language=lang,
+                    emotion=nlu_res.emotion,
+                    delivery=nlu_res.delivery,
+                    confidence=0.95,
+                    latency_ms=latency_ms,
+                    mood_score=self.mood_score,
+                    element="dialogue",
+                    applied=True,
+                    reason=f"Conversational speech routed to NPC '{target_npc}'",
+                    tone=tone,
+                    top_tags=top_tags[:5],
+                    actions=[],
+                )
+            return SoundDecision(
+                source=source,
+                track="speech",
+                route="ignore",
+                target_npc_id=None,
+                route_reason="Tier 1: conversational speech with no NPC in range",
+                label="ignore_chatter",
+                transcript=transcript,
+                language=lang,
+                emotion=nlu_res.emotion,
+                delivery=nlu_res.delivery,
+                confidence=0.90,
+                latency_ms=latency_ms,
+                mood_score=self.mood_score,
+                element="neutral",
+                applied=False,
+                reason=nlu_res.reason,
+                tone=tone,
+                top_tags=top_tags[:5],
+                actions=[],
+            )
+
+        # Rule 2 vs Rule 4: clear imperative world command wins immediately; ambiguous remark near NPC uses Tier 2 LLM tie-breaker.
+        world_route_reason = "Tier 1: clear imperative world command" if nlu_res.clear_command else "Tier 1: matched world intent"
+        has_world_candidate = bool(nlu_res.actions) or (
+            intent_key in self.speech_intents and intent_key != "ignore_chatter" and confidence >= self.min_intent_conf
+        )
+        if target_npc and not nlu_res.clear_command and (nlu_res.ambiguous or has_world_candidate):
+            t2_route, t2_conf, t2_reason = self._classify_tier2(transcript, ctx)
+            if t2_route == "npc":
+                return SoundDecision(
+                    source=source,
+                    track="speech",
+                    route="npc",
+                    target_npc_id=target_npc,
+                    route_reason=f"Tier 2: {t2_reason}",
+                    label="npc_dialogue",
+                    transcript=transcript,
+                    language=lang,
+                    emotion=nlu_res.emotion,
+                    delivery=nlu_res.delivery,
+                    confidence=t2_conf,
+                    latency_ms=latency_ms,
+                    mood_score=self.mood_score,
+                    element="dialogue",
+                    applied=True,
+                    reason=f"Tier 2 routed utterance to NPC '{target_npc}' ({t2_reason})",
+                    tone=tone,
+                    top_tags=top_tags[:5],
+                    actions=[],
+                )
+            world_route_reason = f"Tier 2: {t2_reason}"
+
         low_conf_same_intent = (intent_key in self.speech_intents and intent_key != "ignore_chatter" and confidence < self.min_intent_conf)
         if nlu_res.actions and not low_conf_same_intent and (nlu_res.is_followup or len(nlu_res.intents) > 1 or lang == "fa" or intent_key == "ignore_chatter"):
             primary = nlu_res.intents[0]
             if not self._cooldown_ok(f"sp:{primary}", 2.0, now):
                 return SoundDecision(
-                    source=source, track="speech", label=primary, transcript=transcript,
+                    source=source, track="speech", route="ignore", target_npc_id=None,
+                    route_reason=f"Cooldown active for '{primary}'",
+                    label=primary, transcript=transcript,
                     language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
                     confidence=0.88, latency_ms=latency_ms, mood_score=self.mood_score,
                     applied=False, reason=f"Cooldown active for '{primary}'",
@@ -237,7 +492,9 @@ class DecisionRouter:
             self._apply_mood(nlu_res.mood_delta)
             self._mark_fired(f"sp:{primary}", now)
             return SoundDecision(
-                source=source, track="speech", label=primary, transcript=transcript,
+                source=source, track="speech", route="world", target_npc_id=None,
+                route_reason=world_route_reason,
+                label=primary, transcript=transcript,
                 language=lang, emotion=nlu_res.emotion, delivery=nlu_res.delivery,
                 confidence=0.88, latency_ms=latency_ms, mood_score=self.mood_score,
                 mood_delta=nlu_res.mood_delta, element=primary,
@@ -245,10 +502,36 @@ class DecisionRouter:
                 tone=tone, top_tags=top_tags[:5], actions=nlu_res.actions,
             )
 
+        # Rule 5: non-world speech while facing/in-chat with an NPC routes straight to that NPC.
         if not transcript.strip() or intent_key == "ignore_chatter" or intent_key not in self.speech_intents:
+            if target_npc and transcript.strip():
+                return SoundDecision(
+                    source=source,
+                    track="speech",
+                    route="npc",
+                    target_npc_id=target_npc,
+                    route_reason="Tier 1: spoken utterance directed at nearby/active NPC",
+                    label="npc_dialogue",
+                    transcript=transcript,
+                    language=lang,
+                    emotion=nlu_res.emotion,
+                    delivery=nlu_res.delivery,
+                    confidence=0.85,
+                    latency_ms=latency_ms,
+                    mood_score=self.mood_score,
+                    element="dialogue",
+                    applied=True,
+                    reason=f"Speech routed to nearby NPC '{target_npc}'",
+                    tone=tone,
+                    top_tags=top_tags[:5],
+                    actions=[],
+                )
             return SoundDecision(
                 source=source,
                 track="speech",
+                route="ignore",
+                target_npc_id=None,
+                route_reason="No NPC in range and no world command matched",
                 label="ignore_chatter",
                 transcript=transcript,
                 language=lang,
@@ -265,9 +548,34 @@ class DecisionRouter:
             )
 
         if confidence < self.min_intent_conf:
+            if target_npc and transcript.strip():
+                return SoundDecision(
+                    source=source,
+                    track="speech",
+                    route="npc",
+                    target_npc_id=target_npc,
+                    route_reason="Tier 1: low-confidence world intent near NPC routed as dialogue",
+                    label="npc_dialogue",
+                    transcript=transcript,
+                    language=lang,
+                    emotion=nlu_res.emotion,
+                    delivery=nlu_res.delivery,
+                    confidence=0.75,
+                    latency_ms=latency_ms,
+                    mood_score=self.mood_score,
+                    element="dialogue",
+                    applied=True,
+                    reason=f"Ambiguous utterance routed to nearby NPC '{target_npc}'",
+                    tone=tone,
+                    top_tags=top_tags[:5],
+                    actions=[],
+                )
             return SoundDecision(
                 source=source,
                 track="speech",
+                route="ignore",
+                target_npc_id=None,
+                route_reason="Below world intent confidence threshold",
                 label=intent_key,
                 transcript=transcript,
                 confidence=confidence,
@@ -287,6 +595,9 @@ class DecisionRouter:
             return SoundDecision(
                 source=source,
                 track="speech",
+                route="ignore",
+                target_npc_id=None,
+                route_reason=f"Cooldown active for '{intent_key}'",
                 label=intent_key,
                 transcript=transcript,
                 confidence=confidence,
@@ -307,6 +618,9 @@ class DecisionRouter:
         return SoundDecision(
             source=source,
             track="speech",
+            route="world" if actions else "ignore",
+            target_npc_id=None,
+            route_reason=world_route_reason if actions else "Intent produced no allowlisted actions",
             label=intent_key,
             transcript=transcript,
             confidence=confidence,

@@ -15,11 +15,77 @@ class NLUResult:
     language: str = "en"
     is_followup: bool = False
     negated: bool = False
+    conversational: bool = False
+    clear_command: bool = False
+    ambiguous: bool = False
     mood_delta: int = 0
     reason: str = ""
 
 
 PERSIAN_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
+
+_POLITE_PREFIX_RE = re.compile(r"^\s*(?:echo[, ]+)?(?:please\s+|could you\s+|can you\s+|would you\s+)?", re.IGNORECASE)
+_CLEAR_WORLD_CMD_RE = re.compile(
+    r"^(?:make it|turn it|set the|bring(?:\s+back|\s+a|\s+the)?|summon|unleash|start\s+(?:a|the)|stop\s+the|"
+    r"clear\s+the\s+sky|open\s+the\s+\w*\s*gate|close\s+the\s+\w*\s*gate|shut\s+the\s+\w*\s*gate|"
+    r"light\s+the\s+(?:camp)?fire|ignite|put\s+out\s+the\s+(?:camp)?fire|extinguish|"
+    r"trigger\s+(?:a|the)|launch\s+fireworks|release\s+the\s+.*(?:lantern|dam|water)|"
+    r"cut\s+the\s+village\s+lights|call\s+my\s+horse|switch\s+to|let\s+it\s+(?:drizzle|rain|snow|pour))\b",
+    re.IGNORECASE,
+)
+_CLEAR_WORLD_CMD_FA_RE = re.compile(
+    r"(بارون\s*ببار|باران\s*ببار|رعد\s*و\s*برق\s*بزن|روشن\s*کن|خاموش\s*کن|ببند|باز\s*کن|قطع\s*کن)",
+)
+_QUESTION_START_RE = re.compile(
+    r"^\s*(?:how|how's|what|what's|who|who's|where|where's|when|why|is|are|do|does|did|will|have|has|tell me)\b",
+    re.IGNORECASE,
+)
+_POLITE_WORLD_REQUEST_RE = re.compile(
+    r"^\s*(?:can|could|would)\s+you\s+(?:please\s+)?(?:make it|turn it|set the|bring|summon|unleash|start a|stop the|clear the|open the|close the|shut the|light the|ignite|put out|extinguish|trigger|launch|release|cut the|call my horse|switch to|let it)\b",
+    re.IGNORECASE,
+)
+_SMALL_TALK_RE = re.compile(
+    r"\b(?:nice weather|lovely weather|beautiful day|fine weather|great weather|awful weather|bad weather|"
+    r"good morning|good afternoon|good evening|good day|good night|"
+    r"hello|hi there|hey there|greetings|thank you|thanks|goodbye|bye|see you|"
+    r"how(?:'s| is)\s+the\s+weather|what(?:'s| is)\s+the\s+weather|"
+    r"is it going to (?:rain|snow|storm)|looks like (?:rain|snow|a storm)|might rain|going to rain)\b|"
+    r"^\s*(?:hi|hey|hello|yo)\b[!. ,]*$",
+    re.IGNORECASE,
+)
+
+
+def is_clear_world_command(text: str) -> bool:
+    """True for explicit imperative world commands (even if preceded by 'Echo,' or 'can you')."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    if _POLITE_WORLD_REQUEST_RE.search(raw):
+        return True
+    stripped = _POLITE_PREFIX_RE.sub("", raw)
+    if _CLEAR_WORLD_CMD_RE.search(stripped):
+        return True
+    if _CLEAR_WORLD_CMD_FA_RE.search(raw):
+        return True
+    if re.match(r"^\s*echo[,:]\s+\S+", raw, re.IGNORECASE):
+        return True
+    return False
+
+
+def is_conversational_utterance(text: str) -> bool:
+    """True for questions, greetings, and small-talk that must NOT accidentally trigger world effects."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    if _POLITE_WORLD_REQUEST_RE.search(raw):
+        return False
+    if _SMALL_TALK_RE.search(raw):
+        return True
+    if "?" in raw:
+        return True
+    if _QUESTION_START_RE.search(raw):
+        return True
+    return False
 
 # Bilingual indirect & direct command rules -> mapped cleanly to WorldEngineHub allowlisted actions
 RULE_PATTERNS: list[tuple[str, list[str], list[dict], int]] = [
@@ -168,7 +234,7 @@ class SemanticNLU:
         self.last_actions: list[dict] = []
         self.last_intensity: float = 0.7
 
-    def parse(self, text: str, tone: dict | None = None) -> NLUResult:
+    def parse(self, text: str, tone: dict | None = None, conversational_guard: bool = True) -> NLUResult:
         clean = (text or "").strip()
         if not clean:
             return NLUResult()
@@ -176,6 +242,8 @@ class SemanticNLU:
         lang = detect_language(clean)
         emotion, delivery = analyze_emotion(clean, tone)
         low = clean.lower()
+        clear_cmd = is_clear_world_command(clean)
+        conv = is_conversational_utterance(clean) and not clear_cmd
 
         # Check context-dependent follow-ups first ("more", "stronger", "stop it", "بیشتر", "کمتر", "بسه")
         if self.last_intent and self.last_actions:
@@ -223,6 +291,20 @@ class SemanticNLU:
                 language=lang,
                 mood_delta=4,
                 reason="Detected playful joke — no destructive action taken",
+            )
+
+        # Conversational guard: questions and small-talk ("How's the weather?", "Nice weather!") must NOT change world state.
+        if conversational_guard and conv:
+            return NLUResult(
+                intents=[],
+                actions=[],
+                emotion=emotion,
+                delivery=delivery,
+                language=lang,
+                conversational=True,
+                clear_command=False,
+                ambiguous=False,
+                reason="Conversational question or small-talk — not a world command",
             )
 
         matched_intents: list[str] = []
@@ -276,6 +358,9 @@ class SemanticNLU:
             emotion=emotion,
             delivery=delivery,
             language=lang,
+            conversational=False,
+            clear_command=clear_cmd,
+            ambiguous=bool(matched_intents and not clear_cmd),
             mood_delta=max(-25, min(25, mood_sum)),
             reason=(
                 f"Multi-command ({len(matched_intents)}): {', '.join(matched_intents)}"

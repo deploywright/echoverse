@@ -13,10 +13,18 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from engine.llama_manager import LlamaServerManager
 from engine.llm_client import LLMClient
 from engine.memory_store import MiniLMCPUEmbedder, NPCMemoryStore, OllamaEmbedder
-from engine.schemas import ActionOutcomeReport, WorldEventPayload
+from engine.schemas import (
+    ActionOutcomeReport,
+    PlayerSpatialTelemetry,
+    PlayerSpeakRequest,
+    VoiceRouteRequest,
+    WorldEventPayload,
+)
 from engine.scheduler import ParallelConversationScheduler
+from engine.tts_engine import PiperTTSEngine
 
 ROOT = Path(__file__).resolve().parent
 
@@ -85,6 +93,8 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
         embedder=embedder,
     )
     llm = LLMClient(cfg.get("llm", {}))
+    llama_manager = LlamaServerManager(cfg.get("llm", {}), root_dir=ROOT)
+    tts_engine = PiperTTSEngine(cfg.get("tts", {}), root_dir=ROOT)
     scheduler = ParallelConversationScheduler(profiles=profiles, memory=memory, llm=llm, config=cfg)
     clients: set[WebSocket] = set()
 
@@ -103,14 +113,19 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if llama_manager.is_managed_target and llama_manager.managed_lifecycle == "always":
+            await llama_manager.start()
         try:
             yield
         finally:
+            await llama_manager.stop()
             await llm.aclose()
 
     app = FastAPI(title="Echoverse NPCAIService", lifespan=lifespan)
     app.state.memory = memory
     app.state.llm = llm
+    app.state.llama_manager = llama_manager
+    app.state.tts_engine = tts_engine
     app.state.scheduler = scheduler
     app.state.profiles = profiles
 
@@ -121,9 +136,12 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
             "type": "service_status",
             "ready": True,
             "traveler_decisions": True,
+            "player_dialogue": True,
             "npc_count": len(profiles),
             "embedder": type(embedder).__name__ if embedder else "lexical_fallback",
             "llm": llm_health,
+            "engine": llama_manager.status(),
+            "tts": tts_engine.status(),
             "scheduler": scheduler.stats(),
         }
 
@@ -131,9 +149,28 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
     async def metrics() -> dict[str, Any]:
         return {
             "llm": llm.metrics(),
+            "engine": llama_manager.status(),
+            "slots": await llm.slots_status(),
+            "tts": tts_engine.status(),
             "scheduler": scheduler.stats(),
             "npc_count": len(profiles),
         }
+
+    @app.get("/engine/status")
+    async def engine_status() -> dict[str, Any]:
+        return {
+            "engine": llama_manager.status(),
+            "slots": await llm.slots_status(),
+            "llm": await llm.health(),
+        }
+
+    @app.post("/engine/start")
+    async def engine_start() -> dict[str, Any]:
+        return await llama_manager.start()
+
+    @app.post("/engine/stop")
+    async def engine_stop() -> dict[str, Any]:
+        return await llama_manager.stop()
 
     @app.post("/config/model")
     def switch_model(req: ModelSwitchRequest) -> dict[str, Any]:
@@ -217,13 +254,13 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
         except (ValueError, TypeError, AttributeError, KeyError) as exc:
             raise HTTPException(status_code=400, detail="Invalid resident snapshot") from exc
 
+    @app.post("/tts/warmup")
+    async def post_tts_warmup() -> dict:
+        warmed = await asyncio.to_thread(tts_engine.warmup)
+        return {"warmed": warmed, "tts": tts_engine.status()}
+
     @app.post("/tts")
     async def post_tts(request: dict) -> Response:
-        import base64
-        import hashlib
-        import subprocess
-        from fastapi.responses import Response as _Resp
-
         text = str(request.get("text", "")).strip()
         npc_id = str(request.get("npc_id", "")).strip()
         emotion = str(request.get("emotion", "calm")).strip().lower()
@@ -233,47 +270,45 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
             text = text[:260]
 
         prof = scheduler.profiles.get(npc_id)
-        gender = ((prof.get("gender") if isinstance(prof, dict) else getattr(prof, "gender", "")) or "").lower()
-        voice = "Microsoft Zira Desktop" if gender == "female" else "Microsoft David Desktop"
-        rate = {"excited": 2, "happy": 1, "angry": 1, "scared": 2, "fear": 2, "sad": -2, "tired": -2}.get(emotion, 0)
-
-        cache_key = hashlib.sha256(f"{voice}|{rate}|{text}".encode("utf-8")).hexdigest()[:20]
-        tts_cache: dict = getattr(app.state, "tts_cache", None)
-        if tts_cache is None:
-            tts_cache = {}
-            app.state.tts_cache = tts_cache
-        if cache_key in tts_cache:
-            return _Resp(content=tts_cache[cache_key], media_type="audio/wav", headers={"X-TTS-Voice": voice, "X-TTS-Cache": "hit"})
-
-        safe_b64 = base64.b64encode(text.encode("utf-8")).decode("ascii")
-        ps_script = (
-            "Add-Type -AssemblyName System.Speech; "
-            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-            f"try {{ $s.SelectVoice('{voice}') }} catch {{}}; "
-            f"$s.Rate = {rate}; "
-            "$ms = New-Object System.IO.MemoryStream; "
-            "$s.SetOutputToWaveStream($ms); "
-            f"$t = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{safe_b64}')); "
-            "$s.Speak($t); "
-            "$s.Dispose(); "
-            "[System.Convert]::ToBase64String($ms.ToArray())"
-        )
+        gender = ((prof.get("gender") if isinstance(prof, dict) else getattr(prof, "gender", "")) or "male").lower()
         try:
-            proc = await asyncio.to_thread(
-                subprocess.run,
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
-                capture_output=True, text=True, timeout=15,
+            wav_bytes, voice, latency_ms, cache_hit, engine_used = await asyncio.to_thread(
+                tts_engine.synthesize, text, gender, emotion
             )
-            if proc.returncode != 0 or not proc.stdout.strip():
-                raise RuntimeError(proc.stderr.strip() or "empty TTS output")
-            wav_bytes = base64.b64decode(proc.stdout.strip().splitlines()[-1])
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Local English TTS unavailable: {exc}")
 
-        if len(tts_cache) >= 64:
-            tts_cache.pop(next(iter(tts_cache)))
-        tts_cache[cache_key] = wav_bytes
-        return _Resp(content=wav_bytes, media_type="audio/wav", headers={"X-TTS-Voice": voice, "X-TTS-Cache": "miss"})
+        return Response(
+            content=wav_bytes,
+            media_type="audio/wav",
+            headers={
+                "X-TTS-Voice": voice,
+                "X-TTS-Cache": "hit" if cache_hit else "miss",
+                "X-TTS-Engine": engine_used,
+                "X-TTS-Latency-Ms": str(latency_ms),
+            },
+        )
+
+    @app.post("/player/speak")
+    async def post_player_speak(req: PlayerSpeakRequest) -> dict:
+        if req.npc_id not in scheduler.profiles:
+            raise HTTPException(status_code=404, detail=f"Unknown npc_id '{req.npc_id}'")
+        evt = await scheduler.run_player_turn(req, emit=broadcast)
+        return evt.model_dump()
+
+    @app.post("/player/end_conversation")
+    def post_player_end_conversation(payload: dict | None = None) -> dict:
+        npc_id = (payload or {}).get("npc_id")
+        return scheduler.end_player_conversation(npc_id)
+
+    @app.post("/player/spatial")
+    def post_player_spatial(telemetry: PlayerSpatialTelemetry) -> dict:
+        return scheduler.update_player_spatial(telemetry)
+
+    @app.post("/route/classify")
+    async def post_route_classify(req: VoiceRouteRequest) -> dict:
+        decision = await scheduler.classify_voice_route(req)
+        return decision.model_dump()
 
     @app.post("/event")
     async def post_event(payload: WorldEventPayload) -> dict:
@@ -309,6 +344,9 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
     async def ws_endpoint(ws: WebSocket) -> None:
         await ws.accept()
         clients.add(ws)
+        asyncio.create_task(llama_manager.on_ws_connect())
+        if llama_manager.is_managed_target and cfg.get("tts", {}).get("warmup_on_start", True) and not tts_engine._voices:
+            asyncio.create_task(asyncio.to_thread(tts_engine.warmup))
         await ws.send_text(json.dumps(await health(), ensure_ascii=False))
         try:
             while True:
@@ -327,6 +365,39 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
                         scheduler.report_action_outcome(report)
                     except Exception:
                         pass
+                elif msg_type == "player_speak":
+                    try:
+                        req = PlayerSpeakRequest.model_validate(data.get("payload", data))
+                        asyncio.create_task(scheduler.run_player_turn(req, emit=broadcast))
+                    except Exception as exc:
+                        await ws.send_json({"type": "error", "source": "player_speak", "detail": str(exc)})
+                elif msg_type == "player_end_conversation":
+                    res = scheduler.end_player_conversation(data.get("npc_id"))
+                    await ws.send_json({"type": "player_conversation_ended", **res})
+                elif msg_type == "player_spatial":
+                    try:
+                        tel = PlayerSpatialTelemetry.model_validate(data.get("payload", data))
+                        scheduler.update_player_spatial(tel)
+                    except Exception:
+                        pass
+                elif msg_type == "route_classify":
+                    try:
+                        req = VoiceRouteRequest.model_validate(data.get("payload", data))
+                        async def _reply_route(r=req):
+                            dec = await scheduler.classify_voice_route(r)
+                            try:
+                                await ws.send_json({"type": "route_decision", "request_id": data.get("request_id"), **dec.model_dump()})
+                            except Exception:
+                                pass
+                        asyncio.create_task(_reply_route())
+                    except Exception as exc:
+                        await ws.send_json({"type": "error", "source": "route_classify", "detail": str(exc)})
+                elif msg_type == "engine_start":
+                    st = await llama_manager.start()
+                    await ws.send_json({"type": "engine_status", "engine": st})
+                elif msg_type == "engine_stop":
+                    st = await llama_manager.stop()
+                    await ws.send_json({"type": "engine_status", "engine": st})
                 elif msg_type in ("consider","travel_decision"):
                     async def reply(message):
                         try:
@@ -350,7 +421,10 @@ def create_app(config: dict | None = None, memory_dir: Path | None = None) -> Fa
                     count = memory.reset_all()
                     await ws.send_text(json.dumps({"type": "memories_reset", "count": count}))
         except WebSocketDisconnect:
+            pass
+        finally:
             clients.discard(ws)
+            llama_manager.on_ws_disconnect(len(clients))
 
     return app
 
