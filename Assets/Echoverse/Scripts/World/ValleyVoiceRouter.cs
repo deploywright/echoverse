@@ -29,7 +29,7 @@ namespace Echoverse.World
         bool _hasSpatialPlayerPos;
         Vector3 _lastSpatialVelocity;
 
-        internal string ResidentDisplayName(string id)
+        public string ResidentDisplayName(string id)
         {
             if (string.IsNullOrEmpty(id)) return "";
             int idx = System.Array.IndexOf(Ids, id);
@@ -38,7 +38,7 @@ namespace Echoverse.World
             return id.Replace('_', ' ');
         }
 
-        internal string ResidentSettlement(string id) => Lookup(id)?.settlement;
+        public string ResidentSettlement(string id) => Lookup(id)?.settlement;
 
         internal Vector3 PlayerReferencePosition()
         {
@@ -47,7 +47,7 @@ namespace Echoverse.World
             return cam ? cam.transform.position : Vector3.zero;
         }
 
-        internal float DistanceToPlayer(string id)
+        public float DistanceToPlayer(string id)
         {
             var p = Lookup(id);
             if (p == null || !p.body) return float.PositiveInfinity;
@@ -65,7 +65,7 @@ namespace Echoverse.World
             return hit.transform.IsChildOf(p.body);
         }
 
-        internal bool TryFindFocusedResident(
+        public bool TryFindFocusedResident(
             float maxDistance,
             float minFacingDot,
             out string npcId,
@@ -124,7 +124,7 @@ namespace Echoverse.World
             return npcId != null;
         }
 
-        internal List<string> FindOverhearingResidents(string targetNpcId, float radius = 5.0f)
+        public List<string> FindOverhearingResidents(string targetNpcId, float radius = 5.0f)
         {
             var result = new List<string>();
             Vector3 center = PlayerReferencePosition();
@@ -247,7 +247,7 @@ namespace Echoverse.World
             }
         }
 
-        internal void ComputePlayerSpatial(
+        public void ComputePlayerSpatial(
             float dt,
             out string currentSettlement,
             out string approachingSettlement,

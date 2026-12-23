@@ -52,6 +52,8 @@ namespace Echoverse.Systems
         private float _directiveTimer;
         private PlayerCharacterController _cachedPlayer;
         private HorseController _cachedHorse;
+        private bool _expandedWildlifeSpawned;
+        private Transform _expandedRoot;
 
         private static readonly int AnimStateHash = Animator.StringToHash("State");
 
@@ -72,14 +74,111 @@ namespace Echoverse.Systems
             {
                 hub.OnWildlifeTriggerRequested -= HandleWildlifeTrigger;
             }
+            if (_expandedRoot != null)
+            {
+                Destroy(_expandedRoot.gameObject);
+                _expandedRoot = null;
+            }
         }
 
         private void Start()
         {
+            ExpandValleyWildlifeIfNeeded();
             for (int i = 0; i < agents.Count; i++)
             {
                 agents[i].TargetPos = agents[i].HomePosition;
                 agents[i].StateTimer = (i * 1.7f) % 5f;
+            }
+        }
+
+        private void ExpandValleyWildlifeIfNeeded()
+        {
+            if (_expandedWildlifeSpawned || agents == null || agents.Count == 0 || agents.Count >= 24) return;
+            _expandedWildlifeSpawned = true;
+
+            WildlifeAgentEntry FindTemplate(WildlifeKind kind)
+            {
+                for (int i = 0; i < agents.Count; i++)
+                    if (agents[i] != null && agents[i].Kind == kind && agents[i].Transform != null)
+                        return agents[i];
+                return null;
+            }
+
+            var deerTpl = FindTemplate(WildlifeKind.Deer);
+            var stagTpl = FindTemplate(WildlifeKind.Stag);
+            var foxTpl = FindTemplate(WildlifeKind.Fox);
+            var wolfTpl = FindTemplate(WildlifeKind.Wolf);
+            var fishTpl = FindTemplate(WildlifeKind.Fish);
+            var birdTpl = FindTemplate(WildlifeKind.Bird);
+
+            _expandedRoot = new GameObject("ExpandedValleyWildlife").transform;
+            _expandedRoot.SetParent(transform, false);
+
+            void SpawnClone(WildlifeAgentEntry template, string id, WildlifeKind kind, Vector3 home, Vector3 shelter,
+                float roamRadius, float orbitSpeed, float phase, float scaleFactor, bool snapTerrain)
+            {
+                if (template == null || template.Transform == null) return;
+                var go = Instantiate(template.Transform.gameObject, _expandedRoot);
+                go.name = id;
+                go.SetActive(true);
+                go.transform.localScale = template.Transform.localScale * scaleFactor;
+                if (snapTerrain)
+                {
+                    home.y = WorldTopology.SampleHeight(home.x, home.z);
+                    shelter.y = WorldTopology.SampleHeight(shelter.x, shelter.z);
+                }
+                go.transform.position = home;
+                agents.Add(new WildlifeAgentEntry
+                {
+                    Id = id,
+                    Kind = kind,
+                    Transform = go.transform,
+                    Animator = go.GetComponentInChildren<Animator>(),
+                    HomePosition = home,
+                    ShelterPosition = shelter,
+                    RoamRadius = roamRadius,
+                    OrbitSpeed = orbitSpeed,
+                    Phase = phase,
+                });
+            }
+
+            // Deer & Stag herds (+5)
+            SpawnClone(deerTpl, "deer_meadow_3", WildlifeKind.Deer, new Vector3(134f, 0f, 18f), new Vector3(-70f, 0f, 38f), 22f, 0.8f, 1.3f, 0.94f, true);
+            SpawnClone(deerTpl, "deer_orchard_edge_1", WildlifeKind.Deer, new Vector3(138f, 0f, -48f), new Vector3(148f, 0f, -28f), 18f, 0.82f, 2.7f, 0.98f, true);
+            SpawnClone(deerTpl, "deer_forest_edge_1", WildlifeKind.Deer, new Vector3(-98f, 0f, -18f), new Vector3(-118f, 0f, 12f), 20f, 0.78f, 0.9f, 0.92f, true);
+            SpawnClone(deerTpl, "deer_forest_edge_2", WildlifeKind.Deer, new Vector3(-108f, 0f, -28f), new Vector3(-120f, 0f, 10f), 19f, 0.84f, 3.8f, 1.02f, true);
+            SpawnClone(stagTpl, "stag_mill_ridge_1", WildlifeKind.Stag, new Vector3(-146f, 0f, -112f), new Vector3(-158f, 0f, -82f), 24f, 0.85f, 4.9f, 1.05f, true);
+
+            // Fox & Wolf (+2)
+            SpawnClone(foxTpl, "fox_east_woods_1", WildlifeKind.Fox, new Vector3(146f, 0f, 52f), new Vector3(158f, 0f, 68f), 18f, 1.0f, 2.2f, 0.96f, true);
+            SpawnClone(wolfTpl, "wolf_north_pass_1", WildlifeKind.Wolf, new Vector3(-92f, 0f, 118f), new Vector3(-122f, 0f, 130f), 26f, 0.95f, 5.1f, 1.04f, true);
+
+            // River & Lake Fish schools (+6)
+            var lakeC = WorldTopology.HighlandLakeCenter;
+            float lakeY = WorldTopology.HighlandLakeBaseSurfaceY - 0.45f;
+            SpawnClone(fishTpl, "fish_lake_2", WildlifeKind.Fish, new Vector3(lakeC.x - 10f, lakeY, lakeC.y + 8f), new Vector3(lakeC.x - 10f, lakeY, lakeC.y + 8f), 6.5f, 0.66f, 1.1f, 0.95f, false);
+            SpawnClone(fishTpl, "fish_lake_3", WildlifeKind.Fish, new Vector3(lakeC.x + 12f, lakeY, lakeC.y - 6f), new Vector3(lakeC.x + 12f, lakeY, lakeC.y - 6f), 6.0f, 0.72f, 3.4f, 1.08f, false);
+            float[] fishZ = { 14f, -30f, -64f, -104f };
+            for (int i = 0; i < fishZ.Length; i++)
+            {
+                float z = fishZ[i];
+                var fp = new Vector3(WorldTopology.GetRiverCenterX(z), WorldTopology.GetRiverBaseSurfaceY(z) - 0.42f, z);
+                SpawnClone(fishTpl, $"fish_river_{6 + i}", WildlifeKind.Fish, fp, fp, 5.5f, 0.68f + i * 0.05f, i * 1.55f, 0.90f + (i % 3) * 0.12f, false);
+            }
+
+            // Flying Bird flocks (+5)
+            var birdAnchors = new (Vector3 pos, float radius, float speed, float scale)[]
+            {
+                (new Vector3(88f, 38f, -74f), 34f, 0.36f, 1.00f),
+                (new Vector3(-24f, 48f, 92f), 46f, 0.28f, 1.12f),
+                (new Vector3(12f, 44f, 122f), 42f, 0.32f, 0.95f),
+                (new Vector3(112f, 36f, -118f), 32f, 0.44f, 0.92f),
+                (new Vector3(-118f, 42f, -152f), 48f, 0.30f, 1.06f),
+            };
+            for (int i = 0; i < birdAnchors.Length; i++)
+            {
+                var b = birdAnchors[i];
+                SpawnClone(birdTpl, $"bird_flock_{5 + i}", WildlifeKind.Bird, b.pos, new Vector3(-75f, 22f, 35f), b.radius, b.speed, i * 1.25f + 0.4f, b.scale, false);
             }
         }
 

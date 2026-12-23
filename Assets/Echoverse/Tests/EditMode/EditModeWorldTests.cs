@@ -651,7 +651,8 @@ namespace Echoverse.Tests.EditMode
                 "Assets/Echoverse/Scripts/Systems/ValleyCameraDirector.cs",
                 "Assets/Echoverse/Scripts/Systems/SmartDirector.cs",
                 "Assets/Echoverse/Scripts/World/ValleyAI.cs",
-                "Assets/Echoverse/Scripts/World/ValleySocial.cs"
+                "Assets/Echoverse/Scripts/World/ValleySocial.cs",
+                "Assets/Echoverse/Scripts/World/ValleyVoiceRouter.cs"
             };
             string[] forbiddenTokens = { ".f8Key", ".f9Key", ".f10Key", "KeyCode.F8", "KeyCode.F9", "KeyCode.F10" };
             foreach (var relPath in guardedScripts)

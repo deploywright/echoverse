@@ -107,7 +107,7 @@ namespace Echoverse.World
             var wool = Fabric(0xffffff,0.18f);
             wool.color = colour;
             r.sharedMesh = mesh;
-            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,Fabric((style%3) switch { 1=>0x695747, 2=>0x524E43, _=>0x49423F },.12f),Fabric(style%3==1?0x92877B:style%3==2?0x643D29:0x352820,.13f)};
+            r.sharedMaterials = new[]{skin,wool,hide,brass,felt,linen,Fabric(TrouserHex(style),.12f),Fabric(HairHex(style),.13f)};
             if(portrait)
             {
                 var face=Fabric(0xFFDEBA,.27f);
@@ -131,14 +131,22 @@ namespace Echoverse.World
                 r.sharedMaterials=materials;
                 if(style>0)
                 {
-                    face.color=(style%4) switch
+                    face.color=(style%6) switch
                     {
-                        1 => new Color32(235,192,151,255),
-                        2 => new Color32(255,224,201,255),
-                        3 => new Color32(197,145,105,255),
-                        _ => new Color32(248,202,166,255)
+                        1 => new Color32(236,193,152,255),
+                        2 => new Color32(252,223,198,255),
+                        3 => new Color32(198,148,108,255),
+                        4 => new Color32(244,204,172,255),
+                        5 => new Color32(224,178,140,255),
+                        _ => new Color32(248,212,182,255)
                     };
-                    eyes.color=style%2==0?new Color32(244,209,173,255):Color.white;
+                    eyes.color=(style%4) switch
+                    {
+                        1 => new Color32(232,214,196,255),
+                        2 => new Color32(244,209,173,255),
+                        3 => new Color32(214,228,236,255),
+                        _ => Color.white
+                    };
                     materials[10].color=Color.Lerp(materials[7].color,Color.white,.14f);
                 }
                 portraits.Add(new FaceMotion(r,face,eyes,style));
@@ -148,6 +156,37 @@ namespace Echoverse.World
             r.SetPropertyBlock(props,0);
 
         }
+
+        static int HairHex(int style) => style switch
+        {
+            1 => 0x8A8782,  // Thomas (54) silver-grey
+            2 => 0x8C6239,  // Jakob (22) warm chestnut
+            3 => 0x9B968E,  // Martha (61) soft silver
+            4 => 0x5E3A24,  // Clara (41) auburn walnut
+            5 => 0x3D2E25,  // Martin (36) dark walnut
+            6 => 0xB0894E,  // Lukas (29) sandy blond
+            7 => 0x7A5438,  // Hannah (48) warm brown
+            8 => 0x4A3424,  // Felix (25) espresso
+            9 => 0x86796E,  // Greta (52) ash grey
+            10 => 0x6E6C6A, // Heinrich (58) iron grey
+            11 => 0x2F2926, // Otto (31) dark espresso
+            12 => 0x78442C, // Elsa (39) copper auburn
+            13 => 0x53402F, // Courier traveler
+            14 => 0x6D5A47, // Herbalist traveler
+            15 => 0x918272, // Merchant traveler
+            16 => 0x262322, // Scout traveler
+            _ => 0x352820,
+        };
+
+        static int TrouserHex(int style) => style == 0 ? 0x49423F : (style % 6) switch
+        {
+            1 => 0x695747,
+            2 => 0x524E43,
+            3 => 0x3E464D,
+            4 => 0x5A493D,
+            5 => 0x474942,
+            _ => 0x49423F,
+        };
 
         Material Fabric(int rgb,float gloss)
         {
@@ -347,8 +386,8 @@ namespace Echoverse.World
             }
             else
             {
-            float brim=style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f;
-            float crown=cut==0?.119f:cut==3?.136f:.095f;
+            float brim=style==16?.195f:style==13?.118f:(style>6 && cut%2==0?.138f:cut==1?.132f:cut==3?.16f:.185f);
+            float crown=style==15?.145f:style==13?.082f:(cut==0?.119f:cut==3?.136f:.095f);
             Turn(cut==1?1:4,head,0,new(1.701f,.084f,.095f,.077f),new(1.702f,brim,brim*1.1f,.077f),
                 new(1.712f,brim,brim*1.1f,.077f),new(1.719f,.128f,.145f,.077f),
                 new(1.7f+crown,.107f,.117f,.077f),new(1.716f+crown,.086f,.094f,.077f),

@@ -49,7 +49,7 @@ namespace Echoverse.World
         // Scatter tapered locks by triangle area, so the density does not
         // depend on tessellation. Use scan coordinates to separate ears and lips.
         // One-based tailoring slots correspond to VillageMarket.Ids.
-        public static bool UsesCoif(int style) => style is 3 or 4 or 7 or 9 or 12;
+        public static bool UsesCoif(int style) => style is 3 or 4 or 7 or 9 or 12 or 14;
 
         static void Groom(int style,Vector3[] v,int[] triangles,BoneWeight weight,List<Vector3> points,
             List<BoneWeight> weights,List<Vector2> uv,List<int>[] faces)
@@ -82,10 +82,10 @@ namespace Echoverse.World
                     bool upperLip=p.y>.53f-.28f*x && p.y<.74f-.22f*x+Next()*.044f && x<.62f && p.z>2;
                     if(style!=0)
                     {
-                        // Vary the hairline, moustache and cheek coverage independently.
-                        if(UsesCoif(style) || style%4==1) beard=upperLip=false;
-                        if(style%4==2) beard=false;
-                        if(style%4==3) beard &= x<.57f || p.y<-.25f;
+                        // Age- and role-accurate hairline, moustache, and beard variety across all 16 characters.
+                        if(UsesCoif(style) || style is 2 or 8 or 13) beard=upperLip=false;
+                        else if(style==6) beard=false;
+                        else if(style is 5 or 11 or 16) beard &= x<.62f || p.y<-.22f;
                         if(style%3==0) temple &= p.y>1.35f;
                     }
                     if(!scalp && !temple && !beard && !upperLip) continue;
@@ -98,7 +98,7 @@ namespace Echoverse.World
                         taper=.22f+.78f*Mathf.SmoothStep(0,1,margin/.21f);
                     }
                     float length=taper*(scalp?.031f:temple?.016f:upperLip?.0067f:.0115f)*(.56f+Next()*.71f);
-                    if(style!=0 && beard) length*=.64f+.29f*(style%5);
+                    if(style!=0 && beard) length *= (style is 1 or 10 or 15) ? 1.18f : (.64f+.29f*(style%5));
                     var direction=new Vector3(side*(upperLip?.98f:-.25f)+.54f*(Next()-.5f),-1,scalp?-.34f:0);
                     var end=root+(direction.normalized+normal*.27f)*length;
                     var mid=Vector3.Lerp(root,end,.44f)+normal*length*.17f;
