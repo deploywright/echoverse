@@ -2,6 +2,7 @@
     [string]$Python = "python",
     [switch]$LaunchUnity,
     [switch]$SkipOllama,
+    [switch]$UseOllama,
     [switch]$CheckOnly
 )
 $ErrorActionPreference = "Stop"
@@ -22,15 +23,78 @@ if (-not $pyCmd) { throw "Python not found ('$Python'). Install Python 3.11+ and
 $pyPath = $pyCmd.Source
 Write-Host "[OK] Python: $pyPath" -ForegroundColor Green
 
-$missingPkgs = & $pyPath -c "import importlib.util as u; req=['fastapi','uvicorn','httpx','onnxruntime','tokenizers','numpy','soundfile','scipy','faster_whisper']; m=[p for p in req if not u.find_spec(p)]; print(','.join(m))"
+$missingPkgs = & $pyPath -c "import importlib.util as u; req=['fastapi','uvicorn','httpx','onnxruntime','tokenizers','numpy','soundfile','scipy','faster_whisper','piper']; m=[p for p in req if not u.find_spec(p)]; print(','.join(m))"
 if ($missingPkgs) {
     Write-Warning "Missing Python packages: $missingPkgs. Run: pip install -r AudioAIService\requirements.txt -r NPCAIService\requirements.txt"
 } else {
     Write-Host "[OK] Core Python dependencies verified." -ForegroundColor Green
 }
 
-# 2. Check / start Ollama (single shared engine, 3 parallel slots, q8_0 KV cache)
-if (-not $SkipOllama) {
+# 2. Check LLM runtime (default: scene-bound CUDA llama-server + Piper TTS; -UseOllama preserves fallback)
+$npcCfgPath = Join-Path $root "NPCAIService\config.json"
+$npcCfg = $null
+if (Test-Path -LiteralPath $npcCfgPath) {
+    try { $npcCfg = Get-Content -LiteralPath $npcCfgPath -Raw | ConvertFrom-Json } catch { $npcCfg = $null }
+}
+$llmProvider = if ($UseOllama) { "ollama" } elseif ($npcCfg -and $npcCfg.llm -and $npcCfg.llm.provider) { [string]$npcCfg.llm.provider } else { "ollama" }
+$llmModel = if ($npcCfg -and $npcCfg.llm -and $npcCfg.llm.model) { [string]$npcCfg.llm.model } else { "qwen3:4b-instruct" }
+$ttsEngine = if ($npcCfg -and $npcCfg.tts -and $npcCfg.tts.engine) { [string]$npcCfg.tts.engine } else { "sapi" }
+
+function Resolve-OllamaGgufPath([string]$ModelName, [string]$ExplicitPath) {
+    if ($ExplicitPath) {
+        $p = if ([IO.Path]::IsPathRooted($ExplicitPath)) { $ExplicitPath } else { Join-Path (Join-Path $root "NPCAIService") $ExplicitPath }
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    $parts = $ModelName -split ":", 2
+    $repo = $parts[0]
+    $tag = if ($parts.Count -gt 1) { $parts[1] } else { "latest" }
+    $dirs = @((Join-Path $env:USERPROFILE ".ollama\models"))
+    if ($env:OLLAMA_MODELS -and ($dirs -notcontains $env:OLLAMA_MODELS)) { $dirs += $env:OLLAMA_MODELS }
+    foreach ($base in $dirs) {
+        $manifestPath = if ($repo.Contains("/")) {
+            Join-Path $base ("manifests\registry.ollama.ai\" + ($repo -replace "/","\") + "\$tag")
+        } else {
+            Join-Path $base "manifests\registry.ollama.ai\library\$repo\$tag"
+        }
+        if (-not (Test-Path -LiteralPath $manifestPath)) { continue }
+        try {
+            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+            $layer = $manifest.layers | Where-Object { $_.mediaType -eq "application/vnd.ollama.image.model" } | Select-Object -First 1
+            if ($layer -and $layer.digest) {
+                $blob = Join-Path $base ("blobs\" + ($layer.digest -replace ":","-"))
+                if (Test-Path -LiteralPath $blob) { return $blob }
+            }
+        } catch {}
+    }
+    return $null
+}
+
+$llamaReady = $false
+if ($llmProvider -eq "llama_server" -and -not $UseOllama) {
+    $binRel = if ($npcCfg -and $npcCfg.llm -and $npcCfg.llm.llama_server_bin) { [string]$npcCfg.llm.llama_server_bin } else { "bin/llama/llama-server.exe" }
+    $llamaBin = if ([IO.Path]::IsPathRooted($binRel)) { $binRel } else { Join-Path (Join-Path $root "NPCAIService") $binRel }
+    $ggufPath = Resolve-OllamaGgufPath $llmModel ([string]($npcCfg.llm.gguf_path))
+    $slots = if ($npcCfg.llm.max_parallel_slots) { $npcCfg.llm.max_parallel_slots } else { 6 }
+    $lifecycle = if ($npcCfg.llm.managed_lifecycle) { $npcCfg.llm.managed_lifecycle } else { "scene_bound" }
+    $llamaUrl = if ($npcCfg.llm.base_url) { [string]$npcCfg.llm.base_url } else { "http://127.0.0.1:8080" }
+    if ((Test-Path -LiteralPath $llamaBin) -and $ggufPath) {
+        $llamaReady = $true
+        Write-Host "[OK] llama-server CUDA ready ($lifecycle, $slots slots, $llamaUrl). Model: $llmModel -> $ggufPath" -ForegroundColor Green
+    } else {
+        if (-not (Test-Path -LiteralPath $llamaBin)) { Write-Warning "llama-server.exe missing at $llamaBin" }
+        if (-not $ggufPath) { Write-Warning "Local GGUF for '$llmModel' not found in $env:USERPROFILE\.ollama\models or OLLAMA_MODELS." }
+        Write-Warning "Pass -UseOllama to fall back to Ollama, or install llama-server CUDA binary before launching."
+    }
+    if ($ttsEngine -eq "piper") {
+        $piperDir = Join-Path $root "NPCAIService\models\piper"
+        $piperModels = if (Test-Path -LiteralPath $piperDir) { @(Get-ChildItem -LiteralPath $piperDir -Filter "*.onnx" -File) } else { @() }
+        if ($piperModels.Count -gt 0) {
+            Write-Host "[OK] Piper ONNX CPU TTS ready ($($piperModels.Count) voice model(s), 0 MB VRAM)." -ForegroundColor Green
+        } else {
+            Write-Warning "No Piper *.onnx voice models found in $piperDir — run: python NPCAIService\download_models.py"
+        }
+    }
+} elseif (-not $SkipOllama) {
     $ollamaTags = Test-HttpJson "http://127.0.0.1:11434/api/tags"
     if (-not $ollamaTags -and -not $CheckOnly) {
         $ollamaScript = Join-Path $root "NPCAIService\start_ollama_slots.ps1"
@@ -44,8 +108,8 @@ if (-not $SkipOllama) {
     if ($ollamaTags) {
         $names = @($ollamaTags.models | ForEach-Object { $_.name })
         Write-Host "[OK] Ollama online. Models: $($names -join ', ')" -ForegroundColor Green
-        if ($names -notcontains "qwen3:4b-instruct") {
-            Write-Warning "Recommended model 'qwen3:4b-instruct' not found in Ollama."
+        if ($names -notcontains $llmModel) {
+            Write-Warning "Recommended model '$llmModel' not found in Ollama."
         }
     } else {
         Write-Warning "Ollama offline on 127.0.0.1:11434 — NPCAIService will use safe deterministic fallback."
@@ -53,7 +117,7 @@ if (-not $SkipOllama) {
 }
 
 if ($CheckOnly) {
-    Write-Host "CheckOnly complete. AudioAI=$([bool](Test-HttpJson 'http://127.0.0.1:8765/health')) NPCAI=$([bool](Test-HttpJson 'http://127.0.0.1:8766/health'))"
+    Write-Host "CheckOnly complete. LLM=$llmProvider LlamaReady=$llamaReady TTS=$ttsEngine AudioAI=$([bool](Test-HttpJson 'http://127.0.0.1:8765/health')) NPCAI=$([bool](Test-HttpJson 'http://127.0.0.1:8766/health'))"
     exit 0
 }
 

@@ -39,6 +39,7 @@ namespace Echoverse.World
         public int SpokenClipCount { get; private set; }
         public bool LastPlaybackSpatial { get; private set; }
         public int QueuedLines => _queue.Count;
+        public bool IsPlayerReplyActive { get; private set; }
 
         AudioLowPassFilter _lowPass;
         VillageMarket _market;
@@ -80,6 +81,88 @@ namespace Echoverse.World
             _queue.Enqueue((npcId, text.Trim(), emotion));
         }
 
+        public void EnqueuePlayerReply(string npcId, string text, string emotion = "calm")
+        {
+            if (!TtsEnabled || string.IsNullOrWhiteSpace(text) || !Audible(npcId)) return;
+            _queue.Clear();
+            StopAllCoroutines();
+            _pendingSpeaker = null;
+            ReleaseVoice();
+            IsPlayerReplyActive = true;
+            StartCoroutine(FetchAndPlayTts(npcId, text.Trim(), emotion));
+        }
+
+        public void InterruptBackgroundSpeech()
+        {
+            _queue.Clear();
+            if (!IsPlayerReplyActive)
+            {
+                StopAllCoroutines();
+                _pendingSpeaker = null;
+                ReleaseVoice();
+            }
+        }
+
+        public void PruneSettlementSpeech(string departedSettlement)
+        {
+            if (string.IsNullOrEmpty(departedSettlement)) return;
+            if (!_market) _market = FindFirstObjectByType<VillageMarket>();
+            if (!_market) return;
+
+            int count = _queue.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var line = _queue.Dequeue();
+                if (!string.Equals(_market.ResidentSettlement(line.npcId), departedSettlement, StringComparison.OrdinalIgnoreCase))
+                    _queue.Enqueue(line);
+            }
+
+            if (IsPlayerReplyActive) return;
+            bool activeDeparted = !string.IsNullOrEmpty(ActiveSpeakerId) &&
+                string.Equals(_market.ResidentSettlement(ActiveSpeakerId), departedSettlement, StringComparison.OrdinalIgnoreCase);
+            bool pendingDeparted = !string.IsNullOrEmpty(_pendingSpeaker) &&
+                string.Equals(_market.ResidentSettlement(_pendingSpeaker), departedSettlement, StringComparison.OrdinalIgnoreCase);
+            if (pendingDeparted)
+            {
+                StopAllCoroutines();
+                _pendingSpeaker = null;
+            }
+            if (activeDeparted)
+                ReleaseVoice();
+        }
+
+        public void PruneDistantSpeech(float maxDistance = 18f)
+        {
+            if (!_market) _market = FindFirstObjectByType<VillageMarket>();
+            var cam = Camera.main;
+            if (!_market || !cam) return;
+            float maxSq = maxDistance * maxDistance;
+            Vector3 camPos = cam.transform.position;
+
+            bool Beyond(string id)
+            {
+                var anchor = _market.VoiceAnchor(id);
+                return !anchor || (anchor.position - camPos).sqrMagnitude > maxSq;
+            }
+
+            int count = _queue.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var line = _queue.Dequeue();
+                if (!Beyond(line.npcId))
+                    _queue.Enqueue(line);
+            }
+
+            if (IsPlayerReplyActive) return;
+            if (!string.IsNullOrEmpty(_pendingSpeaker) && Beyond(_pendingSpeaker))
+            {
+                StopAllCoroutines();
+                _pendingSpeaker = null;
+            }
+            if (!string.IsNullOrEmpty(ActiveSpeakerId) && Beyond(ActiveSpeakerId))
+                ReleaseVoice();
+        }
+
         readonly float[] _signal = new float[512];
         SkinnedMeshRenderer _face;
         int _jaw = -1;
@@ -113,6 +196,7 @@ namespace Echoverse.World
             _clip = null;
             _activeSource = null;
             ActiveSpeakerId = "";
+            IsPlayerReplyActive = false;
         }
 
         AudioClip _clip;
@@ -149,9 +233,17 @@ namespace Echoverse.World
             yield return req.SendWebRequest();
             _pendingSpeaker = null;
 
-            if (req.result != UnityWebRequest.Result.Success || !TtsEnabled || !Audible(npcId)) yield break;
+            if (req.result != UnityWebRequest.Result.Success || !TtsEnabled || !Audible(npcId))
+            {
+                IsPlayerReplyActive = false;
+                yield break;
+            }
             var clip = DecodePcm16Wav(req.downloadHandler.data, $"TTS_{npcId}");
-            if (!clip) yield break;
+            if (!clip)
+            {
+                IsPlayerReplyActive = false;
+                yield break;
+            }
             _clip = clip;
             var speaker = _market.VoiceAnchor(npcId);
             var emitter = new GameObject("Speech_" + npcId);

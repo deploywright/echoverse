@@ -152,6 +152,7 @@ namespace Echoverse.World
 
         void OnDisable()
         {
+            EndPlayerConversation();
             audio?.Dispose();
             villagers?.Dispose(); ResetTalk();
             Listening = false;
@@ -199,7 +200,7 @@ namespace Echoverse.World
             }
             string current = State(hub.Core);
             if (previous != null && previous != current) Notify("Valley changed to " + current);
-            previous = current; SocialTick(hub.Core);
+            previous = current; SocialTick(hub.Core); UpdateVoiceRouting(hub.Core);
         }
 
         void Drain(ValleySocket channel, bool sound, WorldEngineHub hub)
@@ -237,6 +238,11 @@ namespace Echoverse.World
             LastAudioLatencyMs = msg.Value<float>("latency_ms");
             mood = msg.Value<int>("mood_score");
             OnSound?.Invoke(msg);
+            if ((string)msg["route"] == "npc")
+            {
+                HandleNpcRoutedSpeech(msg, hub.Core);
+                return;
+            }
             if (!msg.Value<bool>("applied") || msg["actions"] is not JArray actions) return;
             var executed = new List<string>();
             foreach (var item in actions)
@@ -282,6 +288,9 @@ namespace Echoverse.World
                     Plans++;
                     if (msg["directives"] is JArray list) foreach (var d in list) Apply(d);
                     OnOutcome?.Invoke(msg);
+                    break;
+                case "player_reply":
+                    HandlePlayerReply(msg);
                     break;
             }
         }
