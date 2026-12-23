@@ -253,14 +253,31 @@ namespace Echoverse.EditorTools
         /// </summary>
         public static string BuildStandaloneWithArchiveVerification()
         {
+            string outDir = Path.Combine(RepoRoot, "Builds", "VerificationBuild",
+                DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture) + "_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            return BuildStandaloneWithArchiveVerificationInto(outDir);
+        }
+
+        /// <summary>
+        /// Builds the canonical standalone deliverable into Builds/MasterBacklog/ with the same
+        /// pre/post DevelopmentFootage integrity guard. Never overwrites an existing populated folder.
+        /// </summary>
+        public static string BuildStandaloneToMasterBacklog()
+        {
+            string outDir = Path.Combine(RepoRoot, "Builds", "MasterBacklog");
+            if (Directory.Exists(outDir) && Directory.EnumerateFileSystemEntries(outDir).Any())
+                outDir = Path.Combine(outDir, DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture));
+            return BuildStandaloneWithArchiveVerificationInto(outDir);
+        }
+
+        private static string BuildStandaloneWithArchiveVerificationInto(string outDir)
+        {
             string beforeIntegrity = VerifyArchiveIntegrity();
             int beforeFiles = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Length;
             long beforeBytes = Directory.GetFiles(ArchiveRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
 
             if (!beforeIntegrity.Contains("missing=0") || !beforeIntegrity.Contains("mdSynced=True"))
                 throw new InvalidOperationException(beforeIntegrity);
-            string outDir = Path.Combine(RepoRoot, "Builds", "VerificationBuild",
-                DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N").Substring(0,8));
             Directory.CreateDirectory(outDir);
             string exePath = Path.Combine(outDir, "Echoverse.exe");
 

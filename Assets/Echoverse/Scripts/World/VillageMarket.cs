@@ -695,7 +695,7 @@ namespace Echoverse.World
                 else if(person.wait>0) person.wait-=dt;
                 else if(away || free) { }
                 else if(close) { AtCover++; person.facing=(person.stop-person.stall).normalized; }
-                else if(directed)
+                else if(directed && person.order != null)
                 {
                     var peer=Lookup(person.order.look_at_npc_id);
                     if(peer!=null && peer!=person && peer.settlement==person.settlement)

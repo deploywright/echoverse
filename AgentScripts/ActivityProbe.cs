@@ -403,97 +403,208 @@ namespace AgentInspect
             return $"showcase started desc={desc} dwell={dwell} stills={stills}";
         }
 
+        public static string CaptureSingleActivity(string action, string preferred = "", string shortDesc = "")
+        {
+            var market = Find<VillageMarket>();
+            if (market == null) return "no VillageMarket";
+            if (!Application.isPlaying) return "not playing";
+            market.StartCoroutine(CaptureSingleActivityRoutine(action, preferred, shortDesc));
+            return $"single capture started action={action} preferred={preferred}";
+        }
+
+        static IEnumerator CaptureSingleActivityRoutine(string action, string preferred, string shortDesc)
+        {
+            var sb = new StringBuilder();
+            var market = Find<VillageMarket>();
+            var hub = WorldEngineHub.Instance;
+            var core = hub?.Core;
+            var ai = Find<ValleyAI>();
+            bool aiWasEnabled = ai != null && ai.enabled;
+            bool prevAutoTime = core != null && core.AutoProgressTimeOfDay;
+            string id = null;
+            bool snapped = false;
+            bool hasTool = false;
+            string shotPath = "";
+            try
+            {
+                _showcaseStatus = $"preparing {action}";
+                if (aiWasEnabled) ai.enabled = false;
+                DisableCameraControl();
+                SetOverlays(false);
+                SetWorldUI(false);
+                if (hub != null && core != null)
+                {
+                    core.AutoProgressTimeOfDay = false;
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear", Flag = false });
+                    core.SetTimeOfDay(10.5f);
+                }
+
+                float shelterDeadline = Time.time + 3.0f;
+                while (market != null && market.SeekingShelter && Time.time < shelterDeadline)
+                    yield return null;
+                yield return new WaitForSeconds(0.5f);
+
+                id = ChooseFreeInternal(market, preferred);
+                if (id == null)
+                {
+                    sb.AppendLine($"skip {action}: no free resident");
+                }
+                else if (!market.TriggerActivity(id, action, null))
+                {
+                    sb.AppendLine($"fail trigger {action} id={id}");
+                }
+                else
+                {
+                    float deadline = Time.time + 8f;
+                    while (Time.time < deadline)
+                    {
+                        if (market.QaSnapActivityToWork(id)) { snapped = true; break; }
+                        yield return null;
+                    }
+                    if (!snapped)
+                    {
+                        sb.AppendLine($"fail snap {action} id={id} sheltered={market.SeekingShelter} hour={core?.TimeOfDayHours:F2}");
+                    }
+                    else
+                    {
+                        for (int i = 0; i < 3; i++)
+                        {
+                            yield return null;
+                            FrameFor(id, action);
+                        }
+                        var rec = DevFootageRecorder.EnsureInstance();
+                        string descTag = string.IsNullOrEmpty(shortDesc) ? $"Activity_{action}" : shortDesc;
+                        shotPath = rec.CaptureInstantScreenshot(
+                            "06_BehindTheScenes",
+                            "BTS",
+                            descTag,
+                            $"Live PlayMode verification still of expanded NPC activity '{action}' ({id}) at its worksite with visible tool prop.");
+                        float until = Time.time + 1.0f;
+                        while (Time.time < until)
+                        {
+                            FrameFor(id, action);
+                            yield return null;
+                        }
+                        hasTool = market.HasActiveTool(id);
+                        sb.AppendLine($"still {action} id={id} -> {shotPath}");
+                        sb.AppendLine($"step {action} id={id} hasTool={hasTool} outings={market.Outings} sheltered={market.SeekingShelter} hour={core?.TimeOfDayHours:F2}");
+                        market.QaFinishActivityNow(id);
+                    }
+                }
+            }
+            finally
+            {
+                if (core != null) core.AutoProgressTimeOfDay = prevAutoTime;
+                if (aiWasEnabled && ai != null) ai.enabled = true;
+                SetOverlays(true);
+                SetWorldUI(true);
+                sb.AppendLine($"single capture complete action={action} snapped={snapped} hasTool={hasTool}");
+                _showcaseStatus = "done\n" + sb;
+                Debug.Log("[ActivityProbe] CaptureSingleActivity\n" + sb);
+            }
+        }
+
         static IEnumerator ShowcaseRoutine(string desc, float dwell, bool record, bool stills)
         {
             var sb = new StringBuilder();
             var market = Find<VillageMarket>();
             var hub = WorldEngineHub.Instance;
+            var core = hub?.Core;
             var ai = Find<ValleyAI>();
             bool aiWasEnabled = ai != null && ai.enabled;
-            if (aiWasEnabled) ai.enabled = false;
-            DisableCameraControl();
-            SetOverlays(false);
-            SetWorldUI(false);
-            if (hub != null)
-            {
-                hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear", Flag = false });
-                hub.ExecuteAction(new WorldActionRequest { CapabilityId = "time.set_hour", Value = 10.5f });
-            }
-            _showcaseStatus = "preparing";
-            yield return new WaitForSeconds(1.8f);
-
-            var rec = DevFootageRecorder.EnsureInstance();
-            string mp4Path = "";
-            if (record)
-            {
-                rec.ToggleContinuousRecording("BTS", desc);
-                yield return new WaitForSeconds(0.6f);
-            }
-            int made = 0;
-            foreach (var step in ShowcasePlan)
-            {
-                if (hub != null)
-                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "time.set_hour", Value = 10.5f });
-                string id = ChooseFreeInternal(market, step.preferred);
-                if (id == null) { sb.AppendLine($"skip {step.action}: no free resident"); continue; }
-                if (!market.TriggerActivity(id, step.action, null)) { sb.AppendLine($"fail trigger {step.action} id={id}"); continue; }
-                bool snapped = false;
-                float deadline = Time.time + 8f;
-                while (Time.time < deadline)
-                {
-                    if (market.QaSnapActivityToWork(id)) { snapped = true; break; }
-                    yield return null;
-                }
-                _showcaseStatus = $"step {step.action} id={id} snapped={snapped}";
-                if (!snapped) { sb.AppendLine($"fail snap {step.action} id={id}"); continue; }
-                yield return null;
-                yield return null;
-                FrameFor(id, step.action);
-                yield return null;
-                FrameFor(id, step.action);
-                yield return null;
-
-                if (stills)
-                {
-                    string shotPath = record
-                        ? rec.CaptureInstantScreenshot("06_BehindTheScenes", "BTS", $"Activity_{step.action}",
-                            $"Live PlayMode verification still of expanded NPC activity '{step.action}' ({id}) at its worksite with visible tool prop.")
-                        : Path.Combine(Path.GetTempPath(), $"echoverse_act_preview_{step.action}.png");
-                    if (!record) ScreenCapture.CaptureScreenshot(shotPath);
-                    sb.AppendLine($"still {step.action} id={id} -> {shotPath}");
-                }
-
-                float until = Time.time + dwell;
-                while (Time.time < until)
-                {
-                    FrameFor(id, step.action);
-                    yield return null;
-                }
-                bool hasTool = market.HasActiveTool(id);
-                sb.AppendLine($"step {step.action} id={id} hasTool={hasTool} outings={market.Outings}");
-                made++;
-                market.QaFinishActivityNow(id);
-                yield return new WaitForSeconds(0.15f);
-                yield return null;
-            }
-
-            if (record)
-            {
-                mp4Path = rec.ToggleContinuousRecording("BTS", desc);
-                sb.AppendLine($"recording stopped path={mp4Path} audio={rec.LastAudioStatus} pending={rec.HasPendingEncodes}");
-                bool done = rec.WaitForPendingEncodes(240000);
-                sb.AppendLine($"encodeDone={done} pending={rec.HasPendingEncodes}");
-            }
-            sb.AppendLine($"showcase complete made={made}/{ShowcasePlan.Length}");
+            bool prevAutoTime = core != null && core.AutoProgressTimeOfDay;
             try
             {
-                File.WriteAllText(Path.Combine(Path.GetTempPath(), $"echoverse_showcase_{desc}.log"), sb.ToString());
+                if (aiWasEnabled) ai.enabled = false;
+                DisableCameraControl();
+                SetOverlays(false);
+                SetWorldUI(false);
+                if (hub != null && core != null)
+                {
+                    core.AutoProgressTimeOfDay = false;
+                    hub.ExecuteAction(new WorldActionRequest { CapabilityId = "weather.set_preset", Option = "Clear", Flag = false });
+                    core.SetTimeOfDay(10.5f);
+                }
+                _showcaseStatus = "preparing";
+                yield return new WaitForSeconds(1.8f);
+
+                var rec = DevFootageRecorder.EnsureInstance();
+                string mp4Path = "";
+                if (record)
+                {
+                    rec.ToggleContinuousRecording("BTS", desc);
+                    yield return new WaitForSeconds(0.6f);
+                }
+                int made = 0;
+                foreach (var step in ShowcasePlan)
+                {
+                    if (core != null)
+                        core.SetTimeOfDay(10.5f);
+                    string id = ChooseFreeInternal(market, step.preferred);
+                    if (id == null) { sb.AppendLine($"skip {step.action}: no free resident"); continue; }
+                    if (!market.TriggerActivity(id, step.action, null)) { sb.AppendLine($"fail trigger {step.action} id={id}"); continue; }
+                    bool snapped = false;
+                    float deadline = Time.time + 8f;
+                    while (Time.time < deadline)
+                    {
+                        if (market.QaSnapActivityToWork(id)) { snapped = true; break; }
+                        yield return null;
+                    }
+                    _showcaseStatus = $"step {step.action} id={id} snapped={snapped}";
+                    if (!snapped) { sb.AppendLine($"fail snap {step.action} id={id}"); continue; }
+                    yield return null;
+                    yield return null;
+                    FrameFor(id, step.action);
+                    yield return null;
+                    FrameFor(id, step.action);
+                    yield return null;
+
+                    if (stills)
+                    {
+                        string shotPath = record
+                            ? rec.CaptureInstantScreenshot("06_BehindTheScenes", "BTS", $"Activity_{step.action}",
+                                $"Live PlayMode verification still of expanded NPC activity '{step.action}' ({id}) at its worksite with visible tool prop.")
+                            : Path.Combine(Path.GetTempPath(), $"echoverse_act_preview_{step.action}.png");
+                        if (!record) ScreenCapture.CaptureScreenshot(shotPath);
+                        sb.AppendLine($"still {step.action} id={id} -> {shotPath}");
+                    }
+
+                    float until = Time.time + dwell;
+                    while (Time.time < until)
+                    {
+                        FrameFor(id, step.action);
+                        yield return null;
+                    }
+                    bool hasTool = market.HasActiveTool(id);
+                    sb.AppendLine($"step {step.action} id={id} hasTool={hasTool} outings={market.Outings}");
+                    made++;
+                    market.QaFinishActivityNow(id);
+                    yield return new WaitForSeconds(0.15f);
+                    yield return null;
+                }
+
+                if (record)
+                {
+                    mp4Path = rec.ToggleContinuousRecording("BTS", desc);
+                    sb.AppendLine($"recording stopped path={mp4Path} audio={rec.LastAudioStatus} pending={rec.HasPendingEncodes}");
+                    bool done = rec.WaitForPendingEncodes(240000);
+                    sb.AppendLine($"encodeDone={done} pending={rec.HasPendingEncodes}");
+                }
+                sb.AppendLine($"showcase complete made={made}/{ShowcasePlan.Length}");
+                try
+                {
+                    File.WriteAllText(Path.Combine(Path.GetTempPath(), $"echoverse_showcase_{desc}.log"), sb.ToString());
+                }
+                catch (Exception) { }
+                Debug.Log("[ActivityProbe] Showcase\n" + sb);
+                _showcaseStatus = "done\n" + sb;
             }
-            catch (Exception) { }
-            Debug.Log("[ActivityProbe] Showcase\n" + sb);
-            _showcaseStatus = "done\n" + sb;
-            if (aiWasEnabled && ai != null) ai.enabled = true;
-            if (!record) { SetOverlays(true); SetWorldUI(true); }
+            finally
+            {
+                if (core != null) core.AutoProgressTimeOfDay = prevAutoTime;
+                if (aiWasEnabled && ai != null) ai.enabled = true;
+                if (!record) { SetOverlays(true); SetWorldUI(true); }
+            }
         }
     }
 }
