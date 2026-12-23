@@ -28,6 +28,54 @@ namespace Echoverse.World
 
         readonly List<Traveler> _agents = new();
         float _lodTimer;
+        Material _packLeather;
+        Material _packCloth;
+
+        void AttachTravelerPack(Transform body, int index)
+        {
+            if (!_packLeather)
+            {
+                _packLeather = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                _packLeather.color = new Color32(94, 58, 34, 255);
+                _packLeather.SetFloat("_Smoothness", 0.25f);
+            }
+            if (!_packCloth)
+            {
+                _packCloth = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                _packCloth.color = new Color32(158, 146, 118, 255);
+                _packCloth.SetFloat("_Smoothness", 0.14f);
+            }
+
+            Transform anchor = null;
+            foreach (var t in body.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Spine2") { anchor = t; break; }
+                if (t.name == "Spine1" && anchor == null) anchor = t;
+            }
+            if (!anchor) anchor = body;
+
+            var pack = new GameObject("TravelerPack").transform;
+            pack.SetParent(anchor, false);
+            pack.localPosition = anchor == body ? new Vector3(0f, 1.18f, -0.20f) : new Vector3(0f, 0.04f, -0.18f);
+            pack.localRotation = Quaternion.identity;
+
+            void AddPiece(string name, PrimitiveType shape, Material mat, Vector3 localPos, Vector3 localScale, Vector3 localEuler)
+            {
+                var go = GameObject.CreatePrimitive(shape);
+                go.name = name;
+                Destroy(go.GetComponent<Collider>());
+                go.GetComponent<Renderer>().sharedMaterial = mat;
+                go.transform.SetParent(pack, false);
+                go.transform.localPosition = localPos;
+                go.transform.localScale = localScale;
+                go.transform.localRotation = Quaternion.Euler(localEuler);
+            }
+
+            AddPiece("Satchel", PrimitiveType.Cube, _packLeather, new Vector3(0f, -0.02f, -0.02f), new Vector3(0.28f, 0.32f, 0.14f), Vector3.zero);
+            AddPiece("Bedroll", PrimitiveType.Cylinder, _packCloth, new Vector3(0f, 0.18f, -0.02f), new Vector3(0.11f, 0.16f, 0.11f), new Vector3(0f, 0f, 90f));
+            AddPiece("StrapL", PrimitiveType.Cube, _packLeather, new Vector3(-0.09f, 0.04f, 0.055f), new Vector3(0.032f, 0.30f, 0.022f), Vector3.zero);
+            AddPiece("StrapR", PrimitiveType.Cube, _packLeather, new Vector3(0.09f, 0.04f, 0.055f), new Vector3(0.032f, 0.30f, 0.022f), Vector3.zero);
+        }
 
         public void Populate(GameObject template, ValleyTailor tailor)
         {
@@ -71,6 +119,7 @@ namespace Echoverse.World
                     r.enabled = true;
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 }
+                AttachTravelerPack(body, i);
 
                 _agents.Add(new Traveler
                 {
@@ -200,6 +249,12 @@ namespace Echoverse.World
                     a.anim.SetFloat("Speed",.42f,.12f,dt);
                 }
             }
+        }
+
+        void OnDestroy()
+        {
+            if (_packLeather) Destroy(_packLeather);
+            if (_packCloth) Destroy(_packCloth);
         }
     }
 }

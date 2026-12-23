@@ -15,7 +15,7 @@ namespace Echoverse.UI
     /// <summary>
     /// Phase 6 Unified Studio UI Suite:
     ///   [I]   NPC Inspector Panel (traits, 11 needs, inventory, relations, memories, LLM rationale)
-    ///   [U]   Audio AI Panel (connection, mic, sensitivity, bilingual EN/FA text test, presets, latency)
+    ///   [U]   Audio AI Panel (connection, mic, sensitivity, English text test, voice routing, presets, latency)
     ///   [F11] AI Management Dashboard + Economy Chain + Multi-slot Save/Load
     ///   [O]   Persistent Settings & Accessibility (Graphics, Audio, Camera, Bubble/UI, Restore Defaults)
     /// Never conflicts with [F8]/[F9]/[F10] (DevFootageRecorder), [H] (horse whistle), or [E] (interact).
@@ -336,6 +336,19 @@ namespace Echoverse.UI
             GUILayout.Label($"Service: {(online ? "ONLINE (127.0.0.1:8765)" : "OFFLINE")} | Mic: {(_ai && _ai.Listening ? "LISTENING" : "MUTED")} | Latency: {(_ai ? _ai.LastAudioLatencyMs : 0):F0} ms", _bodyStyle);
             DrawBar("Level", _ai ? Mathf.Clamp01(_ai.Level * 6f) : 0f, new Color(.14f, .86f, .96f));
             GUILayout.Label($"Last Sound: {_ai?.LastSound ?? "-"} | Transcript: {_ai?.LastTranscript ?? "-"} | Action: {_ai?.LastActionSummary ?? "-"}", _bodyStyle);
+            string focusLabel = "-";
+            if (_ai)
+            {
+                if (!string.IsNullOrEmpty(_ai.LockedNpcId))
+                    focusLabel = $"{(_market ? _market.ResidentDisplayName(_ai.LockedNpcId) : _ai.LockedNpcId)} (LOCKED [T])";
+                else if (!string.IsNullOrEmpty(_ai.ActivePlayerNpcId))
+                    focusLabel = $"{(_market ? _market.ResidentDisplayName(_ai.ActivePlayerNpcId) : _ai.ActivePlayerNpcId)} (ACTIVE)";
+                else if (!string.IsNullOrEmpty(_ai.FocusedNpcName))
+                    focusLabel = $"{_ai.FocusedNpcName} ({_ai.FocusedNpcDistance:F1}m)";
+                else
+                    focusLabel = "Echo (World)";
+            }
+            GUILayout.Label($"Voice Route: {focusLabel} | Settlement: {_ai?.CurrentSettlement ?? "-"} | Approaching: {_ai?.ApproachingSettlement ?? "-"}", _bodyStyle);
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(_ai && _ai.Listening ? "Mute Mic [F7]" : "Start Mic [F7]", _btnStyle)) _ai?.Listen(!_ai.Listening);
@@ -356,6 +369,12 @@ namespace Echoverse.UI
             if (GUILayout.Button("Send Command", _btnStyle, GUILayout.Width(130)))
                 StartCoroutine(PostJson("http://127.0.0.1:8765/analyze_text", $"{{\"text\":\"{_textCommand.Replace("\"", "\\\"")}\",\"loudness\":\"normal\"}}", r => _lastTextReply = r));
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test NPC Question", _btnStyle, GUILayout.Width(150)))
+                StartCoroutine(PostJson("http://127.0.0.1:8765/analyze_text", "{\"text\":\"How's the weather today?\",\"loudness\":\"normal\"}", r => _lastTextReply = r));
+            if (GUILayout.Button("Unlock [T] / End Chat", _btnStyle, GUILayout.Width(160)))
+                _ai?.EndPlayerConversation();
+            GUILayout.EndHorizontal();
             if (!string.IsNullOrEmpty(_lastTextReply)) GUILayout.Label("Response: " + _lastTextReply, _bodyStyle);
 
             GUILayout.Space(8);
@@ -371,9 +390,18 @@ namespace Echoverse.UI
             _scrollDash = GUILayout.BeginScrollView(_scrollDash, _cardStyle);
             var llm = _npcMetrics?["llm"];
             var sch = _npcMetrics?["scheduler"];
+            var engine = _npcMetrics?["engine"];
+            var tts = _npcMetrics?["tts"];
+            string provider = (string)engine?["provider"] ?? (string)llm?["provider"] ?? "unknown";
+            string lifecycle = (string)engine?["managed_lifecycle"] ?? "-";
+            bool llmReachable = llm?["reachable"] != null && llm.Value<bool>("reachable");
+            string ttsName = (string)tts?["engine"] ?? "-";
+            string ttsVoices = (string)tts?["loaded_voices"] ?? (string)tts?["voices_loaded"] ?? (tts?["voices"] is JArray va ? va.Count.ToString() : "?");
+            string ttsHits = (string)tts?["cache_hits"] ?? "0";
             GUILayout.Label("AI SERVICES HEALTH", _subStyle);
             GUILayout.Label($"AudioAIService: {(_ai && _ai.AudioOnline ? "ONLINE" : "OFFLINE")} | Model: {(string)_audioMetrics?["whisper_model"] ?? "?"} ({(string)_audioMetrics?["whisper_device"] ?? "?"})", _bodyStyle);
-            GUILayout.Label($"NPCAIService: {(_ai && _ai.ResidentsOnline ? "ONLINE" : "OFFLINE")} | Ollama: {(llm != null ? (bool)llm["reachable"] : false)} | Model: {(string)llm?["model"] ?? "?"}", _bodyStyle);
+            GUILayout.Label($"NPCAIService: {(_ai && _ai.ResidentsOnline ? "ONLINE" : "OFFLINE")} | Engine: {provider} ({lifecycle}) | Reachable: {llmReachable} | Model: {(string)llm?["model"] ?? "?"}", _bodyStyle);
+            GUILayout.Label($"TTS: {ttsName} | Voices: {ttsVoices} | Cache Hits: {ttsHits} | Player Replies: {(string)sch?["total_player_turns"] ?? "0"} | KV Prewarms: {(string)sch?["total_prewarms"] ?? "0"}", _bodyStyle);
             GUILayout.Label($"Slots Free: {(string)sch?["free_slots"] ?? "?"}/{(string)sch?["max_parallel_slots"] ?? "?"} | Active Chats: {(string)sch?["active_conversations"] ?? "0"} | Turns: {(string)sch?["total_turns"] ?? "0"} | Intentions: {(string)sch?["total_intentions"] ?? "0"} | Fallbacks: {(string)sch?["fallback_turns"] ?? "0"} | Stale Canceled: {(string)sch?["stale_canceled"] ?? "0"}", _bodyStyle);
             GUILayout.Label($"Avg LLM Latency: {(string)llm?["avg_latency_ms"] ?? "0"} ms | LLM Errors: {(string)llm?["total_errors"] ?? "0"}", _bodyStyle);
 

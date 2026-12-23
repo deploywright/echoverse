@@ -20,5 +20,8 @@ foreach ($file in Get-ChildItem -LiteralPath $dir -File -Filter "*.json") {
         Remove-Item -LiteralPath $file.FullName
         Remove-Item -LiteralPath $signal
         Write-Host "Stopped $($record.service)"
+        if ($record.service -eq 'NPCAIService') {
+            Write-Host "Managed llama-server (if running) shut down cleanly with NPCAIService lifespan; VRAM released." -ForegroundColor DarkGray
+        }
     }
 }

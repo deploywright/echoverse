@@ -88,6 +88,7 @@ namespace Echoverse.World
                 return;
             }
             if((string)msg["type"]=="intention") { Intent(msg); return; }
+            if((string)msg["type"]=="player_reply") { ResidentMessage(msg); return; }
             var id=(string)msg["conversation_id"];
             if(id==null || !market) { ResidentMessage(msg); return; }
             if((string)msg["type"]=="conversation_started" && msg["participants"] is JArray ids && ids.Count==2)
@@ -107,6 +108,22 @@ namespace Echoverse.World
             if(!market) return;
             market.Chat(c.a,null);
             market.Chat(c.b,null);
+        }
+
+        internal void InterruptNpcChats(string npcId)
+        {
+            if (string.IsNullOrEmpty(npcId)) return;
+            var remove = new List<string>();
+            foreach (var entry in chats)
+            {
+                var c = entry.Value;
+                if (c.a == npcId || c.b == npcId)
+                    remove.Add(entry.Key);
+            }
+            foreach (string key in remove)
+                if (chats.Remove(key, out var c)) Release(c);
+            pendingIdeas.Remove(npcId);
+            expires.Remove(npcId);
         }
 
         void ResetTalk()
@@ -225,7 +242,7 @@ namespace Echoverse.World
         GUIStyle caption, captionMeta;
         void OnGUI()
         {
-            if(HideAllWorldUI || (Echoverse.UI.ValleyStudioUI.Instance != null && Echoverse.UI.ValleyStudioUI.Instance.IsAnyPanelOpen) || Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0) || !market) return;
+            if(HideAllWorldUI || (Echoverse.UI.ValleyStudioUI.Instance != null && Echoverse.UI.ValleyStudioUI.Instance.IsAnyPanelOpen) || Event.current.type!=EventType.Repaint || (chats.Count==0 && pendingIdeas.Count==0 && !VoiceRoutingUiVisible) || !market) return;
             var cam=Camera.main;
             if(!cam) return;
             caption ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,
@@ -285,6 +302,7 @@ namespace Echoverse.World
                 GUI.color=new Color(1,.98f,.92f,alpha);
                 GUI.Label(new Rect(rect.x+12,rect.y+headerH,rect.width-24,height-headerH),content,caption);
             }
+            DrawVoiceRoutingUI(cam);
             GUI.color=old;
         }
 
