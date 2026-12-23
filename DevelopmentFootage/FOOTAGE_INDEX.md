@@ -1,6 +1,6 @@
 # Echoverse — Development Footage Archive Index
 
-Total Indexed Items: **990** (`979` **ORIGINAL**, `11` **REPRODUCED**)
+Total Indexed Items: **991** (`980` **ORIGINAL**, `11` **REPRODUCED**)
 
 | ID | Filename | Category | Status | Resolution | Duration / FPS | Commit | Stage | Resolved | Story / Description |
 |---|---|---|---|---|---|---|---|---|---|
@@ -994,3 +994,4 @@ Total Indexed Items: **990** (`979` **ORIGINAL**, `11` **REPRODUCED**)
 | `DF-988` | `20261222_140819_ANIMATION_ORIGINAL_OrchardStaticJaw_35491e0.mp4` | ANIMATION | **ORIGINAL** | `1920x1080` | `7.5s` / `24 fps` | `35491e0` | Stage 4+ - Active Development | Pending | Hannah speaking without a jaw track. Shared beard and hat style. Controlled TTS, source DF-987. |
 | `DF-989` | `20261222_141125_BTS_ORIGINAL_OrchardJawCheck_80b05c6.mp4` | BTS | **ORIGINAL** | `1920x1080` | `4.2s` / `24 fps` | `0bdfff1` | Stage 4+ - Active Development | Pending | Controlled QA. Pillar obstruction. Recorded code 0bdfff1 - filename retained cached 80b05c6. Continuous PlayMode recording (OrchardJawCheck; audio: Captured (48000Hz/2ch peak=0.3983)). |
 | `DF-990` | `20261222_141154_BTS_ORIGINAL_OrchardSpeechAngleB_0bdfff1.mp4` | BTS | **ORIGINAL** | `1920x1080` | `6.7s` / `24 fps` | `0bdfff1` | Stage 4+ - Active Development | Pending | Continuous PlayMode recording (OrchardSpeechAngleB; audio: Captured (48000Hz/2ch peak=0.3993)). |
+| `DF-991` | `20261222_152206_VISUAL_ORIGINAL_UiBaselineOverlays_f73b37b.png` | VISUAL | **ORIGINAL** | `1920x1080` | `N/A (Still)` / `N/A (Still)` | `f73b37b` | Stage 4+ - Active Development | Pending | Pre-Section-10 baseline PlayMode view at 1920x1080. Expected: cohesive HUD with legible, non-overlapping controls and complete shortcut hints. Actual: low-contrast top-left explore pill collides with bottom hint bar text over world; bottom-right Studio hotkey strip is visually detached; incomplete shortcut strip (no I/U/F11/O); Esc opens legacy settings modal instead of unified Studio settings. |

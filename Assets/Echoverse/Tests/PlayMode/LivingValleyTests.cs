@@ -188,6 +188,104 @@ namespace Echoverse.Tests.PlayMode
             Assert.AreEqual(12,market.AtCover,"Closing time");
             Assert.AreEqual(0,market.Conversing);
         }
+
+        [UnityTest]
+        public IEnumerator ExpandedActivities_CreatePropsRouteAndApplyRewards()
+        {
+            const string scene = "Assets/Echoverse/Scenes/ProfessionalWorld/Echoverse_ProfessionalWorld.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scene, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            yield return null;
+
+            var core = WorldEngineHub.Instance.Core;
+            core.ApplyWeatherPreset(WeatherPreset.Clear, false);
+            core.SetTimeOfDay(14);
+            yield return null;
+
+            var market = Object.FindFirstObjectByType<VillageMarket>();
+            Assert.IsNotNull(market);
+            const string resident = "bell_vendor_1";
+            string[] actions = VillageActivityCatalog.Expanded.Select(a => a.Id).ToArray();
+            Assert.AreEqual(11, actions.Length);
+
+            foreach (string action in actions)
+            {
+                var before = market.GetResidentSummaries().First(s => s.npcId == resident);
+                Assert.IsFalse(before.walking, $"Resident was already out before {action}");
+                Assert.IsFalse(before.inside, $"Resident was indoors before {action}");
+                Assert.IsTrue(market.TriggerActivity(resident, action), $"Activity failed to start: {action}");
+
+                float snapDeadline = Time.realtimeSinceStartup + 12f;
+                bool snapped = false;
+                while (Time.realtimeSinceStartup < snapDeadline)
+                {
+                    if (market.QaSnapActivityToWork(resident)) { snapped = true; break; }
+                    yield return null;
+                }
+                Assert.IsTrue(snapped, $"Route planning/worksite snap failed for {action}");
+                yield return null;
+                yield return null;
+
+                var working = market.GetResidentSummaries().First(s => s.npcId == resident);
+                Assert.AreEqual(action, working.activity, $"Wrong active activity for {action}");
+                Assert.IsTrue(market.HasActiveTool(resident), $"No visible tool/prop for {action}");
+                var prop = market.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == action + " tool");
+                Assert.IsNotNull(prop, $"Tool root missing for {action}");
+                Assert.GreaterOrEqual(prop.childCount, 2, $"Tool prop for {action} should have multiple visible parts");
+
+                Assert.IsTrue(market.QaFinishActivityNow(resident), $"Finish hook failed for {action}");
+                yield return null;
+                yield return null;
+
+                var after = market.GetResidentSummaries().First(s => s.npcId == resident);
+                Assert.AreNotEqual(action, after.activity, $"Activity did not clear after {action}");
+                Assert.IsFalse(market.HasActiveTool(resident), $"Tool was not removed after {action}");
+
+                switch (action)
+                {
+                    case "tend_garden":
+                        Assert.AreEqual(before.herbs + 1, after.herbs, "tend_garden herbs");
+                        break;
+                    case "pick_fruit":
+                        Assert.AreEqual(before.raw + 2, after.raw, "pick_fruit raw food");
+                        Assert.Less(after.hunger, before.hunger - 4f, "pick_fruit hunger relief");
+                        break;
+                    case "gather_mushrooms":
+                        Assert.AreEqual(before.raw + 2, after.raw, "gather_mushrooms raw food");
+                        break;
+                    case "tend_animals":
+                        Assert.AreEqual(before.meals + 1, after.meals, "tend_animals meals");
+                        break;
+                    case "brew_tea":
+                        if (before.herbs > 0) Assert.AreEqual(before.herbs - 1, after.herbs, "brew_tea herbs");
+                        else Assert.AreEqual(before.water - 1, after.water, "brew_tea water");
+                        Assert.LessOrEqual(after.thirst, Mathf.Max(0f, before.thirst - 35f) + 1f, "brew_tea thirst relief");
+                        Assert.Greater(after.warmth, before.warmth, "brew_tea warmth");
+                        break;
+                    case "weave_basket":
+                    case "sweep_square":
+                        Assert.AreEqual(before.coins + 1, after.coins, $"{action} wage");
+                        break;
+                    case "carry_supplies":
+                        Assert.AreEqual(before.coins + 1, after.coins, "carry_supplies wage");
+                        Assert.AreEqual(before.wood + 1, after.wood, "carry_supplies wood");
+                        break;
+                    case "wash_laundry":
+                        Assert.GreaterOrEqual(after.happiness, Mathf.Min(97f, before.happiness + 4f), "wash_laundry happiness");
+                        Assert.LessOrEqual(after.stress, Mathf.Max(0f, before.stress - 6f) + 1f, "wash_laundry stress relief");
+                        break;
+                    case "tell_story":
+                        Assert.GreaterOrEqual(after.social, Mathf.Min(99f, before.social + 10f), "tell_story social");
+                        Assert.GreaterOrEqual(after.happiness, Mathf.Min(97f, before.happiness + 7f), "tell_story happiness");
+                        break;
+                    case "skip_stones":
+                        Assert.GreaterOrEqual(after.happiness, Mathf.Min(97f, before.happiness + 8f), "skip_stones happiness");
+                        Assert.LessOrEqual(after.stress, Mathf.Max(0f, before.stress - 12f) + 1f, "skip_stones stress relief");
+                        break;
+                }
+            }
+        }
     }
 }
 #endif

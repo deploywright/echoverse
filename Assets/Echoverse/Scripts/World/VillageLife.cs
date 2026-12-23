@@ -19,11 +19,12 @@ namespace Echoverse.World
             public Resident opponent;
             public bool inside;
         }
-        Material bark, iron, leaf, grain, copper;
+        Material bark, iron, leaf, grain, copper, linen, slate;
         void BuildLife()
         {
             bark=Paint(0x66412b); iron=Paint(0x343235); leaf=Paint(0x57803b);
             grain=Paint(0xe5ac49); copper=Paint(0xb6582a);
+            linen=Paint(0xd9c7a4); slate=Paint(0x59636b);
             var lime=Paint(0xddc89d);
             var soil=Paint(0x513825);
             for(int group=0;group<4;group++)
@@ -185,7 +186,7 @@ namespace Echoverse.World
                 stress=(int)l.stress, safety=(int)l.safety, social=(int)l.social,
                 warmth=(int)l.warmth, health=(int)l.health, happiness=(int)l.happiness,
                 raw=l.raw+l.fish+l.meat, food=l.meals+l.bread, bread_stock=Economy.breadStock, bread_price=Economy.breadPrice, grain_stock=Economy.wheatStock, flour_stock=Economy.flourStock, coins=l.coins, debt=l.debt,
-                wheat=l.wheat, flour=l.flour, bread=l.bread, fish=l.fish,
+                wheat=l.wheat, flour=l.flour, bread=l.bread, fish=l.fish, meat=l.meat, herbs=l.herbs, wood=l.wood, water=l.water,
                 inside=l.inside, witness=Witness(Lookup(id))!=null
             };
         }
@@ -237,22 +238,10 @@ namespace Echoverse.World
                 p.socialRest=Time.time+12;
                 return true;
             }
-            if(act=="farm" || act=="cook" || act=="sleep" || act=="home" || act=="hunt" ||
-               act=="woodcut" || act=="fetch_water" || act=="forage_herbs" || act=="repair" ||
-               act=="bake" || act=="mill_grain" || act=="carpentry" || act=="blacksmith" ||
-               act=="tend_horse" || act=="guard" || act=="sit_river" || act=="watch_sunset" ||
-               act=="campfire" || act=="play_music" || act=="boat")
+            if(VillageActivityCatalog.IsOuting(act))
             {
                 if(journeys.ContainsKey(p)) return true;
-                var dest=act switch {
-                    "farm"=>l.garden+new Vector3(1.50f,0f,-0.62f),
-                    "cook" or "bake" or "campfire"=>l.fire-Vector3.forward,
-                    "hunt" or "woodcut" or "forage_herbs"=>l.woods,
-                    "fetch_water" or "sit_river" or "boat"=>Ground(WorldTopology.GetRiverCenterX(p.body.position.z)+Mathf.Sign(p.stall.x)*(WorldTopology.GetRiverHalfWidth(p.body.position.z)+2.0f),p.body.position.z),
-                    "mill_grain"=>Ground(-122,-159),
-                    "carpentry" or "blacksmith" or "repair" or "guard" or "play_music"=>p.stall+Vector3.right*1.5f,
-                    _=>l.home+Vector3.forward*3.3f
-                };
+                var dest=ActivityDestination(p,l,act);
                 var trip=new Outing {job=act,rest=p.Range(10,19)};
                 journeys.Add(p,trip);
                 StartCoroutine(Plan(p,trip,Ground(dest.x,dest.z)));
@@ -298,6 +287,7 @@ namespace Echoverse.World
             var l=p.life;
             if(l.prop) Destroy(l.prop.gameObject);
             if(l.quarry) Destroy(l.quarry.gameObject);
+            l.prop=null; l.quarry=null;
             l.inside=false;
             l.activity=null;
             if(trip.rest>0 || trip.rewarded) return;
@@ -319,12 +309,13 @@ namespace Echoverse.World
                 p.socialRest=Time.time+12;
                 return;
             }
-            var target=trip.job=="farm"?l.garden+new Vector3(1.50f,0f,0.73f):trip.job=="cook"?l.fire:l.woods+Vector3.forward*3;
+            var target=ActivityWorkTarget(p,trip.job);
             p.facing=Vector3.ProjectOnPlane(target-p.body.position,Vector3.up).normalized;
             if(p.facing==Vector3.zero) p.facing=Vector3.forward;
             l.prop=new GameObject(trip.job+" tool").transform;
             l.prop.SetParent(transform,false);
             // Local origin (0,0,0) IS the hand grip center so the tool never floats off the palm (DF-975/DF-976 fix).
+            if (BuildExpandedActivityProp(l.prop,p,trip.job,target)) return;
             switch(trip.job)
             {
                 case "farm":
@@ -397,7 +388,17 @@ namespace Echoverse.World
             }
             Vector3 aim=act switch {
                 "fight"=>new(-.2f,.25f,.65f+.48f*swing),
-                "farm"=>new(-.12f,-.52f+.42f*swing,.82f),
+                "farm" or "tend_garden"=>new(-.12f,-.52f+.42f*swing,.82f),
+                "pick_fruit"=>new(.08f,.46f+.28f*swing,.62f),
+                "gather_mushrooms"=>new(-.10f,-.60f+.22f*swing,.56f),
+                "tend_animals"=>new(.06f,-.32f+.18f*swing,.70f),
+                "brew_tea"=>new(.26f*Mathf.Cos(phase),-.48f,.82f+.12f*swing),
+                "weave_basket"=>new(.10f*swing,-.44f+.08f*swing,.74f),
+                "sweep_square"=>new(-.16f+.28f*swing,-.42f,.78f),
+                "carry_supplies"=>new(-.16f,-.26f+.06f*swing,.55f),
+                "wash_laundry"=>new(-.12f+.30f*swing,-.46f+.10f*swing,.78f),
+                "tell_story"=>new(-.28f+.30f*swing,.30f+.18f*swing,.55f),
+                "skip_stones"=>new(.06f,-.10f+.48f*swing,.86f),
                 "woodcut" or "carpentry" or "blacksmith" or "repair"=>new(-.08f,-.15f+.55f*swing,.84f),
                 "cook"=>new(.26f*Mathf.Cos(phase),-.50f,.82f+.14f*swing),
                 "eat" or "drink"=>new(.10f,.66f+.24f*swing,.22f),
@@ -417,7 +418,10 @@ namespace Echoverse.World
             {
                 if (act == "laugh") p.head.localRotation *= Quaternion.Euler(-16f - 6f * Mathf.Abs(swing), 0f, 0f);
                 else if (act == "sad" || act == "fear") p.head.localRotation *= Quaternion.Euler(22f, 0f, 8f * swing);
-                else if (act == "watch_sunset") p.head.localRotation *= Quaternion.Euler(-14f, 6f * swing, 0f);
+                else if (act == "watch_sunset" || act == "pick_fruit") p.head.localRotation *= Quaternion.Euler(-14f, 6f * swing, 0f);
+                else if (act == "gather_mushrooms" || act == "wash_laundry") p.head.localRotation *= Quaternion.Euler(18f, 6f * swing, 0f);
+                else if (act == "tell_story") p.head.localRotation *= Quaternion.Euler(-4f + 8f * Mathf.Sin(phase * .5f), 12f * swing, 4f * swing);
+                else if (act == "skip_stones") p.head.localRotation *= Quaternion.Euler(-8f, 8f * swing, 0f);
             }
             var world=body.TransformDirection(aim);
             p.shoulder.rotation=Quaternion.FromToRotation(p.elbow.position-p.shoulder.position,
@@ -448,7 +452,7 @@ namespace Echoverse.World
                     l.prop.up = world.normalized;
                     GuideRightHandTo(palm + l.prop.up * 0.24f);
                 }
-                else if (act == "farm")
+                else if (act == "farm" || act == "tend_garden")
                 {
                     // Fix Quaternion.LookRotation bug: previously passing body.forward as first arg forced the shaft upright.
                     // Compute shaftFwd perpendicular to both body.right and shaftUp so the hoe blade pitches ~32°-62° into the soil bed.
@@ -461,11 +465,26 @@ namespace Echoverse.World
                     if (p.head)
                         p.head.localRotation *= Quaternion.Euler(14f + 4f * swing, 0f, 0f);
                 }
+                else if (act == "sweep_square")
+                {
+                    var shaftUp = (Vector3.up * 0.58f + body.forward * (0.62f + 0.20f * swing) + body.right * (0.28f * swing)).normalized;
+                    var shaftFwd = Vector3.Cross(shaftUp, body.right).normalized;
+                    l.prop.rotation = Quaternion.LookRotation(shaftFwd, shaftUp);
+                    GuideRightHandTo(palm - shaftUp * 0.22f);
+                }
                 else
                 {
                     l.prop.up = Vector3.Lerp(Vector3.up, -world.normalized, 0.34f).normalized;
-                    if (act == "woodcut" || act == "carpentry" || act == "blacksmith" || act == "repair" || act == "cook" || act == "fetch_water")
+                    if (act == "woodcut" || act == "carpentry" || act == "blacksmith" || act == "repair" || act == "cook" || act == "fetch_water" || act == "tend_animals" || act == "brew_tea" || act == "weave_basket" || act == "carry_supplies" || act == "wash_laundry")
                         GuideRightHandTo(palm - l.prop.up * (act == "woodcut" ? 0.24f : 0.16f));
+                    else if (act == "pick_fruit")
+                        GuideRightHandTo(palm + Vector3.up * (0.34f + 0.16f * swing) + body.forward * 0.18f);
+                    else if (act == "gather_mushrooms")
+                        GuideRightHandTo(palm + body.forward * (0.10f + 0.12f * Mathf.Abs(swing)) - Vector3.up * 0.12f);
+                    else if (act == "tell_story")
+                        GuideRightHandTo(palm + body.forward * 0.20f + body.right * (0.18f * swing) + Vector3.up * (0.16f + 0.08f * swing));
+                    else if (act == "skip_stones")
+                        GuideRightHandTo(palm + body.forward * 0.16f + Vector3.up * 0.12f * Mathf.Abs(swing));
                 }
             }
         }
@@ -478,8 +497,8 @@ namespace Echoverse.World
             public string npcId, settlement, trade, activity, emotion, reason;
             public Vector3 position, destination;
             public bool inside, walking;
-            public float hunger, thirst, fatigue, health, stress, warmth, happiness;
-            public int coins, debt, meals, raw, wheat, flour, bread, fish;
+            public float hunger, thirst, fatigue, health, stress, social, warmth, happiness;
+            public int coins, debt, meals, raw, wheat, flour, bread, fish, meat, herbs, wood, water;
             public List<string> planSteps = new();
         }
 
@@ -528,6 +547,7 @@ namespace Echoverse.World
                     fatigue = l?.fatigue ?? 0f,
                     health = l?.health ?? 100f,
                     stress = l?.stress ?? 0f,
+                    social = l?.social ?? 0f,
                     warmth = l?.warmth ?? 70f,
                     happiness = l?.happiness ?? 70f,
                     coins = l?.coins ?? 0,
@@ -538,6 +558,10 @@ namespace Echoverse.World
                     flour = l?.flour ?? 0,
                     bread = l?.bread ?? 0,
                     fish = l?.fish ?? 0,
+                    meat = l?.meat ?? 0,
+                    herbs = l?.herbs ?? 0,
+                    wood = l?.wood ?? 0,
+                    water = l?.water ?? 0,
                     planSteps = new List<string>(p.activePlanSteps),
                 });
             }

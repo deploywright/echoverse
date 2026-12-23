@@ -118,7 +118,7 @@
 ## Remaining / Next Deep Iterations (Tracked Honestly)
 
 1. **Unity Live Play Mode Visual Verification & Footage Archiving:** Inspect compiled scene, new cottage interiors, Echo companion, `[I]`/`[U]`/`[F11]`/`[O]`/`[F12]` panels, and anti-overlap bubbles visually in Play Mode; capture unique evidence into `DevelopmentFootage/` and verify `FOOTAGE_INDEX.{csv,md}` sync.
-2. **Multilingual Whisper Model Download (Section 9.1):** Current local HuggingFace cache has `faster-whisper-base.en` & `small.en` (English-only). Download multilingual `faster-whisper-base` or `small` for live Persian microphone transcription (NLU already handles Persian text!).
+2. **~~Multilingual Whisper Model Download (Section 9.1)~~ — CANCELLED by owner (2026-12-22):** Persian support is NOT wanted. Product language stays **English only** (`faster-whisper base.en`/`small.en`). Do not download multilingual models. Legacy Persian handling already in `nlu.py`/`ValleyStudioUI` is dormant; it may be removed in a later cleanup but must not be extended.
 3. **Full Custom Animation Clips & IK (Section 6.2–6.3):** Dedicated skeletal animations for sit/eat/drink/farm/fish/hunt/cook/trade/fight/fear/laugh/sad/door-open + full Unity Foot IK & Hand IK rigging.
 4. **NPC Visual Diversity & Population Scaling > 12 (Section 7.1–7.2):** Distinct 3D face/hair/beard/gender/clothing meshes, travelers & peddlers, off-camera simulation LOD.
 5. **World Environment Defects (Section 12.1–12.5):** Floating boulders right of waterfall (`BankWood_916d360`, `Profile_53585d4`), ribbon-like right stream (`Gate_53585d4`), horizontal trunk seam on pear trees (`OrchardTrail_916d360`), sparse small turf, sharp grey skyline cut behind bell tower (`Town_03d30f2`), expanded wildlife herds/birds/fish.
@@ -138,3 +138,19 @@
 | Do NPCs know world is artificial? | No (stay strictly in-character) |
 | Player role | Traveler/observer capable of riding, interacting, and influencing the valley via voice |
 | Aging & cross-episode persistence | No aging yet; full world persistence supported via `VillagePersistence` multi-slot saves |
+
+---
+
+## Expanded Resident Activities & Verification Milestone (`2026-12-23`)
+
+- **11 New Resident Activities (Section 6/7):** Added `VillageActivityCatalog` + `VillageActivities.cs` (`tend_garden`, `pick_fruit`, `gather_mushrooms`, `tend_animals`, `brew_tea`, `weave_basket`, `sweep_square`, `carry_supplies`, `wash_laundry`, `tell_story`, `skip_stones`) with per-activity tool/prop geometry, work-site routes, poses/IK, and economy/needs rewards. `NPCAIService/engine/{schemas,scheduler,prompt_builder}.py` exposes the same catalog to the LLM with compact JSON limits and a deterministic offline intention fallback; the invariant prompt includes all 11 IDs.
+- **Test Suites Verified (this session, live editor):**
+  - Unity EditMode: **28/28 passed** (`0.33s`, `consoleErrors: 0`).
+  - Unity PlayMode: **39/39 passed** (`689.85s`), including new `ExpandedActivities_CreatePropsRouteAndApplyRewards`.
+  - `NPCAIService pytest`: **22 passed** (`11.90s`).
+  - `AudioAIService pytest`: **13 passed** (`6.53s`).
+- **Fixed two real PlayMode failures (honest root causes):**
+  - `Horse_Rdr2WhistleRecall_PlaysWhistleNavigatesAndArrivesBesidePlayer`: `HorseMountSystem.ComputeSafeRecallTargetNearPlayer` had only 4 facing-relative offsets plus an unvalidated fallback that landed right against the Inn wall at `(73.66, -68.93)`, stalling the horse 7.2m away. Replaced with a 16-angle × 4-radius ring search validating terrain clamp, water depth, 4-way slope, obstacle capsule clearance (`OverlapCapsuleNonAlloc`), preferring NavMesh-sampled spots, with the player's own footing as final safe fallback. Test now passes in `5.73s`.
+  - `PlayableValley_WalksToLakeBoatAndReturnsToDock`: test walked to outdated waypoint `(34,122)` after commit `3ef4611` moved the lake boat berth to x=27.4, leaving boat interaction at `7.21m > 6.0m`. Updated waypoint to `(31,122)` on the pier near the boat; strict `MaxInteractDistance` and boarding assertions unchanged. Test passes in `28.15s`.
+- **Service Ownership Launcher:** `Start-Echoverse.ps1` now launches AudioAI/NPCAI through `Scripts/owned_service.py` with per-launch token ownership records under `%LOCALAPPDATA%\Echoverse\Owned`; `Stop-Echoverse.ps1` performs token-validated graceful shutdown. Live verified: Start → health 200 on 8765/8766 → Stop → ports closed and records removed → Start again.
+- **Still pending from `Documentation/AGENT_HANDOFF.md`:** standalone build at `Builds/MasterBacklog/` + long soak, expanded-activity live footage archive, visual checks (narrow right stream, grey skyline cut, steep-slope boulder), 3D TTS/traveler footage, conversation-queue TTS wiring, real animation clips/IK, resident visual diversity, more wildlife, optional dormant Persian cleanup, docs review.

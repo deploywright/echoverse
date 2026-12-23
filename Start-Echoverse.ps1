@@ -57,37 +57,52 @@ if ($CheckOnly) {
     exit 0
 }
 
-# 3. Start AudioAIService (8765) & NPCAIService (8766)
-$pids = @{}
+# 3. Start AudioAIService (8765) & NPCAIService (8766) through the ownership launcher
+$ownedDir = Join-Path $env:LOCALAPPDATA "Echoverse\Owned"
+New-Item -ItemType Directory -Force -Path $ownedDir | Out-Null
+$launcher = Join-Path $root "Scripts\owned_service.py"
+if (!(Test-Path -LiteralPath $launcher)) { throw "Missing service launcher: $launcher" }
+
 function Start-ServiceIfNeeded([string]$Folder, [int]$Port) {
     $h = Test-HttpJson "http://127.0.0.1:$Port/health"
     if ($h) {
         Write-Host "[OK] $Folder already online on port $Port" -ForegroundColor Green
         return
     }
+    $token = [guid]::NewGuid().ToString("N")
     $work = Join-Path $root $Folder
+    $recordPath = Join-Path $ownedDir "$token.json"
     $proc = Start-Process -FilePath $pyPath -WorkingDirectory $work -WindowStyle Hidden `
-        -ArgumentList "-u","server.py" -PassThru `
+        -ArgumentList "-u",$launcher,$Folder,$token -PassThru `
         -RedirectStandardOutput "$logDir\$Folder.log" -RedirectStandardError "$logDir\$Folder.err"
-    $pids[$Folder] = $proc.Id
     $deadline = (Get-Date).AddSeconds(90)
-    do {
-        Start-Sleep -Milliseconds 500
-        if ($proc.HasExited) { throw "$Folder exited early. Check $logDir\$Folder.err" }
-        $h = Test-HttpJson "http://127.0.0.1:$Port/health"
-    } until ($h -or (Get-Date) -gt $deadline)
-    if (-not $h) { throw "$Folder timed out waiting for /health on port $Port" }
-    Write-Host "[OK] $Folder started (PID $($proc.Id)) on port $Port" -ForegroundColor Green
+    try {
+        do {
+            Start-Sleep -Milliseconds 500
+            if ($proc.HasExited) { throw "$Folder exited early. Check $logDir\$Folder.err" }
+            $h = Test-HttpJson "http://127.0.0.1:$Port/health"
+        } until ($h -or (Get-Date) -gt $deadline)
+        if (-not $h) { throw "$Folder timed out waiting for /health on port $Port" }
+        $proc.Refresh()
+        $record = [ordered]@{
+            root = $root
+            token = $token
+            service = $Folder
+            processId = $proc.Id
+            path = $proc.Path
+            started = $proc.StartTime.ToUniversalTime().Ticks.ToString()
+        }
+        $record | ConvertTo-Json | Set-Content -LiteralPath $recordPath -Encoding UTF8
+        Write-Host "[OK] $Folder started (PID $($proc.Id)) on port $Port" -ForegroundColor Green
+    } catch {
+        if (!$proc.HasExited) { try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {} }
+        Remove-Item -LiteralPath $recordPath -Force -ErrorAction SilentlyContinue
+        throw
+    }
 }
 
 Start-ServiceIfNeeded "AudioAIService" 8765
 Start-ServiceIfNeeded "NPCAIService" 8766
-
-if ($pids.Count -gt 0) {
-    $pidFile = Join-Path $env:LOCALAPPDATA "Echoverse\service_pids.json"
-    New-Item -ItemType Directory -Force -Path (Split-Path $pidFile) | Out-Null
-    $pids | ConvertTo-Json | Set-Content -Path $pidFile -Encoding UTF8
-}
 
 # 4. Optionally launch Unity Editor on the Echoverse project
 if ($LaunchUnity) {

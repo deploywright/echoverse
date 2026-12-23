@@ -35,6 +35,8 @@ namespace Echoverse.Exploration
         private Vector3 _stuckRefPos;
         private bool _urgentGallop;
         private AudioSource _whistleAudioSource;
+        private readonly Collider[] _recallOverlap = new Collider[24];
+        private static readonly float[] RecallTargetRadii = { 1.9f, 2.5f, 3.2f, 4.0f };
 
         public string InteractionId => "horse_mount";
         public Vector3 InteractionOrigin => horse != null ? horse.transform.position + Vector3.up * 1.1f : transform.position;
@@ -393,46 +395,85 @@ namespace Echoverse.Exploration
         private Vector3 ComputeSafeRecallTargetNearPlayer(PlayerCharacterController p)
         {
             Vector3 pPos = p.transform.position;
-            Vector3[] offsets =
+            Vector3 playerFooting = pPos;
+            playerFooting.y = ExplorationSurface.GroundAt(horse.explorationSurface, pPos);
+
+            // Ring search around the player instead of four facing-relative offsets: when the
+            // player stands beside a wall (e.g. the Inn) or tree, the old fallback could land the
+            // recall target inside that obstacle and the horse would stall at its edge.
+            // Pass 0 prefers navmesh-backed spots; pass 1 accepts any validated clear spot.
+            Vector3 firstClear = playerFooting;
+            bool hasClear = false;
+            for (int pass = 0; pass < 2; pass++)
             {
-                p.transform.right * 1.8f - p.transform.forward * 1.4f,
-                -p.transform.right * 1.8f - p.transform.forward * 1.4f,
-                -p.transform.forward * 2.4f,
-                p.transform.forward * 2.4f + p.transform.right * 1.2f
-            };
-
-            for (int i = 0; i < offsets.Length; i++)
-            {
-                Vector3 candidate = pPos + offsets[i];
-                if (horse.explorationSurface != null &&
-                    ExplorationSurface.ClampToGroundArea(horse.explorationSurface, candidate, 14f) != candidate)
-                    continue;
-                float groundY = ExplorationSurface.GroundAt(horse.explorationSurface, candidate);
-                candidate.y = groundY;
-
-                if (ExplorationSurface.TryWaterAt(horse.explorationSurface, candidate, out float wy) && wy - groundY > 0.45f)
-                    continue;
-
-                float sx = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.right) - groundY);
-                float sz = Mathf.Abs(ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.forward) - groundY);
-                if (Mathf.Sqrt(sx * sx + sz * sz) > 0.55f)
-                    continue;
-
-                Collider[] hits = Physics.OverlapCapsule(candidate + Vector3.up * 0.55f, candidate + Vector3.up * 1.65f, 0.48f, ~0, QueryTriggerInteraction.Ignore);
-                bool blocked = false;
-                for (int c = 0; c < hits.Length; c++)
+                for (int r = 0; r < RecallTargetRadii.Length; r++)
                 {
-                    if (hits[c].transform.IsChildOf(horse.transform) || hits[c].transform.IsChildOf(p.transform)) continue;
-                    if (hits[c] is TerrainCollider || hits[c].name.StartsWith("ValleyTerrain", System.StringComparison.OrdinalIgnoreCase)) continue;
-                    blocked = true;
-                    break;
+                    float radius = RecallTargetRadii[r];
+                    for (int a = 0; a < 16; a++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, a * 22.5f, 0f) * Vector3.forward;
+                        Vector3 candidate = new Vector3(pPos.x + dir.x * radius, pPos.y, pPos.z + dir.z * radius);
+                        if (!IsSafeRecallTargetNear(candidate, p, out Vector3 grounded))
+                            continue;
+                        if (pass == 0)
+                        {
+                            if (NavMesh.SamplePosition(grounded, out NavMeshHit navHit, 1.5f, NavMesh.AllAreas) &&
+                                Vector2.Distance(new Vector2(navHit.position.x, navHit.position.z), new Vector2(grounded.x, grounded.z)) <= 1.5f)
+                                return grounded;
+                            if (!hasClear)
+                            {
+                                firstClear = grounded;
+                                hasClear = true;
+                            }
+                        }
+                        else
+                        {
+                            return grounded;
+                        }
+                    }
                 }
-                if (!blocked) return candidate;
             }
 
-            Vector3 fallback = pPos - p.transform.forward * 2.4f + p.transform.right * 1.6f;
-            fallback.y = ExplorationSurface.GroundAt(horse.explorationSurface, fallback);
-            return fallback;
+            if (hasClear) return firstClear;
+            // The player's own footing is always preferable to an unvalidated wall-adjacent fallback.
+            return playerFooting;
+        }
+
+        private bool IsSafeRecallTargetNear(Vector3 candidate, PlayerCharacterController p, out Vector3 grounded)
+        {
+            grounded = candidate;
+            if (horse == null || horse.explorationSurface == null) return false;
+            if (ExplorationSurface.ClampToGroundArea(horse.explorationSurface, candidate, 14f) != candidate)
+                return false;
+
+            float groundY = ExplorationSurface.GroundAt(horse.explorationSurface, candidate);
+            candidate.y = groundY;
+
+            if (ExplorationSurface.TryWaterAt(horse.explorationSurface, candidate, out float wy) && wy - groundY > 0.45f)
+                return false;
+
+            float sx = ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.right) - groundY;
+            float sz = ExplorationSurface.GroundAt(horse.explorationSurface, candidate + Vector3.forward) - groundY;
+            float sxB = groundY - ExplorationSurface.GroundAt(horse.explorationSurface, candidate - Vector3.right);
+            float szB = groundY - ExplorationSurface.GroundAt(horse.explorationSurface, candidate - Vector3.forward);
+            if (Mathf.Sqrt(sx * sx + sz * sz) > 0.55f || Mathf.Sqrt(sxB * sxB + szB * szB) > 0.55f)
+                return false;
+
+            int hitCount = Physics.OverlapCapsuleNonAlloc(
+                candidate + Vector3.up * 0.30f, candidate + Vector3.up * 1.60f,
+                0.55f, _recallOverlap, ~0, QueryTriggerInteraction.Ignore);
+            for (int c = 0; c < hitCount; c++)
+            {
+                Collider col = _recallOverlap[c];
+                if (col == null) continue;
+                if (col.transform.IsChildOf(horse.transform)) continue;
+                if (p != null && col.transform.IsChildOf(p.transform)) continue;
+                if (col is TerrainCollider || col.name.StartsWith("ValleyTerrain", System.StringComparison.OrdinalIgnoreCase)) continue;
+                return false;
+            }
+
+            grounded = candidate;
+            return true;
         }
 
         private Vector3 ResolveNavMeshRecallSteerTarget(Vector3 goalWorld, float dt)

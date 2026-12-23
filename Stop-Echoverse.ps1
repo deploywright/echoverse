@@ -1,27 +1,24 @@
-$ErrorActionPreference = "SilentlyContinue"
-$pidFile = Join-Path $env:LOCALAPPDATA "Echoverse\service_pids.json"
-if (Test-Path $pidFile) {
-    $map = Get-Content $pidFile -Raw | ConvertFrom-Json
-    foreach ($prop in $map.PSObject.Properties) {
-        $proc = Get-Process -Id ([int]$prop.Value) -ErrorAction SilentlyContinue
-        if ($proc) {
-            Stop-Process -Id $proc.Id -Force
-            Write-Host "Stopped $($prop.Name) (PID $($prop.Value))"
-        }
+[CmdletBinding(SupportsShouldProcess)]
+param()
+$ErrorActionPreference = "Stop"
+$dir = Join-Path $env:LOCALAPPDATA "Echoverse\Owned"
+if (!(Test-Path -LiteralPath $dir)) { return }
+foreach ($file in Get-ChildItem -LiteralPath $dir -File -Filter "*.json") {
+    $record = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
+    if ($record.root -ne $PSScriptRoot -or $record.token -cnotmatch '^[0-9a-f]{32}$' -or
+        $file.BaseName -ne $record.token -or $record.service -notin @('AudioAIService','NPCAIService')) { continue }
+    $proc = Get-Process -Id $record.processId -ErrorAction SilentlyContinue
+    if (!$proc -or $proc.Path -ne $record.path -or
+        $proc.StartTime.ToUniversalTime().Ticks.ToString() -ne $record.started) {
+        Write-Warning "Ignoring stale ownership record for $($record.service)"
+        continue
     }
-    Remove-Item $pidFile -Force
-}
-# Cleanly free ports 8765 / 8766 if still bound by Python
-foreach ($port in 8765, 8766) {
-    $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-    foreach ($c in $conns) {
-        if ($c.OwningProcess -gt 0) {
-            $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
-            if ($p -and $p.ProcessName -like "python*") {
-                Stop-Process -Id $p.Id -Force
-                Write-Host "Stopped listener on port $port ($($p.ProcessName) PID $($p.Id))"
-            }
-        }
+    if ($PSCmdlet.ShouldProcess("$($record.service) PID $($proc.Id)", "Request graceful shutdown")) {
+        $signal = Join-Path $dir ($record.token + '.stop')
+        [IO.File]::WriteAllText($signal, "stop")
+        if (!$proc.WaitForExit(30000)) { throw "Shutdown pending. Ownership and signal retained." }
+        Remove-Item -LiteralPath $file.FullName
+        Remove-Item -LiteralPath $signal
+        Write-Host "Stopped $($record.service)"
     }
 }
-Write-Host "Echoverse services stopped."

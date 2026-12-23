@@ -286,7 +286,9 @@ namespace Echoverse.Tests.PlayMode
 
             yield return FollowWaypoint(player.transform, WorldTopology.HighlandLakeDockEntryXZ,
                 delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 0.6f);
-            yield return FollowWaypoint(player.transform, new Vector2(34f, 122f),
+            // The lake boat berth moved to x=27.4 (commit 3ef4611); walk near the boat end of the
+            // pier rather than the inland waypoint that left the boat outside interaction range.
+            yield return FollowWaypoint(player.transform, new Vector2(31f, 122f),
                 delta => player.SetAutoWorldMove(delta, sprint: false), player.ClearAutoMove, 0.6f);
 
             BoatController lake = null;

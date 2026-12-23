@@ -50,3 +50,4 @@ Every agent MUST:
 ## 4. Collaboration, Discussion-Only Turns & Git/LFS Hygiene
 1. **Discussion-Only Respect:** When the user explicitly asks to discuss, brainstorm, or inspect without implementing changes, do not edit files, trigger builds, or launch heavy autonomous workflows — reply directly in chat text.
 2. **Large Archives & LFS:** Keep bulky bundles (`Screenshots/*.zip`, `Screenshots/*.7z`, `Documentation.zip`) and `DevelopmentFootage/` binary media excluded in `.gitignore` while keeping `FOOTAGE_INDEX.{csv,md}` tracked. Expect `git push` on `realistic-living-world` to transfer large LFS objects (`~1.8 GB`); monitor async pushes to completion instead of canceling prematurely.
+3. **Verify Active Branch Before Pushing:** Never push a hardcoded branch name from memory. Run `git rev-parse --abbrev-ref HEAD` before `git push` and confirm the pushed SHA with `git ls-remote origin refs/heads/<branch>`.

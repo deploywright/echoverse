@@ -13,6 +13,8 @@ ActionType = Literal[
     "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
     "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
     "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+    "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals", "brew_tea",
+    "weave_basket", "sweep_square", "carry_supplies", "wash_laundry", "tell_story", "skip_stones",
     "cancel", "reconsider",
 ]
 TargetLocationType = Literal[
@@ -33,6 +35,8 @@ ALL_ACTIONS: list[str] = [
     "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
     "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
     "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+    "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals", "brew_tea",
+    "weave_basket", "sweep_square", "carry_supplies", "wash_laundry", "tell_story", "skip_stones",
     "cancel", "reconsider",
 ]
 
@@ -44,7 +48,7 @@ NPC_TURN_JSON_SCHEMA: dict = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
-        "say": {"type": "string"},
+        "say": {"type": "string", "maxLength": 140},
         "emotion": {
             "type": "string",
             "enum": ["calm", "curious", "happy", "wary", "urgent", "scared", "annoyed", "sad", "proud", "jealous"],
@@ -58,6 +62,8 @@ NPC_TURN_JSON_SCHEMA: dict = {
                 "gossip", "befriend", "help", "avoid", "intervene", "return", "woodcut", "fetch_water",
                 "forage_herbs", "repair", "bake", "mill_grain", "carpentry", "blacksmith", "tend_horse",
                 "boat", "guard", "sit_river", "watch_sunset", "campfire", "play_music", "share_food",
+                "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals", "brew_tea",
+                "weave_basket", "sweep_square", "carry_supplies", "wash_laundry", "tell_story", "skip_stones",
             ],
         },
         "target_location": {
@@ -75,7 +81,7 @@ NPC_TURN_JSON_SCHEMA: dict = {
         "stay_with_partner": {"type": "boolean"},
         "urgency": {"type": "number", "minimum": 0.0, "maximum": 1.0},
         "mood_delta": {"type": "integer", "minimum": -25, "maximum": 25},
-        "memory_note": {"type": "string"},
+        "memory_note": {"type": "string", "maxLength": 110},
     },
     "required": [
         "say", "emotion", "action", "target_location", "speed_mode",
@@ -90,17 +96,17 @@ def build_intention_schema(choices: list[str]) -> dict:
         "additionalProperties": False,
         "properties": {
             "action": {"type": "string", "enum": choices},
-            "short_term_goal": {"type": "string"},
-            "long_term_goal": {"type": "string"},
+            "short_term_goal": {"type": "string", "maxLength": 90},
+            "long_term_goal": {"type": "string", "maxLength": 90},
             "plan_steps": {
                 "type": "array",
-                "items": {"type": "string"},
+                "items": {"type": "string", "maxLength": 24},
                 "maxItems": 4,
             },
             "priority": {"type": "number", "minimum": 0.0, "maximum": 1.0},
             "abort_current": {"type": "boolean"},
-            "reason": {"type": "string"},
-            "memory_note": {"type": "string"},
+            "reason": {"type": "string", "maxLength": 140},
+            "memory_note": {"type": "string", "maxLength": 110},
         },
         "required": ["action", "memory_note"],
     }

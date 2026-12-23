@@ -240,8 +240,9 @@ namespace Echoverse.World
         {
             var l = p.life;
             if (l == null) return;
-            string detail;
+            string detail = string.Empty;
             bool completed = true;
+            if (!ApplyExpandedActivityReward(p, job, id, ref detail, ref completed))
             switch (job)
             {
                 case "farm":
@@ -329,7 +330,10 @@ namespace Echoverse.World
                     break;
             }
             var witnesses = GetWitnessesOf(id, p.body.position, 18f);
-            brain?.ReportOutcome(id, job, completed ? "completed" : "blocked", detail, p.activeRequestId, null, job == "fish" ? "river" : "stay", 0.35f, 0.55f, witnesses);
+            string location = VillageActivityCatalog.IsExpanded(job)
+                ? VillageActivityCatalog.TargetLocationFor(job)
+                : job == "fish" ? "river" : "stay";
+            brain?.ReportOutcome(id, job, completed ? "completed" : "blocked", detail, p.activeRequestId, null, location, 0.35f, 0.55f, witnesses);
         }
 
     }

@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import get_args
 
 from engine.llm_client import CircuitBreaker, LLMClient
 from engine.memory_store import NPCMemoryStore
-from engine.prompt_builder import INVARIANT_SYSTEM_PREFIX, build_npc_messages, clamp_bubble_line
-from engine.schemas import NPCTurnDecision, WorldEventPayload
+from engine.prompt_builder import INVARIANT_SYSTEM_PREFIX, INTENTION_SYSTEM_PREFIX, build_intention_messages, build_npc_messages, clamp_bubble_line
+from engine.schemas import ALL_ACTIONS, NPC_TURN_JSON_SCHEMA, ActionType, NPCTurnDecision, WorldEventPayload
 from engine.scheduler import ParallelConversationScheduler
 from server import build_embedder, load_config, load_profiles
+
+EXPANDED_ACTIVITIES = [
+    "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals", "brew_tea",
+    "weave_basket", "sweep_square", "carry_supplies", "wash_laundry", "tell_story", "skip_stones",
+]
 
 
 def test_12_resident_profiles_match_valley_hamlets() -> None:
@@ -154,6 +160,110 @@ def test_scheduler_fallback_when_llm_offline(tmp_path: Path) -> None:
             await llm.aclose()
     asyncio.run(_run())
 
+def test_consider_falls_back_to_talk_with_peer_when_llm_offline(tmp_path: Path) -> None:
+    async def _run() -> None:
+        cfg = load_config()
+        cfg["llm"]["base_url"] = "http://127.0.0.1:19999"  # guaranteed closed port
+        cfg["llm"]["timeout_sec"] = 0.3
+        profiles = load_profiles()
+        store = NPCMemoryStore(profiles, tmp_path / "mem")
+        llm = LLMClient(cfg["llm"])
+        sched = ParallelConversationScheduler(profiles, store, llm, cfg)
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        try:
+            await sched.consider({
+                "npc_id": "bell_vendor_1",
+                "peer": "bell_porter_1",
+                "request": "req-1",
+                "needs": {"social": 20, "food": 2},
+                "perception": {"visible_npcs": ["bell_porter_1"]},
+                "hour": 12.0,
+                "weather": "Clear",
+            }, emit)
+            intention = next(e for e in events if e["type"] == "intention")
+            assert intention["action"] == "talk"
+            assert intention["peer"] == "bell_porter_1"
+            assert intention["request"] == "req-1"
+            assert sched.stats()["total_intentions"] == 1
+            assert sched.stats()["fallback_intentions"] == 1
+            assert not sched.stats()["active_npcs"]
+
+            events.clear()
+            await sched.consider({"npc_id": "bell_vendor_1", "request": "req-2"}, emit)
+            solo = next(e for e in events if e["type"] == "intention")
+            assert solo["action"] == "wait"
+            assert solo["peer"] is None
+
+            events.clear()
+            result = await sched.run_conversation(
+                "bell_vendor_1", "bell_porter_1", "Share news about the weather.",
+                {"weather": "Clear"}, turns=2, emit=emit,
+            )
+            lines = [e for e in events if e["type"] == "npc_line"]
+            assert len(lines) == 2
+            assert all(e["used_fallback"] is True for e in lines)
+            assert events[-1]["type"] == "conversation_ended"
+            assert result["outcome"] is not None
+        finally:
+            await llm.aclose()
+
+    asyncio.run(_run())
+
+
+def test_consider_peer_focuses_social_choices(tmp_path: Path) -> None:
+    seen = []
+
+    class Recorder:
+        async def generate_turn(self, messages, choices=None):
+            seen.append(list(choices or []))
+            if choices:
+                action = "eat" if "eat" in choices else ("talk" if "talk" in choices else "wait")
+                return NPCTurnDecision(action=action, memory_note="Respond to the moment."), 1
+            return NPCTurnDecision(action="leave", say="I must go."), 1
+
+    async def run() -> None:
+        profiles = load_profiles()
+        sched = ParallelConversationScheduler(
+            profiles, NPCMemoryStore(profiles, tmp_path / "mem"), Recorder(), load_config()
+        )
+        events = []
+
+        async def emit(event):
+            events.append(event)
+
+        await sched.consider({
+            "npc_id": "bell_vendor_1",
+            "peer": "bell_porter_1",
+            "request": "social-1",
+            "needs": {"social": 55, "hunger": 20, "thirst": 20, "fatigue": 20, "warmth": 70},
+            "perception": {"visible_npcs": ["bell_porter_1"]},
+            "hour": 12.0,
+            "weather": "Clear",
+        }, emit)
+        assert set(seen[0]) <= {"talk", "argue", "gossip"}
+        assert "talk" in seen[0]
+        assert events[0]["action"] == "talk" and events[0]["peer"] == "bell_porter_1"
+
+        events.clear()
+        await sched.consider({
+            "npc_id": "bell_vendor_1",
+            "peer": "bell_porter_1",
+            "request": "urgent-1",
+            "needs": {"social": 55, "hunger": 90, "thirst": 20, "fatigue": 20, "warmth": 70},
+            "perception": {"visible_npcs": ["bell_porter_1"]},
+            "hour": 12.0,
+            "weather": "Clear",
+        }, emit)
+        assert "eat" in seen[1] and "farm" in seen[1]
+        assert events[0]["action"] == "eat"
+
+    asyncio.run(run())
+
+
 def test_intentions_and_ending_a_chat(tmp_path: Path) -> None:
     class Decider:
         async def generate_turn(self, messages, choices=None):
@@ -211,4 +321,83 @@ def test_travel_decision_is_scoped_and_releases_slot(tmp_path):
         assert all(r["request"] == r["npc_id"] and r["action"] == "return" for r in results)
         assert not scheduler.stats()["active_npcs"]
         assert scheduler.stats()["free_slots"] == scheduler.max_slots
+    asyncio.run(run())
+
+
+def test_expanded_activity_schema_matches_prompt_and_decision_model() -> None:
+    assert set(EXPANDED_ACTIVITIES) <= set(ALL_ACTIONS)
+    assert set(EXPANDED_ACTIVITIES) <= set(get_args(ActionType))
+    schema_actions = set(NPC_TURN_JSON_SCHEMA["properties"]["action"]["enum"])
+    assert set(EXPANDED_ACTIVITIES) <= schema_actions
+    for action in EXPANDED_ACTIVITIES:
+        decision = NPCTurnDecision(action=action, memory_note=f"Try {action}.")
+        assert decision.action == action
+        assert action in INVARIANT_SYSTEM_PREFIX
+    assert "garden, orchard, animal, tea, craft" in INTENTION_SYSTEM_PREFIX
+
+
+def test_expanded_activities_are_offered_gated_and_selectable(tmp_path: Path) -> None:
+    profiles = load_profiles()
+    scheduler = ParallelConversationScheduler(
+        profiles, NPCMemoryStore(profiles, tmp_path / "mem"), object(), load_config()
+    )
+    baseline = {
+        "hunger": 20, "thirst": 20, "fatigue": 15, "stress": 15, "social": 60,
+        "herbs": 1, "wood": 1, "water": 1, "meat": 0, "weather": "Clear", "hour": 12.0,
+    }
+    state = {"traits": {}, "recent_actions": []}
+    options = scheduler._compute_options("bell_vendor_1", None, baseline, state)
+    assert set(EXPANDED_ACTIVITIES) <= set(options)
+
+    dry = dict(baseline, herbs=0, water=0)
+    dry_options = scheduler._compute_options("bell_vendor_1", None, dry, state)
+    assert "brew_tea" not in dry_options
+    assert set(EXPANDED_ACTIVITIES) - {"brew_tea"} <= set(dry_options)
+
+    social = scheduler._compute_options("bell_vendor_1", "bell_porter_1", baseline, state)
+    assert set(social) <= {"talk", "argue", "gossip"}
+
+    prompt = build_intention_messages(
+        profiles[0], state, [], options, baseline, "nobody", 0, "midday",
+        ["calm time: vary chores and crafts"],
+    )
+    assert "herbs=1, wood=1, water=1" in prompt[1]["content"]
+    assert "tend_garden" in prompt[1]["content"] and "skip_stones" in prompt[1]["content"]
+
+
+def test_consider_accepts_each_expanded_activity_intention(tmp_path: Path) -> None:
+    class Chooser:
+        def __init__(self):
+            self.action = "pick_fruit"
+
+        async def generate_turn(self, messages, choices=None):
+            assert self.action in choices
+            return NPCTurnDecision(action=self.action, memory_note=f"Chose {self.action}."), 1.0
+
+    async def run() -> None:
+        profiles = load_profiles()
+        chooser = Chooser()
+        scheduler = ParallelConversationScheduler(
+            profiles, NPCMemoryStore(profiles, tmp_path / "mem"), chooser, load_config()
+        )
+        for index, action in enumerate(EXPANDED_ACTIVITIES):
+            chooser.action = action
+            events = []
+
+            async def emit(event):
+                events.append(event)
+
+            await scheduler.consider({
+                "npc_id": "bell_vendor_1",
+                "request": f"expanded-{index}",
+                "needs": {"hunger": 20, "thirst": 20, "fatigue": 15, "social": 55, "herbs": 1, "wood": 1, "water": 1},
+                "hour": 12.0,
+                "weather": "Clear",
+            }, emit)
+            intention = next(e for e in events if e["type"] == "intention")
+            assert intention["action"] == action
+            assert intention["request"] == f"expanded-{index}"
+        assert scheduler.stats()["total_intentions"] == len(EXPANDED_ACTIVITIES)
+        assert scheduler.stats()["fallback_intentions"] == 0
+
     asyncio.run(run())

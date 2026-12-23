@@ -16,6 +16,7 @@ from engine.schemas import (
     ConversationOutcomeEvent,
     MovementDirective,
     NPCLineEvent,
+    NPCTurnDecision,
     WorldEventPayload,
 )
 
@@ -60,6 +61,7 @@ class ParallelConversationScheduler:
         self.total_turns = 0
         self.fallback_turns = 0
         self.total_intentions = 0
+        self.fallback_intentions = 0
         self.stale_canceled = 0
         self.dedup_skipped = 0
         self.active_conversations = 0
@@ -83,6 +85,7 @@ class ParallelConversationScheduler:
             "total_turns": self.total_turns,
             "total_intentions": self.total_intentions,
             "fallback_turns": self.fallback_turns,
+            "fallback_intentions": self.fallback_intentions,
             "stale_canceled": self.stale_canceled,
             "dedup_skipped": self.dedup_skipped,
             "recent_events": self._event_log[-20:],
@@ -229,6 +232,55 @@ class ParallelConversationScheduler:
             await emit(line_evt.model_dump())
         return line_evt
 
+    def _fallback_intention(
+        self,
+        who: str,
+        peer: str | None,
+        options: list[str],
+        data: dict,
+        peer_name: str,
+    ) -> NPCTurnDecision:
+        """Deterministic, always-valid intention when the LLM is offline or returns malformed JSON."""
+        if peer and "talk" in options:
+            action = "talk"
+            goal = f"Check in with {peer_name}."
+            reason = f"{peer_name} is nearby and there is a calm moment for a word."
+            priority = 0.55
+        elif "wait" in options:
+            action = "wait"
+            goal = "Keep watch over the stall for now."
+            reason = "No clear opening for a larger task; hold position and watch."
+            priority = 0.30
+        else:
+            action = options[0]
+            goal = f"Handle the next practical task: {action}."
+            reason = "Immediate needs take priority while the reasoning model is unavailable."
+            priority = 0.35
+        return NPCTurnDecision(
+            action=action,
+            short_term_goal=goal,
+            long_term_goal="Keep the village running smoothly.",
+            plan_steps=[action],
+            priority=priority,
+            abort_current=False,
+            reason=reason,
+            memory_note=goal,
+        )
+
+    @staticmethod
+    def _calm_enough_for_social(data: dict, perception: dict) -> bool:
+        """True when a nearby neighbor should take priority over solitary tasks."""
+        if data.get("inside"):
+            return False
+        if perception.get("hazards") or perception.get("witnessed_fight_between") or data.get("witness"):
+            return False
+        if float(data.get("hunger") or 0) >= 75 or float(data.get("thirst") or 0) >= 75:
+            return False
+        if float(data.get("fatigue") or 0) >= 85 or float(data.get("warmth", 70) or 70) < 25:
+            return False
+        hour = float(data.get("hour", 12.0) or 12.0)
+        return 6.0 <= hour < 21.0
+
     def _compute_options(self, who: str, peer: str | None, data: dict, state: dict) -> list[str]:
         profile = self.profiles[who]
         perception = data.get("perception") or {}
@@ -237,7 +289,12 @@ class ParallelConversationScheduler:
             "rest", "watch", "stretch", "browse", "stroll", "fish", "visit_well", "survey",
             "gather", "woodcut", "fetch_water", "forage_herbs", "repair", "tend_horse",
             "sit_river", "watch_sunset", "campfire", "play_music",
+            "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals",
+            "weave_basket", "sweep_square", "carry_supplies", "wash_laundry",
+            "tell_story", "skip_stones",
         ]
+        if int(data.get("herbs") or 0) > 0 or int(data.get("water") or 0) > 0:
+            options.append("brew_tea")
         trade = profile["trade"].lower()
         if "vendor" in trade or "baker" in trade:
             options.append("bake")
@@ -256,7 +313,7 @@ class ParallelConversationScheduler:
         if data.get("walking"):
             options = [a for a in options if a in ("wave", "talk", "argue", "leave", "wait", "return", "reconsider")]
         if data.get("sheltered"):
-            options = [a for a in options if a in ("home", "sleep", "eat", "drink", "rest", "wait", "watch", "stretch", "talk", "wave", "argue", "return", "campfire")]
+            options = [a for a in options if a in ("home", "sleep", "eat", "drink", "rest", "wait", "watch", "stretch", "talk", "wave", "argue", "return", "campfire", "brew_tea", "weave_basket", "tend_animals")]
 
         # Strict perception rule: only offer intervene/avoid if NPC actually witnessed a fight
         witness = bool(data.get("witness")) or bool(perception.get("witnessed_fight_between"))
@@ -271,6 +328,14 @@ class ParallelConversationScheduler:
             options = [a for a in options if a != "cook"]
         if data.get("inside"):
             options = ["return", "sleep", "rest", "wait", "drink"] + (["eat"] if data.get("food", 0) > 0 else [])
+
+        # Resident-to-resident encounters spark spontaneous conversations. When a visible,
+        # free neighbor is nearby and nothing urgent is happening, keep the choice social
+        # so the model picks talk/argue/gossip instead of wandering off alone.
+        if peer and "talk" in options and self._calm_enough_for_social(data, perception):
+            social = [a for a in ("talk", "argue", "gossip") if a in options]
+            if social:
+                options = social
 
         # Personality gate for fighting (anger vs kindness + low trust)
         trust = int(state.get("trust", {}).get(peer, 0)) if peer else 0
@@ -320,6 +385,7 @@ class ParallelConversationScheduler:
         merged = {**data, **{k: v for k, v in needs.items() if k in (
             "hunger", "thirst", "fatigue", "stress", "safety", "social", "warmth",
             "raw", "food", "coins", "inside", "witness", "bread", "bread_stock", "bread_price", "grain_stock", "flour_stock", "debt",
+            "wheat", "flour", "fish", "meat", "herbs", "wood", "water",
         )}}
         who = merged.get("npc_id")
         if who not in self.profiles:
@@ -365,7 +431,9 @@ class ParallelConversationScheduler:
             if merged.get("hunger", 0) >= 55:
                 opportunities.append("hungry: eat, cook, fish, farm, or buy food")
             if merged.get("thirst", 0) >= 55:
-                opportunities.append("thirsty: drink or fetch water")
+                opportunities.append("thirsty: brew tea, drink, or fetch water")
+            if float(merged.get("stress") or 0) >= 45 and int(merged.get("herbs") or 0) > 0:
+                opportunities.append("stressed: brew herbal tea or take a riverside break")
             if merged.get("fatigue", 0) >= 70 or period == "night":
                 opportunities.append("tired: go home and sleep")
             if merged.get("warmth", 70) < 35:
@@ -379,7 +447,7 @@ class ParallelConversationScheduler:
             if perception.get("witnessed_fight_between") or merged.get("witness"):
                 opportunities.append("fight witnessed: intervene or avoid")
             if not opportunities:
-                opportunities.append("calm time: pursue your life goal, craft, farm, fish, or relax")
+                opportunities.append("calm time: pursue your life goal, tend_garden, pick_fruit, tend_animals, brew_tea, weave_basket, sweep_square, tell_story, skip_stones, craft, farm, fish, or relax")
 
             messages = build_intention_messages(
                 profile=profile,
@@ -393,7 +461,16 @@ class ParallelConversationScheduler:
                 opportunities=opportunities,
             )
 
-            choice, latency_ms = await self.llm.generate_turn(messages, choices=options)
+            t0 = time.perf_counter()
+            try:
+                choice, latency_ms = await self.llm.generate_turn(messages, choices=options)
+            except Exception as exc:
+                self.fallback_intentions += 1
+                latency_ms = (time.perf_counter() - t0) * 1000.0
+                logging.getLogger(__name__).warning(
+                    "Intention fallback for %s (%s): %s", who, type(exc).__name__, exc
+                )
+                choice = self._fallback_intention(who, peer, options, merged, nearby)
             # Cancel stale decision if a newer request replaced this NPC's turn while inferring
             if self._latest_request.get(who) != req_id:
                 self.stale_canceled += 1

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Echoverse.Exploration;
@@ -660,6 +661,73 @@ namespace Echoverse.Tests.EditMode
                 {
                     Assert.IsFalse(src.Contains(token), $"Hotkey conflict: {relPath} must not bind reserved key token '{token}'.");
                 }
+            }
+        }
+
+        [Test]
+        public void Activities_ExpandedCatalogMatchesPythonAndRoutesToExpectedLocations()
+        {
+            string[] expected =
+            {
+                "tend_garden", "pick_fruit", "gather_mushrooms", "tend_animals", "brew_tea",
+                "weave_basket", "sweep_square", "carry_supplies", "wash_laundry", "tell_story", "skip_stones"
+            };
+            Assert.AreEqual(expected.Length, VillageActivityCatalog.Expanded.Count);
+            Assert.AreEqual(expected.Length, VillageActivityCatalog.Expanded.Select(a => a.Id).Distinct().Count());
+            var routes = new Dictionary<string, string>
+            {
+                {"tend_garden","garden"},{"pick_fruit","orchard"},{"gather_mushrooms","woods"},
+                {"tend_animals","home"},{"brew_tea","fire"},{"weave_basket","home"},
+                {"sweep_square","square"},{"carry_supplies","square"},{"wash_laundry","river"},
+                {"tell_story","square"},{"skip_stones","river"},
+            };
+            foreach (var id in expected)
+            {
+                var def = VillageActivityCatalog.Find(id);
+                Assert.IsNotNull(def, $"Missing expanded activity definition: {id}");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.Label), id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.Tool), id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.WorkPose), id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(def.Description), id);
+                Assert.IsTrue(VillageActivityCatalog.IsExpanded(id), id);
+                Assert.IsTrue(VillageActivityCatalog.IsOuting(id), id);
+                Assert.AreEqual(routes[id], VillageActivityCatalog.TargetLocationFor(id), id);
+                Assert.AreEqual(routes[id], def.TargetLocation, id);
+            }
+            Assert.IsNull(VillageActivityCatalog.Find("unknown_activity"));
+            Assert.IsFalse(VillageActivityCatalog.IsOuting("unknown_activity"));
+            foreach (var core in VillageActivityCatalog.CoreOutingActivities)
+            {
+                Assert.IsFalse(VillageActivityCatalog.IsExpanded(core), core);
+                Assert.IsTrue(VillageActivityCatalog.IsOuting(core), core);
+            }
+
+            string root = Directory.GetParent(Application.dataPath)!.FullName;
+            string schema = File.ReadAllText(Path.Combine(root, "NPCAIService", "engine", "schemas.py"));
+            string prompt = File.ReadAllText(Path.Combine(root, "NPCAIService", "engine", "prompt_builder.py"));
+            int actionTypeStart = schema.IndexOf("ActionType = Literal[", StringComparison.Ordinal);
+            int allActionsStart = schema.IndexOf("ALL_ACTIONS: list[str] = [", StringComparison.Ordinal);
+            int traitStart = schema.IndexOf("TRAIT_KEYS", StringComparison.Ordinal);
+            int schemaEnumStart = schema.IndexOf("\"enum\": [", schema.IndexOf("\"action\":", StringComparison.Ordinal), StringComparison.Ordinal);
+            int targetLocStart = schema.IndexOf("\"target_location\":", StringComparison.Ordinal);
+            Assert.Greater(actionTypeStart, -1);
+            Assert.Greater(allActionsStart, actionTypeStart);
+            Assert.Greater(traitStart, allActionsStart);
+            Assert.Greater(schemaEnumStart, allActionsStart);
+            Assert.Greater(targetLocStart, schemaEnumStart);
+            string actionTypeBlock = schema.Substring(actionTypeStart, allActionsStart - actionTypeStart);
+            string allActionsBlock = schema.Substring(allActionsStart, traitStart - allActionsStart);
+            string schemaEnumBlock = schema.Substring(schemaEnumStart, targetLocStart - schemaEnumStart);
+            int promptStart = prompt.IndexOf("INVARIANT_SYSTEM_PREFIX", StringComparison.Ordinal);
+            Assert.Greater(promptStart, -1);
+            string promptBlock = prompt.Substring(promptStart, Math.Min(1600, prompt.Length - promptStart));
+            foreach (var id in expected)
+            {
+                string quoted = $"\"{id}\"";
+                Assert.IsTrue(actionTypeBlock.Contains(quoted), $"Python ActionType missing {id}");
+                Assert.IsTrue(allActionsBlock.Contains(quoted), $"Python ALL_ACTIONS missing {id}");
+                Assert.IsTrue(schemaEnumBlock.Contains(quoted), $"Python NPC_TURN_JSON_SCHEMA missing {id}");
+                Assert.IsTrue(promptBlock.Contains(id), $"Python invariant prompt missing {id}");
             }
         }
     }
