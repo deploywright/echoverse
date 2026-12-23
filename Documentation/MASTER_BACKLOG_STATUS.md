@@ -1,6 +1,6 @@
 # Echoverse Master Backlog — Honest Implementation & Verification Status
 
-**Active Branch:** `master-backlog-overhaul` (branched from `codex/living-valley` at `94dd6a5`)  
+**Active Branch:** `master-backlog-overhaul-v2` (branched from `master-backlog-overhaul` at `89af4c1`)  
 **Scope:** End-to-end execution of the 18-section / 13-phase Master Backlog.
 
 ---
@@ -154,3 +154,43 @@
   - `PlayableValley_WalksToLakeBoatAndReturnsToDock`: test walked to outdated waypoint `(34,122)` after commit `3ef4611` moved the lake boat berth to x=27.4, leaving boat interaction at `7.21m > 6.0m`. Updated waypoint to `(31,122)` on the pier near the boat; strict `MaxInteractDistance` and boarding assertions unchanged. Test passes in `28.15s`.
 - **Service Ownership Launcher:** `Start-Echoverse.ps1` now launches AudioAI/NPCAI through `Scripts/owned_service.py` with per-launch token ownership records under `%LOCALAPPDATA%\Echoverse\Owned`; `Stop-Echoverse.ps1` performs token-validated graceful shutdown. Live verified: Start → health 200 on 8765/8766 → Stop → ports closed and records removed → Start again.
 - **Still pending from `Documentation/AGENT_HANDOFF.md`:** standalone build at `Builds/MasterBacklog/` + long soak, expanded-activity live footage archive, visual checks (narrow right stream, grey skyline cut, steep-slope boulder), 3D TTS/traveler footage, conversation-queue TTS wiring, real animation clips/IK, resident visual diversity, more wildlife, optional dormant Persian cleanup, docs review.
+
+---
+
+## Voice Router Integration, Full 41/41 PlayMode, Standalone Build & Soak Milestone (`2026-12-23`, `f1f631d`)
+
+- **Lane A Stabilization (`2a857da`):**
+  - Fixed `NullReferenceException` in `Assets/Echoverse/Scripts/World/VillageMarket.cs:698` (`else if(directed && person.order != null)`).
+  - Updated `AgentScripts/ActivityProbe.cs` with `AutoProgressTimeOfDay = false` / `finally` restore guard and `CaptureSingleActivity(...)`; removed temporary `AgentScripts/ActivityDiag.cs`.
+  - Added `DevFootageEditorTools.BuildStandaloneToMasterBacklog()` archive-guarded build target.
+  - Captured and visually inspected **`DF-1003`** (`DevelopmentFootage/06_BehindTheScenes/20261223_175411_BTS_ORIGINAL_Activity_brew_tea_0fb209d.png`, `snapped=True`, `hasTool=True`): `orchard_porter_1` grounded at the hearth with visible kettle prop in clear daytime lighting (honest note: a streetlamp post sits partly between the capture camera and the resident).
+- **Backlog Item #3 Visual & Grounding Audit (No Speculative Terrain Edits):**
+  - Read-only rock audit across `RegionF_RiverBasin` & `RegionA_MountainRange`: **`count=60`**, **`floaters_gt_0.08=0`**, **`maxGap=-0.151m`**.
+  - Inspected `item3_a_RightStream.png`, `item3_b_BellTowerSkyline.png`, and `item3_c_SteepSlopeBoulder.png` (`item3_c_RiverBankClose.png`):
+    - **Bell tower skyline:** Resolved — full multi-ridge snow-dusted alpine peaks and soft haze behind the bell tower with no sharp grey skyline cut.
+    - **Steep-slope boulders:** All grounded cleanly into the slope and water edge.
+    - **Honest cosmetic polish items remaining:** the narrow right tributary stream still reads somewhat flat/ribbon-like on the slope, and the water-gate retaining lip above the waterfall is straight/flat.
+- **Backend Commit (`18ac291`) & Merge of `voice-router-unity-integration` (`a75ed2b` → merge `f1f631d`):**
+  - Integrated CUDA `llama-server` (`b13656`, 6 parallel slots, `q8_0` KV, scene-bound lifecycle via `NPCAIService/engine/llama_manager.py`), in-process CPU Piper ONNX TTS (`en_US-joe-medium` CC0 + `en_GB-alba-medium` CC BY 4.0, logged in `Documentation/ASSET_CREDITS.md`), hybrid Tier-1/Tier-2 smart voice routing (`AudioAIService/ears/router.py`, `ValleyVoiceRouter.cs` + `[T]` focus lock + silent overhearing + acoustics pruning).
+  - Merged expanded wildlife (`34` agents: 6 Deer, 2 Stag, 2 Fox, 2 Wolf, 10 Bird, 12 Fish), 16-character diversity (`ValleyPortrait.UsesCoif(14)`, 16 hair shades, 6 trouser shades, 6 complexions, 4 iris tints, `TravelerPack` on all 4 travelers), `ValleyStudioUI` telemetry (`Engine`, `TTS`, `Player Replies`, `KV Prewarms`, `"Test NPC Question"`, `"Unlock [T] / End Chat"`, stale `EN/FA` label removed), and updated `Start-Echoverse.ps1` / `Stop-Echoverse.ps1`.
+- **Test Suites Verified (all passing on `f1f631d`):**
+  - `NPCAIService pytest`: **28/28 passed** (`25.31s`, `NO_PROXY=127.0.0.1,localhost`).
+  - `AudioAIService pytest`: **19/19 passed** (`11.86s`, `NO_PROXY=127.0.0.1,localhost`).
+  - Unity `EditMode`: **28/28 passed** (`consoleErrors: 0`, includes `ValleyVoiceRouter.cs` hotkey-conflict check).
+  - Unity `PlayMode` (async): **41/41 passed** (`735.71s`, `0` failed, `0` skipped), including both new `VoiceRouterAndWorldTests`.
+- **Merged Visual Inspection (`Screenshots/MasterBacklog_QA/merged_*.png`):**
+  - `WILDLIFE count=34`, `POPULATION residents=12 travelers=4`, all 4 travelers `hasPack=True`.
+  - Visually inspected `merged_01_TravelersAndDiversity.png`, `merged_01b_TravelerHerbalist.png`, `merged_02_WildlifeExpanded.png`, `merged_03_VoiceRouterAndStudioUI.png` (`[F11]` Dashboard), and `merged_03b_AudioAIPanel.png` (`[U]` Audio AI panel, confirming stale `EN/FA` label is gone). Note: UI panel screenshots were captured while live services showed `OFFLINE` during initial PlayMode connect.
+- **Standalone Build & 120s Soak Test (`Builds/MasterBacklog/Echoverse.exe`):**
+  - `BuildStandaloneToMasterBacklog()`: **`buildResult=Succeeded`**, **`buildErrors=0`**, `beforeFiles=1012`, `afterFiles=1012`, `intact=True`.
+  - `Echoverse.exe -immersiveSoakTest 120`: **`SOAK_EXIT_CODE=0`**, `duration=121.5s`, `frames=3975`, `presentedFrames=3952`, `presentedFPS=32.52`, `meanSampleFPS=63.3`, `minFPS=2.9` (unfocused background samples `focusedSamples=17/122`), `mem=991.3MB`, **`exceptions=0`**, **`errors=0`**, **`stageFailures=0`** on `NVIDIA GeForce RTX 4070 Laptop GPU` (`Direct3D12`).
+  - Inspected `Screenshots/ProfessionalWorld/Standalone/Soak_01_SettlementExplorer.png` and `Soak_05_NightDirectorView.png` — explorer, horse, Echo, lighting, bridges, and storm night view render cleanly.
+- **Archive Integrity & External Backup:**
+  - `VerifyArchiveIntegrity()`: **`indexed=1003, mdRows=1003, mdSynced=True, uniqueFiles=1003, originals=992, reproduced=11, missing=0`**.
+  - External timestamped backup: **`D:\app\deploywright\echoverse_DevelopmentFootage_Backups\DevelopmentFootage_20261223_190503`** (`1012/1012` files, `3,638,005,789` bytes exact match).
+- **Honest Remaining Backlog:**
+  - Section 10 unified HUD & centrally persisted `UiPreferences` redesign (baseline captured as `DF-991`).
+  - Full custom skeletal animation clips (sit, eat, drink, cook, fish, hunt, fight, door) & Foot IK / full lip sync / surface footsteps.
+  - Multi-hour unattended soak test & memory-leak profiling.
+  - Live connected `llama-server` + Piper ONNX TTS + traveler video showcase clip archived to `DevelopmentFootage/`.
+  - Optional cosmetic art polish (east tributary ribbon look, straight water-gate retaining lip, prototype hut wall panels) and optional removal of dormant Persian code in `AudioAIService/ears/nlu.py`.
